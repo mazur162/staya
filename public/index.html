@@ -78,6 +78,7 @@
 <small id="source"></small>
 <div id="panel" hidden>
 <div class="banner row"><div id="summary" aria-live="polite"></div><button class="lime push" id="plus">Ещё 30 минут</button><button id="undo">Назад</button></div>
+<div id="overview"></div>
 <p id="missing" role="status" hidden></p><div class="grid" id="rows"></div></div>
 <dialog id="comparison" aria-labelledby="ctitle"><div class="row"><h2 id="ctitle">Поезда обратно</h2><form method="dialog" class="push"><button aria-label="Закрыть сравнение" autofocus>Закрыть</button></form></div><p id="from"></p><div id="choices" role="list" aria-label="Подходящие рейсы"></div><p class="note">Показываем прямые поезда до выбранного срока. Для запаса нужны минимум 15 минут между отправлениями. При сохранении остаётся исходный план. Тарифы и загруженность вагонов не проверяем.</p></dialog>
 <details id="saved" class="box"><summary>Мои планы</summary><div id="list"></div></details>
@@ -239,7 +240,7 @@ async function search(example){
  if(example){inbound=false;selected=[...defaults];renderRoute()}
  if(!example&&$('day').value===now&&minutes($('start').value)<=msk.getUTCHours()*60+msk.getUTCMinutes())return msg('Это время уже прошло по Москве. Выберите более поздний выезд или завтрашнюю дату.')
  if(!validate())return
- reset();locked=true;done=false
+ reset();locked=true;done=false;$('find').setAttribute('aria-busy','true')
  for(const x of ['test','day','inbound','outbound','find','example','choose'])$(x).disabled=true
  msg(example?'Загружаем пример…':'Сверяем поезда туда и обратно в Туту. Это может занять около минуты.')
  try{
@@ -253,7 +254,7 @@ async function search(example){
   await results()
   if(!$('panel').hidden&&innerHeight<$('panel').getBoundingClientRect().top+370)$('panel').scrollIntoView({block:'start'})
  }catch(e){msg(e.message)}
- finally{locked=false;for(const x of ['test','day','inbound','outbound','find','example','choose'])$(x).disabled=false}
+ finally{locked=false;$('find').removeAttribute('aria-busy');for(const x of ['test','day','inbound','outbound','find','example','choose'])$(x).disabled=false}
 }
 async function results(assistant=false){
  const v=++counter;if(!validate())return
@@ -271,6 +272,7 @@ async function results(assistant=false){
   $('summary').querySelector('strong').textContent=names.length?'С запасным поездом — '+names.length+' из '+rows.length:'Нет маршрутов с запасным поездом'
   $('summary').querySelector('span').textContent=best.name+' · '+$('summary').querySelector('span').textContent
  }
+ $('overview').innerHTML=rows.length<2?'':'<h2>Сравнить поездки</h2><div class="rank head"><span>Город</span><span>В пути туда</span><span>Прогулка с запасом</span></div>'+rows.map((r,i)=>'<button class="rank" data-route="'+i+'"><strong>'+r.name+'</strong><span>'+(r.out?dur(r.out[1]-r.out[0]):'—')+'</span><span class="barTime" style="--share:'+Math.round(100*r.maximum/Math.max(1,best.maximum))+'%">'+(r.maximum?dur(r.maximum):'Нет запаса')+'</span></button>').join('')
  const step=Math.min(720-a[2],delta===0?1:30)
  $('plus').disabled=step<=0;$('plus').dataset.step=step;$('plus').textContent=step>0?'+ '+step+' мин':'Максимум 12 часов'
  $('undo').disabled=!historyWalk.length
@@ -283,6 +285,12 @@ async function results(assistant=false){
  $('rows').style.gridTemplateColumns=rows.length===1?'minmax(0,520px)':'';$('rows').inert=true;$('panel').hidden=false
  try{await api('shown')}finally{if(counter===v)$('rows').inert=false}
  }catch(e){if(counter===v){msg(e.message);$('panel').hidden=true}}
+}
+$('overview').onclick=e=>{
+ const btn=e.target.closest('[data-route]')
+ if(!btn)return
+ const card=$('rows').children[+btn.dataset.route]
+ card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'center'})
 }
 async function saved(){
  const arr=await api('plans')

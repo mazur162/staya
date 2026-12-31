@@ -1,0 +1,19 @@
+[Unit]
+Description=Half Hour rail planner
+After=network-online.target
+[Service]
+DynamicUser=yes
+StateDirectory=half-hour
+WorkingDirectory=/opt/half-hour
+Environment=DB=/var/lib/half-hour/pilot.sqlite
+Environment=CADDY=1
+ExecStart=/usr/local/bin/node pilot.mjs
+Restart=always
+RestartSec=3
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+UMask=0077
+[Install]
+WantedBy=multi-user.target

@@ -76,9 +76,11 @@ export async function initialize(){
  await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'half-hour-study',version:'1.0'}})
  await rpc('notifications/initialized',{})
 }
-export async function loadCity(city,date){
- const [out,outUrl]=await direction(city,false,date)
- const [back,backUrl]=await direction(city,true,date)
+export async function loadCity(city,date,run=fn=>fn()){
+ const [[out,outUrl],[back,backUrl]]=await Promise.all([
+  run(()=>direction(city,false,date)),run(()=>direction(city,true,date))
+ ])
+
  const [station,,,local]=stations[city]
  return {out,back,outUrl,backUrl,station,local}
 }

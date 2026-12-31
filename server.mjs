@@ -54,14 +54,14 @@ async function source(day,offline,cities){
   const old=db.prepare('SELECT * FROM cache WHERE day=?').get(key)
   if(old&&old.stamp<=nowMs()&&nowMs()-old.stamp<900000)return {city,data:JSON.parse(old.body),stamp:old.stamp,src:'cache'}
   if(!inflight.has(key)){
-   const job=limited(async()=>{
+   const job=(async()=>{
     handshake??=initialize()
     await handshake
-    const data=await loadCity(city,day)
+    const data=await loadCity(city,day,limited)
     const stamp=nowMs()
     db.prepare('INSERT OR REPLACE INTO cache VALUES (?,?,?)').run(key,stamp,JSON.stringify(data))
     return {city,data,stamp,src:'live'}
-   }).finally(()=>inflight.delete(key))
+   })().finally(()=>inflight.delete(key))
    inflight.set(key,job)
   }
   return inflight.get(key)
@@ -109,7 +109,7 @@ const server=createServer(async(req,res)=>{
    return send({error:'Для отчёта нужен вход проверяющего.'},401)
   }
  }
- if(external&&['/search','/study/begin'].includes(path)&&!admit(req.socket.remoteAddress))return send({error:'Много запросов. Повторите через минуту.'},429)
+ if(external&&['/search','/study/begin'].includes(path)&&!admit(process.env.CADDY==='1'?req.headers['x-real-ip']||req.socket.remoteAddress:req.socket.remoteAddress))return send({error:'Много запросов. Повторите через минуту.'},429)
  const pages={'/trial':'trial.html','/':'index.html','/stats':'stats.html','/style.css':'style.css'}
  if(Object.hasOwn(pages,path)){
   let raw=readFileSync('public/'+pages[path])

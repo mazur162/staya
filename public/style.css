@@ -215,3 +215,13 @@ body:has(dialog[open]){overflow:hidden}
 }
 @media(max-width:365px){.duration label{gap:1px}.duration button{min-width:22px}#choiceHint{font-size:11px}#routeInfo{font-size:14px}}
 @media(max-height:780px) and (max-width:700px){.introCopy{padding-top:15px}.intro{padding-bottom:22%}.intro svg{width:65%}.intro h1{font-size:29px}.tagline{font-size:14px}.fields{gap:9px}.journey{gap:10px;margin-bottom:10px}#returnHelp{margin:8px 0 12px}}
+#overview:not(:empty){background:#fffdf7;border:1px solid #d6e1d8;padding:clamp(12px,2vw,24px);border-radius:20px;margin:18px 0}
+#overview .rank{display:grid;grid-template-columns:1.12fr .85fr 1.3fr;gap:8px;align-items:center;width:100%;text-align:left;font-size:clamp(12px,2vw,16px);padding:9px 4px;border:0;border-top:1px solid #dae5de;background:none;border-radius:0}
+#overview .rank:hover{background:#eff7f1}
+#overview .head{font-size:13px;color:#526d67;border:0}
+.rank strong{overflow-wrap:anywhere}
+.barTime{background:linear-gradient(90deg,#c4edce var(--share),#edf2eb var(--share));border-radius:7px;padding:7px 5px}
+#rows article:focus{outline:3px solid #dd7839;outline-offset:3px}
+#find[aria-busy=true] svg{animation:wait 1s linear infinite}
+@keyframes wait{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#find[aria-busy=true] svg{animation:none}}

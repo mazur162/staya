@@ -1,0 +1,12 @@
+51-250-4-63.sslip.io {
+ encode gzip
+ header X-Frame-Options DENY
+ @private path /stats /report /study/report
+ respond @private 404
+ request_body {
+  max_size 16KB
+ }
+ reverse_proxy 127.0.0.1:4197 {
+  header_up X-Real-IP {remote_host}
+ }
+}
