@@ -34,7 +34,7 @@ async function stop(x,row,center,day){
  return {x,point:food?null:await locate(row[0]+', '+title,center)}
 }
 export function arrange(nodes,dist,start,end,priority,station){
- let best=-1,answer=[]
+ let best=-Infinity,answer=[]
  const fixed=nodes.filter(n=>n.fixed).sort((a,b)=>a.x.at-b.x.at)
  const free=nodes.filter(n=>!n.fixed).slice(0,6)
  function visit(left,j,prev,t,score,path){
@@ -67,7 +67,11 @@ export function arrange(nodes,dist,start,end,priority,station){
  }
  }
  visit(free,0,station==null?null:{index:station},start,0,[])
- if(best<0)throw Error('Между фиксированными планами мало времени на дорогу. Измените время одной из идей.')
+ if(best===-Infinity){
+ const manual=fixed.filter(n=>n.manual)
+ const msg=manual.length?'Не удаётся совместить переходы между фиксированными планами и поездами. Проверьте время: '+manual.map(n=>n.x.note).join(', ')+'.':'Сеанс не укладывается между поездами с учётом дороги.'
+ throw Object.assign(Error(msg),{code:'FIXED_CONFLICT'})
+ }
  return answer.filter(n=>!n.manual).map(n=>n.value)
 }
 export function substitute(n,places,day,start,end,used){

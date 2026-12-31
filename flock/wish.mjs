@@ -20,7 +20,7 @@ export function explain(d,requested,ideas=[],raw=d.program,sessions=d.sessions||
  const tomorrow=new Date(Date.parse(day)+86400000).toISOString().slice(5,10).split('-').reverse().join('.')
  return result('closed','По средам у музея Чайковского выходной. Если дата гибкая, проверь четверг, '+tomorrow+'. Если остаётесь в среду, уточните сеансы музея ёлочной игрушки.','Проверить «Клинское подворье»',museum,klinSite)
  }
- if(i===2&&city===16)return result('catalog','В Яхроме в каталоге есть мемориал, но для него нет музейной программы. Если готовы сменить город, сравните с музеем «Дмитровский кремль». Дата и время друзей сохранятся.','Музеи Дмитрова','https://yandex.ru/maps/?text='+encodeURIComponent('Дмитров музеи'))
+ if(i===2&&city===16)return {...result('catalog','В Яхроме есть школьный музей «Яхрома спортивная» при школе № 2. Не удалось подтвердить приём внешних групп в этот день. Мемориал на Перемиловской высоте не засчитываю как музей.','Описание музея','https://dmkray.ru/ot-pokoleniya-k-pokoleniyu.html'),local:{title:'Уточнить посещение в школе № 2',url:'https://yandex.ru/maps/?text='+encodeURIComponent('Яхрома школа № 2'),note:'До поездки уточните, работает ли музей, нужен ли пропуск и сколько длится экскурсия. Окно между поездами '+hm(start)+'–'+hm(end)+'.'}}
  if(i>=5){
  const shows=sessions.filter(e=>i===6||/театр|спектакл/i.test([e.title,e.category,e.venue].join(' ')))
  const available=shows.filter(e=>e.available!==false&&(!Number.isInteger(e.remaining)||e.remaining>=party))
@@ -49,5 +49,13 @@ export function explain(d,requested,ideas=[],raw=d.program,sessions=d.sessions||
  d.requested=wanted
  d.missing=missing
  d.gaps=missing.map(reason)
+ const theatreGap=city===2&&d.gaps.find(g=>g.tag==='Театр')
+ if(theatreGap&&party>=2&&end-start>=90){
+ const unavailable=sessions.filter(e=>e.available===false&&Number.isInteger(e.at)&&/театр|спектакл/i.test([e.venue,e.category].join(' '))).map(e=>hm(e.at))
+ theatreGap.why='Между поездами '+hm(start)+'–'+hm(end)+'. '+(unavailable.length?'Касса не показывает мест на '+unavailable.join(', ')+'. ':'')+'Не удалось подобрать спектакль с учётом времени в пути и доступных данных о билетах.'
+ theatreGap.action='Афиша Твери'
+ theatreGap.url='https://afisha.yandex.ru/search?text='+encodeURIComponent('Тверь театр '+day)
+ theatreGap.local={title:'Аудиоспектакль «Фабричные»',url:'https://therails.cc/morozovu',note:'Индивидуальная прогулка с актёрами в записи · 90 минут · от '+(6000+950*Math.max(0,party-5)).toLocaleString('ru-RU')+' ₽ за группу. Центр «Рельсы» рекомендует запрос за 5 дней. Время, состав группы и стоимость нужно согласовать. После подтверждения проверьте переходы.'}
+ }
  return d
 }

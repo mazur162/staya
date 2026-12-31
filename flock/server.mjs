@@ -1,3 +1,4 @@
+import {recover} from './recover.mjs'
 import {withdrawn,rankOffers} from './replace.mjs'
 import {explain} from './wish.mjs'
 import {changeRequest,rebuild,expenses,spendingLimit,conflict} from './copilot.mjs'
@@ -514,7 +515,21 @@ const server=createServer(async(req,res)=>{
  const interests=new Set(plan.map(x=>tags.indexOf(x.tag)))
  return members.filter(p=>p.interests?.some(t=>interests.has(t))).length*100+allTags.filter(t=>interests.has(t)).length
  }
+ try{
  program=same&&ready?ready:await schedule(prefer(program),ideas,route,city,day,coordinates[city],waterPlace)
+ }catch(error){
+ if(error.code!=='FIXED_CONFLICT')throw error
+ if(ready?.length&&(!waterPlace||ready.some(x=>x.note===waterPlace)))program=ready
+ else{
+ stage('Перепроверяю дорогу до сеанса и другие поезда')
+ const retry=await recover({route,pairs,events,ideas,program,
+ build:(r,offers)=>build({city,day,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events:offers}),
+ check:(p,locked,r)=>schedule(prefer(p),locked,r,city,day,coordinates[city],waterPlace)})
+ if(!retry)throw error
+ route=retry.route
+ program=retry.program
+ }
+ }
  if(ready?.length&&(!program.length||(!program.some(x=>x.link)&&coverage(ready)>coverage(program)))&&!water&&!noTheatre&&!sessions.some(e=>e.available===false)){
  program=ready
  record('schedule_recovered')
@@ -587,7 +602,11 @@ const server=createServer(async(req,res)=>{
  if(real&&route.main){
  ai=await enrich(db,city,day,people,ideas,route,program)
  if(ai?.program){program=ai.program;delete ai.program}
- program=await schedule(program,ideas,route,city,day,coordinates[city])
+ try{program=await schedule(program,ideas,route,city,day,coordinates[city])}
+ catch(error){
+ if(error.code!=='FIXED_CONFLICT'||!program.some(x=>x.link))throw error
+ program=await schedule(build({city,day,start:route.out[1]+30,end:Math.min(1320,route.main[0]-30),people,ideas,events:[]}),ideas,route,city,day,coordinates[city])
+ }
  mapDraft=randomUUID()
  previews.set(mapDraft,{owner:mine.key,id,revision:room.revision,stamp:Date.now(),draft:{city,day,route,program,from,to,outUrl:data.outUrl,sessions:shows.events.slice(0,20)}})
  previews.set([id,room.revision,city,from,to].join(':'),{program,ai,stamp:Date.now(),sessions:shows.events.slice(0,20)})

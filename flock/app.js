@@ -5,8 +5,8 @@ function wishPanel(r){
  if(r.withdrawn?.length)changes.push('Не получилось подтвердить места на всю группу на «'+r.withdrawn.join('», «')+'». '+(alt?'Включила «'+alt.note+'». Проверьте количество мест в кассе.':'Собрала день без этого сеанса. Другой подходящий сеанс не подтверждён.'))
  const summary=changes.length?'<aside style="padding:14px;background:#e8f6ef;color:#193f32;border-radius:16px;margin:12px 0"><b>Изменения в плане</b>'+changes.map(s=>'<div>'+esc(s)+'</div>').join('')+'</aside>':''
  if(!r.gaps?.length)return summary
- const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru|quicktickets\.ru)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
- return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
+ const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru|quicktickets\.ru|dmkray\.ru|therails\.cc)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
+ return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+(g.local?'<div style="padding:10px 0;border-top:1px solid #e9cdb8"><small>В этом городе · по согласованию</small><div>'+link(g.local.url,g.local.title)+'</div><p>'+esc(g.local.note)+'</p></div>':'')+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
 }
 const fromRasp=url=>typeof url==='string'&&url.startsWith('https://rasp.yandex.ru/')
 const railLabel=url=>fromRasp(url)?'Яндекс Расписания':'Туту'
@@ -1151,19 +1151,6 @@ function renderTrip(line,data,auto,undo){
  if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
  html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
  line.innerHTML=html
- if(r.city===16&&r.missing?.includes('Музеи')){
- const host=line.querySelector('[data-wish="'+r.gaps?.findIndex(x=>x.tag==='Музеи')+'"]')
- if(host){
- const btn=document.createElement('button')
- btn.type='button';btn.textContent='Сравнить с Дмитровом на эту дату'
- btn.onclick=()=>{
- if($('sendQ').disabled)return
- $('question').value='Дмитров, музей, '+r.requested.filter(t=>t!=='Музеи').join(', ')
- $('chat').requestSubmit()
- }
- host.append(btn)
- }
- }
  line.querySelectorAll('[data-wish]').forEach(el=>compare?.offerWish?.(el,r.gaps[+el.dataset.wish].tag))
  adjustTools(r,draftId,line)
  routeTickets(line,r,participants,ideas)
