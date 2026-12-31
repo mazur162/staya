@@ -790,7 +790,13 @@ const server=createServer(async(req,res)=>{
  if(['create','join','leave','edit','remove','pin'].includes(op)){
  if(['edit','remove','pin'].includes(op)){
  if(!room.people.some(p=>p.key===me))throw Error('Сначала добавь себя в поездку.')
- if(revision!==room.revision)throw Error('План изменился. Обнови страницу перед правкой.')
+ if(revision!==room.revision){
+ // Merge independent edits only within the same trip date and pinned plan.
+ const target=room.ideas.find(x=>x.id===idea)
+ if(op==='pin'||day!==room.day||!Number.isInteger(revision)||revision<1||revision>room.revision||
+    revision<(room.pin?.version??0)||revision<(target?.changedAtRevision??0))
+ throw Error('План изменился. Обнови страницу перед правкой.')
+ }
  if(op==='pin'&&saved){
  if(saved.revision!==room.revision)throw Error('Ответы друзей изменились. Собери программу заново.')
  if(saved.ideas)room.ideas=saved.ideas
@@ -820,7 +826,7 @@ const server=createServer(async(req,res)=>{
  check(typeof note==='string'&&note.trim()&&note.length<=100&&valid(at,1439)&&duration>0&&valid(duration,720)&&at+duration<=1440&&valid(city,cities.length-1))
  if(!existing&&room.ideas.length>=40)throw Error('В плане уже 40 идей.')
  const link=JSON.parse(raw).link
- const item={id:idea||randomUUID(),city,at,duration,note:note.trim(),link:allowedLink(link,city)?link:null}
+ const item={id:idea||randomUUID(),changedAtRevision:room.revision+1,city,at,duration,note:note.trim(),link:allowedLink(link,city)?link:null}
  if(existing)Object.assign(existing,item);else room.ideas.push(item)
  }
  }

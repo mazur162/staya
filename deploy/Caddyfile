@@ -8,6 +8,8 @@
   max_size 16KB
  }
  reverse_proxy /go/* 127.0.0.1:4265 {
+  lb_try_duration 4s
+  lb_try_interval 150ms
   header_up X-Real-IP {remote_host}
  }
  reverse_proxy 127.0.0.1:4197 {

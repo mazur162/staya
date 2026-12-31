@@ -661,7 +661,9 @@ async function search(demo){
  }finally{$('live').disabled=false;updateCity()}
 }
 $('live').onclick=run(()=>search(false));$('demo').onclick=run(()=>search(true))
+let editBase
 function fill(x){
+ editBase={day:room.day,revision:room.revision}
  ticketLink=x.link||null;editing=x.id||null;$('note').value=x.note;$('place').value=x.city;ideaTown();$('at').value=time(x.at);$('duration').value=x.duration||''
  $('submitIdea').textContent=editing?'Сохранить правку':id?'+ Добавить в план':'Создать поездку и добавить';$('cancel').hidden=false;jump('friends');$('note').focus({preventScroll:true});reactAt('friends','yes')
 }
@@ -689,7 +691,7 @@ $('add').onsubmit=run(async()=>{
  try{
   if(!id&&!await save())return
   if(!requireMember())return
-  sync(await api('edit',idea))
+  sync(await api('edit',{...idea,...(editing?editBase:{day:room.day})}))
   $('cancel').click()
   notice('Идея сохранена','cheer')
   window.voltReact?.('friends',true)
@@ -698,7 +700,7 @@ $('add').onsubmit=run(async()=>{
 $('ideas').onclick=run(async e=>{
  const {edit,remove}=e.target.dataset
  if(edit)fill(room.ideas.find(x=>x.id===edit))
- if(remove&&requireMember()&&confirm('Убрать идею из общего плана?'))sync(await api('remove',{idea:remove}))
+ if(remove&&requireMember()&&confirm('Убрать идею из общего плана?'))sync(await api('remove',{idea:remove,day:room.day}))
 })
 window.onhashchange=()=>location.reload()
 run(async()=>{
