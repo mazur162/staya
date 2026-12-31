@@ -1,0 +1,69 @@
+import {readFileSync} from 'node:fs'
+const keys=process.env.CREDENTIALS_DIRECTORY?JSON.parse(readFileSync(process.env.CREDENTIALS_DIRECTORY+'/travel','utf8')):{ors:process.env.ORS_KEY,gis:process.env.GIS_KEY}
+const gis='https://mcp-2gis.api.2gis.com/mcp',sun='https://api.sunrise-sunset.org/mcp'
+async function rpc(url,method,params){
+ const headers={'Content-Type':'application/json',Accept:'application/json, text/event-stream'}
+ if(url===gis&&keys.gis)headers['X-2GIS-API-Key']=keys.gis
+ const r=await fetch(url,{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(3500),redirect:'error'})
+ if(!r.ok)throw Error('MCP')
+ const raw=await r.text(),v=JSON.parse(raw.split('\n').find(x=>x.startsWith('data:'))?.slice(5)||raw).result
+ if(!v||v.isError)throw Error('tool')
+ return v
+}
+async function call(url,name,args){
+ const v=await rpc(url,'tools/call',{name,arguments:args})
+ return v.structuredContent||JSON.parse(v.content[0].text)
+}
+const cache=new Map()
+function once(k,fn){
+ const hit=cache.get(k)
+ if(hit?.until>Date.now())return hit.p
+ const p=fn().catch(()=>null)
+ cache.set(k,{until:Date.now()+3600000,p})
+ return p
+}
+export function daylight([lat,lng],date){
+ return once(lat+','+lng+date,async()=>{
+ const v=await call(sun,'get_sun_times',{lat,lng,date})
+ const minute=s=>{const d=new Date(Date.parse(s)+10800000);if(d.toISOString().slice(0,10)!==date)throw Error();return d.getUTCHours()*60+d.getUTCMinutes()}
+ return {rise:minute(v.sunrise),set:minute(v.sunset)}
+ })
+}
+export const discovery=()=>once('gis',async()=>(await rpc(gis,'tools/list',{})).tools)
+async function ors(path,body){
+ const r=await fetch('https://api.openrouteservice.org/'+path,{headers:{Authorization:keys.ors,'Content-Type':'application/json'},...(body?{method:'POST',body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(5000),redirect:'error'})
+ if(!r.ok)throw Error('ORS')
+ return r.json()
+}
+function locate(text,[lat,lon]){
+ return once(text,async()=>{
+ const near=([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot((x-lon)*.55,y-lat)<.09
+ if(keys.gis)try{
+ const schema=(await discovery()).find(t=>t.name==='search_places').inputSchema.properties
+ const field=['query','q','text'].find(k=>schema[k])
+ if(field){
+ const v=await call(gis,'search_places',{[field]:text})
+ const p=(v.result?.items||v.items||v.places||[])[0]?.point
+ if(p&&near([p.lon,p.lat]))return [p.lon,p.lat]
+ }
+ }catch{}
+ if(!keys.ors)return null
+ const v=await ors('geocode/search?size=3&boundary.country=RU&text='+encodeURIComponent(text))
+ return v.features.map(f=>f.geometry.coordinates).find(near)
+ })
+}
+export async function walkBetween(row,center,a,b){
+ if(!keys.ors&&!keys.gis)return {status:'inactive'}
+ return once('walk:'+row[0]+a+':'+b,async()=>{
+ const points=await Promise.all([a,b].map(i=>locate(row[0]+', '+row[i],center)))
+ if(!points.every(Boolean))return {status:'unknown'}
+ const result={points}
+ if(keys.ors){
+ const v=await ors('v2/directions/foot-walking',{coordinates:points,instructions:false})
+ const s=v.routes[0].summary
+ if(s.duration>0&&s.distance>0)Object.assign(result,{minutes:Math.ceil(s.duration/60),meters:Math.round(s.distance)})
+ }
+ return result
+ })
+}
+export const footEnabled=Boolean(keys.ors||keys.gis)

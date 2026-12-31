@@ -1,7 +1,7 @@
 const $=x=>document.getElementById(x),time=n=>(n>=1440?'+'+Math.floor(n/1440)+' дн. ':'')+[Math.floor(n/60)%24,n%60].map(x=>String(x).padStart(2,'0')).join(':'),min=id=>{let [h,m]=$(id).value.split(':');return +h*60 + +m},date=d=>d.split('-').reverse().join('.')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let id=location.hash.slice(1),token=localStorage.flockToken||=crypto.randomUUID(),room={people:[],ideas:[]},cities=[],view=0,route=null,editing=null,timer,epoch=0,feedSeq=0
-let selected=[], atlas=[],tags=[],interests=[]
+let footEnabled=false,selected=[], atlas=[],tags=[],interests=[]
 const mapLink=(city,place)=>'https://yandex.ru/maps/?text='+encodeURIComponent(cities[city]+' '+place)
 const places=[
  ['Лавра и музей','Прогулка по Блинной горе','Музей советского детства','https://cccp-toys.ru/'],
@@ -110,6 +110,7 @@ function show(){
  }
  if(route&&room.pin)s+=' <button id="back">К общему плану</button>'
  el.innerHTML=s
+ travelInfo(el,r,items)
  if($('back'))$('back').onclick=()=>{route=null;show()}
  if($('pin'))$('pin').onclick=run(async()=>{if(!id&&!await save())return;if(!requireMember())return;const next=await api('pin',{city:r.city,from:r.from,to:r.to});route=null;sync(next);invite()})
 }
@@ -250,7 +251,7 @@ $('ideas').onclick=run(async e=>{
 window.onhashchange=()=>location.reload()
 run(async()=>{
  const opts=await api('options')
- cities=opts.cities;atlas=opts.atlas;tags=opts.tags
+ footEnabled=opts.footEnabled;cities=opts.cities;atlas=opts.atlas;tags=opts.tags
  for(let i=3;i<cities.length;i++)places.push([i===16?'Прогулка и мемориал':'Прогулка и музей',atlas[i][1],atlas[i][3],mapLink(i,atlas[i][3])])
  cities.forEach((name,i)=>$('destination').add(new Option(name,i)))
  $('sendQ').disabled=false
@@ -349,6 +350,7 @@ $('chat').onsubmit=async e=>{
  if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
  html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
  line.innerHTML=html
+ travelInfo(line,r,items)
  line.className='bubble itinerary'
  const pin=document.createElement('button')
  pin.textContent=guest?'Добавить себя в группу':id?'Сохранить для всех':'Сохранить и пригласить друзей'
@@ -399,4 +401,43 @@ $('calendar').onclick=()=>{
  const url=URL.createObjectURL(new Blob([content.join('\r\n')],{type:'text/calendar;charset=utf-8'}))
  const link=document.createElement('a');link.href=url;link.download='Стая-'+name+'-'+r.day+'.ics';link.click()
  setTimeout(()=>URL.revokeObjectURL(url),5000)
+}
+
+function travelInfo(el,r,items){
+ const row=atlas[r.city]
+ if(!row)return
+ if(r.sun){
+ const p=document.createElement('p'),{rise,set}=r.sun
+ const late=items.find(x=>['Фото','Природа'].includes(x.tag)&&(x.at<rise||x.at+x.duration>set))
+ p.className='forecast'
+ p.innerHTML='Световой день '+time(rise)+'–'+time(set)+' · <a href="https://sunrise-sunset.org/" target="_blank" rel="noopener">Sunrise-Sunset ↗</a>'
+ if(late)p.append(document.createElement('br'),'Часть прогулки «'+late.note+'» может пройти в темноте.')
+ el.append(p)
+ }
+ const box=document.createElement('details')
+ box.innerHTML='<summary>Пешком между остановками</summary>'
+ for(let i=1;i<items.length;i++){
+ const x=items[i-1],y=items[i],a=row.indexOf(x.note),b=row.indexOf(y.note)
+ if(a<1||b<1||a===b)continue
+ const gap=y.at-x.at-x.duration,p=document.createElement('p'),button=document.createElement('button'),info=document.createElement('small')
+ p.append(row[a]+' → '+row[b],document.createElement('br'),gap<0?'Планы пересекаются':'В запасе '+gap+' мин',document.createElement('br'))
+ const link=(href,label)=>{const l=document.createElement('a');l.href=href;l.target='_blank';l.rel='noopener noreferrer';l.textContent=label+' ↗';p.append(l)}
+ link('https://2gis.ru/search/'+encodeURIComponent(row[0]+' '+row[b]),'Найти место в 2ГИС')
+ button.type='button'
+ button.textContent='Проверить переход'
+ button.onclick=run(async()=>{
+ button.disabled=true
+ info.textContent='Проверяю…'
+ try{
+ const v=await api('foot',{city:r.city,a,b})
+ info.textContent=v.minutes?v.meters+' м · около '+v.minutes+' мин. '+(gap<v.minutes?'Не хватает '+(v.minutes-gap)+' мин.':'По времени успеваете.')+' © openrouteservice.org, OpenStreetMap contributors':v.points?'Сверьте путь на карте.':'Расчёт недоступен. Проверьте путь на карте.'
+ if(v.minutes>gap)info.className='warn'
+ if(v.points)link('https://yandex.ru/maps/?rtt=pd&rtext='+v.points.map(([x,y])=>y+','+x).join('~'),'Путь на карте')
+ button.remove()
+ }catch(e){button.disabled=false;info.textContent='';throw e}
+ })
+ if(footEnabled)p.append(' ',button,info)
+ box.append(p)
+ }
+ if(box.children.length>1)el.append(box)
 }

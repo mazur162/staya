@@ -1,3 +1,5 @@
+import {footEnabled,daylight,walkBetween,discovery} from './travel.mjs'
+void discovery()
 import {createServer} from 'node:http'
 import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
@@ -116,6 +118,11 @@ createServer(async(req,res)=>{
  if(rates.get(ip)>140)return send({error:'Слишком много запросов. Подожди минуту.'},429)
  const today=moscow(),max=moscow(Date.now()+29*86400000)
  const validDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&d>=today&&d<=max&&new Date(d).toISOString().slice(0,10)===d
+ if(op==='foot'){
+ const {a,b}=JSON.parse(raw)
+ if(!Number.isInteger(city)||!atlas[city]||a===b||![a,b].every(n=>Number.isInteger(n)&&n>0&&atlas[city][n]))return send({},400)
+ return send(await walkBetween(atlas[city],coordinates[city],a,b)||{status:'unknown'})
+ }
  if(op==='ask'){
  const {question,context,history}=JSON.parse(raw)
  check(typeof question==='string'&&question.trim()&&question.length<=420&&context&&valid(context.city,17)&&Array.isArray(history))
@@ -190,7 +197,7 @@ createServer(async(req,res)=>{
  }
  continue
  }
- const weatherTask=forecast(city,day)
+ const weatherTask=forecast(city,day),sunTask=daylight(coordinates[city],day)
  const events=sessions.filter(e=>e.available===true)
  let best=-Infinity
  const allTags=[...new Set(members.flatMap(m=>prefs(m.interests)))]
@@ -221,7 +228,7 @@ createServer(async(req,res)=>{
  }
  const weather=await weatherTask
  const missing=allTags.filter(i=>!program.some(x=>x.tag===tags[i])).map(i=>tags[i])
- const draft={weather,waterPlace,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,sessions:sessions.slice(0,10)}
+ const draft={sun:await sunTask,weather,waterPlace,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,sessions:sessions.slice(0,10)}
  previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,personal})
  if(mine&&roster.length>=2&&program.length)for(const table of ['funnel','checks'])db.prepare('UPDATE '+table+' SET built=1 WHERE k=? AND joined=1').run(id)
  return send({draft,draftId,ideas,participants:members.length,votes:votes[city],low,high,personal,guest:!!group&&!mine,selected:members.map(x=>prefs(x.interests).map(i=>tags[i]))})
@@ -232,7 +239,7 @@ createServer(async(req,res)=>{
  if(best)throw Error('На '+when+' подходящей пары нет. Ближайший вариант — '+cities[best.city]+', выезд в '+clock(best.from)+', возвращение в '+clock(best.to)+'. Проверьте, подходит ли он всем.')
  throw Error(failed===candidates.length?'Туту не вернул расписание. Повтори запрос позже.':'На '+when+' не удалось собрать поездку. Проверены города — '+candidates.map(i=>cities[i]).join(', ')+'. Попробуй другую дату или «Любое время».')
  }
- if(op==='options')return send({today,max,cities,atlas,tags,day:moscow(Date.now()+86400000)})
+ if(op==='options')return send({footEnabled,today,max,cities,atlas,tags,day:moscow(Date.now()+86400000)})
  if(op==='events')return send({events:(await agenda()).filter(e=>e.day===day)})
  if(op==='route'){
  check(valid(city,cities.length-1)&&valid(from,1439)&&valid(to,43199)&&from<to&&valid(walk,43200)&&walk>=1&&valid(limit,43200)&&limit>=walk&&(demo===true||validDay(shiftDay(day,Math.floor(to/1440))))&&(demo===true||validDay(day)))

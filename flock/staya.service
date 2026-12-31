@@ -4,6 +4,7 @@ After=network-online.target
 [Service]
 DynamicUser=yes
 LoadCredential=ya:/etc/staya-api-key
+LoadCredential=travel:/etc/staya-travel.json
 Environment=YA_FOLDER=b1glgjfo1th73qp43mk4
 StateDirectory=staya
 WorkingDirectory=/opt/half-hour/flock
