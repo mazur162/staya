@@ -13,3 +13,10 @@ form{display:grid;gap:13px}label{display:grid;gap:5px;font-size:13px;font-weight
 @media(max-width:940px){.layout{grid-template-columns:300px 1fr;gap:12px}section{padding:16px}#votes button{padding:9px;font-size:14px}header p{font-size:15px}.bird{right:25%}}
 @media(max-width:760px){.layout,article{display:flex;flex-direction:column;gap:0}.layout{margin-top:12px}article{display:contents}article section:first-child{order:-1}header{padding:20px 20px 144px;min-height:0;border-radius:23px}header div{max-width:none}header p{font-size:14px;max-width:100%}h1{margin:7px 0}.land{width:105%;height:146px}.bird{width:111px;right:44%;bottom:37px}nav a{font-size:26px}nav img{width:38px}#share{font-size:13px;padding:11px 13px}h2{font-size:20px}#votes{gap:5px;margin:12px 0}#votes button{font-size:14px;line-height:1.24;padding:8px}#votes small,#votes b{font-size:11px}#votes svg{width:46px;height:32px;margin:3px 0}#actions button{flex:auto;font-size:13px;padding:12px 7px}#mode{padding:6px;font-size:11px}section{margin-bottom:12px}#why{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.selectCity{margin-top:14px;display:flex;align-items:center;justify-content:space-between}.selectCity select{width:56%}
+fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:13px;font-weight:700;margin-bottom:6px}#prefs{display:flex;gap:6px;flex-wrap:wrap}
+#prefs button{font-size:13px;padding:8px 11px;border-radius:24px}#prefs [aria-pressed=true]{background:#274ed4;color:white}
+#votes button{min-width:0;overflow-wrap:anywhere}#plan .line small{line-height:1.5}#plan .line a{font-size:13px;margin:0}#votes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#activities{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}#activities button{font-size:13px;padding:8px}
+@media(max-width:460px){#votes button{font-size:13px}.selectCity{font-size:12px}.selectCity select{font-size:14px}}

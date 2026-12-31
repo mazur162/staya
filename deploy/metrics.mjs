@@ -25,7 +25,8 @@ createServer(async(req,res)=>{
    if(!r.ok)throw Error()
    const all=(await r.json()).filter(x=>x.src!=='example').sort((a,b)=>a.at-b.at)
    const now=Date.now()
-   cache=JSON.stringify({updated:new Date(now+10800000).toISOString().slice(0,16).replace('T',' '),
+   const flock=await fetch('http://127.0.0.1:4265/internal-flock',{signal:AbortSignal.timeout(2000)}).then(x=>x.ok?x.json():null).catch(()=>null)
+   cache=JSON.stringify({flock,updated:new Date(now+10800000).toISOString().slice(0,16).replace('T',' '),
     pilot:summarize(all.filter(x=>x.mode==='pilot'),now),test:summarize(all.filter(x=>x.mode==='test'),now)})
    until=now+15000
   }
