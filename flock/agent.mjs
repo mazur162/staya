@@ -28,13 +28,12 @@ async function request(url,body){
 }
 let queue=Promise.resolve(),next=0
 function schedule(fn){
- const work=queue.then(async()=>{
+ const start=queue.then(async()=>{
  if(Date.now()<next)await new Promise(done=>setTimeout(done,next-Date.now()))
  next=Date.now()+1250
- return fn()
  })
- queue=work.catch(()=>{})
- return work
+ queue=start.catch(()=>{})
+ return start.then(fn)
 }
 async function web(db,q){
  return cached(db,digest(['web',q]),1800000,async()=>{

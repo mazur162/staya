@@ -491,3 +491,38 @@ header .voltButton,header .voltButton:hover,header .voltButton:active,.sharedTri
 #groupHint{background:#f5f4ef;color:#424450}
 #groupHint.mismatch{background:#fff1dc}
 #count{flex:none}
+
+/* Вольт */
+.puppet,.voltRig{width:100%;display:block;pointer-events:none}
+.voltRig{overflow:visible}
+.illustrated .puppet{width:105px;flex:none;overflow:hidden;border-radius:0 0 24px 24px}
+#crew .illustrated .puppet{width:85px}
+.voltButton:before,.voltButton:after{display:none}
+header .voltTools{position:absolute;right:0;bottom:12%;display:grid;gap:4px;max-width:none}
+.voltTools button{font-size:13px;min-height:36px;padding:6px 10px;border-radius:12px;background:#fff;border-color:#e7e0d9}
+.voltTools #motionSwitch{background:transparent;border-color:transparent;color:#685646;font-size:12px}
+.voltTools button:hover{background:#ffead8}
+@media(min-width:761px){
+header .voltButton,header .voltButton:hover,header .voltButton:active,.sharedTrip header .voltButton{width:min(27%,268px);bottom:3%;right:10%}
+.sharedTrip header .voltButton{max-width:240px}
+}
+@media(max-width:760px){
+header,.sharedTrip header{padding-bottom:40px;min-height:clamp(155px,42vw,270px)}
+header .voltButton,header .voltButton:hover,header .voltButton:active,.sharedTrip header .voltButton{bottom:21%;width:min(36%,203px)}
+header .voltTools{display:flex;bottom:4px;right:0}
+.voltTools button,.voltTools #motionSwitch{font-size:11px;min-height:32px;padding:4px 9px}
+.illustrated .puppet{width:84px}
+}
+
+#sessions{margin-bottom:24px}
+#sessions .saleFilter{display:flex;align-items:center;gap:9px;margin:14px 0;cursor:pointer;color:inherit}
+#saleOnly{width:20px;height:20px;min-height:0;margin:0;accent-color:#2353c6}
+#saleCards{max-height:680px;overflow:auto;scrollbar-width:thin}
+#saleCards .eventCard{display:flex;gap:16px;padding:18px 0;border-top:1px solid #d9e1ed;align-items:flex-start}
+.eventCard img{width:31%;aspect-ratio:16/10;border-radius:14px;object-fit:cover}
+.eventCard div{min-width:0;overflow-wrap:anywhere}
+.eventCard strong,.eventCard small{display:block;margin:6px 0;font-size:13px;line-height:1.5}
+#saleCards h3{font-size:18px;line-height:1.35;margin:6px 0}
+#saleCards p{font-size:14px;line-height:1.5;margin:6px 0}
+#saleCards a{font-size:14px;margin-right:8px}
+@media(max-width:600px){#saleCards .eventCard{display:block}.eventCard img{width:100%;aspect-ratio:16/7}}

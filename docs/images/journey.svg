@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-label="Путь от создания поездки до общего плана">
+<rect width="1200" height="650" rx="24" fill="#fbf8f2"/>
+<g font-family="Arial, sans-serif" fill="#1a2037"><text x="42" y="64" font-size="36" font-weight="bold">Как компания договаривается о поездке</text>
+<path d="M70 140 H1130 Q1176 140 1176 186 V310 Q1176 351 1130 351 H72 Q22 351 22 400 Q22 421 70 421 H1130" fill="none" stroke="#ee6427" stroke-width="4" stroke-dasharray="10 6"/>
+<g transform="translate(42 108)">
+<rect width="350" height="216" rx="22" fill="#fff" stroke="#ebe2d4"/>
+<circle cx="35" cy="34" r="19" fill="#ff6d21"/><text x="35" y="41" font-size="20" font-weight="bold" text-anchor="middle">1</text>
+<text x="66" y="41" fill="#a9410b" font-weight="bold" font-size="19">Организатор</text>
+<g fill="#1a2037"><text x="21" y="88" font-size="25" font-weight="bold">Создать поездку</text><text x="21" y="125" font-size="21">Выбрать дату, задать</text><text x="21" y="155" font-size="21">предел возвращения</text><text x="21" y="185" font-size="21">и скопировать ссылку.</text></g></g>
+<g transform="translate(422 108)">
+<rect width="350" height="216" rx="22" fill="#fff" stroke="#ebe2d4"/>
+<circle cx="35" cy="34" r="19" fill="#ff6d21"/><text x="35" y="41" font-size="20" font-weight="bold" text-anchor="middle">2</text>
+<text x="66" y="41" fill="#a9410b" font-weight="bold" font-size="19">Друзья</text>
+<g fill="#1a2037"><text x="21" y="88" font-size="25" font-weight="bold">Ответить по ссылке</text><text x="21" y="125" font-size="21">Указать своё время,</text><text x="21" y="155" font-size="21">интересы и города.</text><text x="21" y="185" font-size="21">Можно выбрать любой.</text></g></g>
+<g transform="translate(802 108)">
+<rect width="350" height="216" rx="22" fill="#fff" stroke="#ebe2d4"/>
+<circle cx="35" cy="34" r="19" fill="#ff6d21"/><text x="35" y="41" font-size="20" font-weight="bold" text-anchor="middle">3</text>
+<text x="66" y="41" fill="#a9410b" font-weight="bold" font-size="19">Компания</text>
+<g fill="#1a2037"><text x="21" y="88" font-size="25" font-weight="bold">Согласовать дату</text><text x="21" y="125" font-size="21">Если день не подходит,</text><text x="21" y="155" font-size="21">проголосовать за другой</text><text x="21" y="185" font-size="21">и подтвердить перенос.</text></g></g>
+<g transform="translate(42 389)">
+<rect width="350" height="216" rx="22" fill="#fff" stroke="#ebe2d4"/>
+<circle cx="35" cy="34" r="19" fill="#ff6d21"/><text x="35" y="41" font-size="20" font-weight="bold" text-anchor="middle">4</text>
+<text x="66" y="41" fill="#a9410b" font-weight="bold" font-size="19">Алиса</text>
+<g fill="#1a2037"><text x="21" y="88" font-size="25" font-weight="bold">Собрать программу</text><text x="21" y="125" font-size="21">Совместить расписание,</text><text x="21" y="155" font-size="21">сеансы и переходы</text><text x="21" y="185" font-size="21">с общим временем.</text></g></g>
+<g transform="translate(422 389)">
+<rect width="350" height="216" rx="22" fill="#fff" stroke="#ebe2d4"/>
+<circle cx="35" cy="34" r="19" fill="#ff6d21"/><text x="35" y="41" font-size="20" font-weight="bold" text-anchor="middle">5</text>
+<text x="66" y="41" fill="#a9410b" font-weight="bold" font-size="19">Компания</text>
+<g fill="#1a2037"><text x="21" y="88" font-size="25" font-weight="bold">Проверить план</text><text x="21" y="125" font-size="21">Открыть карту и кассу,</text><text x="21" y="155" font-size="21">изменить остановку</text><text x="21" y="185" font-size="21">или добавить идею.</text></g></g>
+<g transform="translate(802 389)">
+<rect width="350" height="216" rx="22" fill="#1a2037" stroke="#ebe2d4"/>
+<circle cx="35" cy="34" r="19" fill="#ff6d21"/><text x="35" y="41" font-size="20" font-weight="bold" text-anchor="middle">6</text>
+<text x="66" y="41" fill="#ffb07b" font-weight="bold" font-size="19">Организатор</text>
+<g fill="#fff"><text x="21" y="88" font-size="25" font-weight="bold">Закрепить маршрут</text><text x="21" y="125" font-size="21">Сохранить общий план</text><text x="21" y="155" font-size="21">и выгрузить события</text><text x="21" y="185" font-size="21">в календарь.</text></g></g>
+</g></svg>

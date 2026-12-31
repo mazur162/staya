@@ -2,7 +2,7 @@
 <title>Стая · Поездки с друзьями</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="map.css"><link rel="icon" href="wolf.svg">
 <main><a class="skip" href="#assistant">Перейти к подбору</a><nav><a href="./"><span class="wolfmark" aria-hidden="true"></span>стая</a><button id="share"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3m3-14v8m-4-4h8"/></svg>Пригласить друзей</button></nav><div id="qa" hidden>Тестовая поездка · в пилот не попадёт. <a href="./">Начать реальную</a></div>
 <details id="recent" hidden><summary>Мои поездки на этом устройстве</summary><div id="historyList"></div></details>
-<header><button type="button" class="voltButton" aria-label="Вольт, волк-путешественник. Открыть альбом реакций" title="Открыть альбом Вольта" aria-haspopup="dialog"><span class="volt" data-pose="stride" aria-hidden="true"></span><span class="albumTag">Вольт ↗</span></button><div><small>Из Москвы · 18 городов</small><h1>Куда поедем<br>вместе<span>?</span></h1><p>Выберите время и позовите друзей. Алиса подберёт электрички и составит программу на день.</p></div></header>
+<header><button type="button" class="voltButton" aria-label="Поприветствовать Вольта" title="Привет, Вольт!"><span class="volt" data-pose="stride" aria-hidden="true"></span></button><div class="voltTools"><button id="openAlbum" aria-haspopup="dialog">Альбом ↗</button><button id="motionSwitch" aria-label="Пауза анимации Вольта">Ⅱ Пауза</button></div><div><small>Из Москвы · 18 городов</small><h1>Куда поедем<br>вместе<span>?</span></h1><p>Выберите время и позовите друзей. Алиса подберёт электрички и составит программу на день.</p></div></header>
 <section id="assistant"><div class="top"><h2>Куда и когда?</h2><button id="clearChat" hidden>Очистить чат</button></div>
 
 <div id="tripFields">
@@ -49,4 +49,4 @@
  <p id="caption" aria-live="polite">Выбери настроение Вольта</p><div id="faces" role="group" aria-label="Реакции Вольта"></div></div>
 </dialog>
 <dialog id="invite"><button id="close" aria-label="Закрыть">×</button><h2>Собери стаю</h2><p>По ссылке можно видеть ответы и менять идеи. Отправляй её только своей компании. Голосовать за город необязательно.</p><p id="expiry"></p><input readonly id="url" aria-label="Ссылка на поездку"><button id="copy" class="primary">Скопировать ссылку</button><button id="rotate" hidden>Заменить ссылку</button></dialog>
-<div id="notice" role="status" hidden></div></main><script src="leaflet.js"></script><script src="map.js"></script><script src="app.js"></script></html>
+<div id="notice" role="status" hidden></div></main><script src="leaflet.js"></script><script src="map.js"></script><script src="app.js"></script><script src="volt.js"></script></html>

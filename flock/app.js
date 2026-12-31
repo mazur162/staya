@@ -186,14 +186,39 @@ async function leisure(){
  $('suggest').insertAdjacentHTML('beforebegin','<div id="activities">'+atlas[view].slice(1).map((x,i)=>'<div class="activity"><div class="poster sheet'+Math.floor(view/3)+' band'+(view%3)+' pic'+i+'">'+postcard(view,i)+'</div><div><small>'+[tags[0],tags[1],view===16?'История':tags[2],tags[4]][i]+' · ≈ '+[45,45,75,25][i]+' мин</small><h3>'+esc(x)+'</h3><p>'+descriptions[i]+'</p><a target="_blank" rel="noopener" href="'+mapLink(view,x)+'">На карте ↗</a> <button data-spot="'+i+'">+ В план</button></div></div>').join('')+'</div>')
  $('activities').onclick=e=>{const i=e.target.dataset.spot;if(i!==undefined)fill({note:atlas[view][+i+1],city:view,at:720,duration:[45,45,75,25][i]})}
  $('suggest').onclick=()=>fill({note:spot,city:view,at:12*60,duration:60})
- if(view!==2)return
- $('sessions').textContent='Сверяю афишу…'
+ events=[]
+ target.prepend($('sessions'))
+ $('sessions').textContent='Сверяю афишу и кассы…'
+ const day=$('day').value,city=view
+ await new Promise(done=>setTimeout(done,180))
+ if(seq!==feedSeq)return
  try{
- const v=await api('events',{day:$('day').value})
+ const v=await api('events',{city,day})
  if(seq!==feedSeq)return
  events=v.events
- $('sessions').innerHTML=events.map((e,i)=>'<div class="line"><div>'+time(e.at)+' · '+esc(e.title)+'<small>'+(e.available===false?'Нет мест · ':e.available===true?'Есть места · ':'Наличие неизвестно · ')+(e.length?e.length+' мин':'Уточни длительность')+'</small><a href="'+e.url+'" target="_blank" rel="noopener">Выбор мест ↗</a></div><button data-session="'+i+'">В план</button></div>').join('')||'На выбранную дату сеансов с билетной ссылкой не найдено.'
- }catch{if(seq===feedSeq)$('sessions').textContent='Афиша не ответила. Проверь время на сайте театра.'}
+ const showAll=()=>{
+ const filter=$('saleOnly')?.checked
+ const cards=events.map((e,i)=>{
+ if(filter&&e.available!==true&&!e.offer)return ''
+ const photo=e.image?'<img referrerpolicy="no-referrer" loading="lazy" alt="" src="'+e.image+'">':''
+ const where=[e.venue,e.price,e.length?e.length+' мин':''].filter(Boolean).join(' · ')
+ return '<article class="eventCard">'+photo+'<div><small>'+sessionTime(e)+' · '+esc(e.category||e.source)+'</small><h3>'+esc(e.title)+'</h3><p>'+esc(where)+'</p>'+(e.teaser?'<p>'+esc(e.teaser)+'</p>':'')+'<strong>'+esc(saleStatus(e))+'</strong><small>'+esc(e.source)+checkedTime(e)+'</small><a href="'+e.url+'" target="_blank" rel="noopener noreferrer">Проверить билеты ↗</a> '+(e.available===false?'':'<button data-session="'+i+'">+ В план</button>')+'</div></article>'
+ }).filter(Boolean)
+ $('saleCards').innerHTML=cards.join('')||'<p>Нет подтверждения продажи. Убери фильтр, чтобы посмотреть всю афишу.</p>'
+ $('saleCards').querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove())
+ }
+ $('sessions').innerHTML='<h3>Афиша · '+esc(cities[city])+' · '+date(day)+'</h3>'+(v.failed?'<p>Не ответили источники · '+v.failed+' из '+v.sources+'.</p>':'')+(events.length?'<label class="saleFilter"><input type="checkbox" id="saleOnly"> Только с отметкой о продаже</label><div id="saleCards"></div><small>Проверь количество мест и время в кассе. Бронирований нет.</small>':'<p>На эту дату нет подтверждённых сеансов. Попробуй другой день или посмотри места ниже.</p>')+'<button id="refreshShows">Обновить афишу</button>'
+ if(events.length){$('saleOnly').onchange=showAll;showAll()}
+ $('refreshShows').onclick=leisure
+ }catch{if(seq===feedSeq)$('sessions').textContent='Афиша не ответила. Повтори подбор позже.'}
+}
+function sessionTime(e){return e.at==null?'Уточни время':time(e.at)}
+function checkedTime(e){return e.checked?' · '+new Date(e.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})+' мск':''}
+function saleStatus(e){
+ if(e.available===false)return 'Касса не показывает свободных мест'
+ if(e.available===true)return 'Касса показывает места · количество уточни'
+ if(e.offer)return 'По данным афиши в продаже · '+e.sellers.join(', ')
+ return 'Наличие мест не подтверждено'
 }
 function sync(v,init=false){
  if(v.id===room.id&&v.revision<room.revision)return
@@ -339,7 +364,13 @@ function fill(x){
  ticketLink=x.link||null;editing=x.id||null;$('note').value=x.note;$('place').value=x.city;$('at').value=time(x.at);$('duration').value=x.duration||''
  $('submitIdea').textContent=editing?'Сохранить правку':'+ Добавить в план';$('cancel').hidden=false;$('note').focus()
 }
-$('events').onclick=e=>{const item=events[e.target.dataset.session];if(item)fill({link:item.url,note:item.title+' · Тверской театр драмы',at:item.at,duration:item.length,city:2})}
+$('events').onclick=e=>{
+ const item=events[e.target.dataset.session]
+ if(!item||item.available===false)return
+ fill({link:item.url,note:[item.title,item.venue].filter(Boolean).join(' · ').slice(0,100),at:item.at??720,duration:item.length||'',city:view})
+ if(item.at==null)$('at').value=''
+ if(!item.length||item.at==null)notice('Проверь начало и длительность у организатора и заполни время.')
+}
 $('cancel').onclick=()=>{editing=null;ticketLink=null;$('add').reset();$('place').value=view;$('cancel').hidden=true;$('submitIdea').textContent='+ Добавить в план'}
 $('add').onsubmit=run(async()=>{if(!requireMember())return;sync(await api('edit',{link:ticketLink,idea:editing,city:+$('place').value,note:$('note').value,at:min('at'),duration:+$('duration').value}));$('cancel').click();notice('Идея сохранена для всех')})
 $('ideas').onclick=run(async e=>{
@@ -555,7 +586,7 @@ function pose(el,name){
 }
 function showHero(name){
 
- pose(heroArt,name)
+ if(window.voltReact)window.voltReact(heroArt,name);else pose(heroArt,name)
 }
 const sentiments=[
  ['wave','Привет! Куда поедем?'],['watch','Успеем на электричку?'],['yes','Я за!'],
@@ -583,7 +614,7 @@ for(const [name,label] of sentiments){
  button.onclick=()=>setScene(name,label)
  $('faces').append(button)
 }
-heroWolf.onclick=()=>{
+$('openAlbum').onclick=()=>{
  frame=2
  setScene(null,'Выбери настроение Вольта')
  album.showModal()
@@ -598,6 +629,7 @@ album.onclick=e=>{if(e.target===album)album.close()}
 function reactAt(section,name){
  const art=document.querySelector('#'+section+' .illustrated span')
  if(!art)return
+ if(window.voltReact){window.voltReact(art,name);return}
  art.className='emote'
  pose(art,name)
 }
@@ -644,7 +676,7 @@ function renderTrip(line,data,auto,undo){
  const {out,main,alt,name,station}=r.route
  const link=(url,label)=>typeof url==='string'&&/^https:\/\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
  const item=(t,title,info)=>'<div class="step"><time>'+time(t)+'</time><div><b>'+esc(title)+'</b><small>'+info+'</small></div></div>'
- const status=e=>e.available===false?'Мест нет':e.available===true?'Касса показывает свободные места. Проверь количество на группу.':'Остаток мест неизвестен'
+ const status=e=>esc(saleStatus(e))
  const categories=[...new Set(data.selected.flat())]
  let html='<div class="tripCover poster sheet'+Math.floor(r.city/3)+' band'+r.city%3+' pic0">'+postcard(r.city,0)+'</div><h3>'+esc(name)+' · '+date(r.day)+'</h3><p>Участников · '+participants+' <br>Голосов за город · '+votes+' · В городе '+hours(main[0]-out[1]-60)+'</p>'
  if(auto)html+='<p>Автоподбор · '+esc(r.waterPlace||name)+' · выезд с '+time(r.from)+', в Москве до '+time(r.to)+'</p>'
@@ -663,9 +695,10 @@ function renderTrip(line,data,auto,undo){
  html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,'Туту'))
  html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
  if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
+ if(r.missingFeeds)html+='<small>Часть источников афиши не ответила.</small>'
  if(!r.sessions?.length)html+='<small>Касса не подтвердила доступные сеансы на эту дату. Места и часы работы проверь у площадки.</small>'
  if(r.sessions?.length){
- html+='<details><summary>Афиша и билеты · '+r.sessions.length+'</summary>'+r.sessions.map(x=>'<p>'+time(x.at)+' · '+link(x.url,x.title)+'<br>'+status(x)+(x.checked?' · '+new Date(x.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}):'')+'</p>').join('')+'</details>'
+ html+='<details><summary>Афиша и билеты · '+r.sessions.length+'</summary>'+r.sessions.map(x=>'<p>'+sessionTime(x)+' · '+link(x.url,x.title)+' · '+esc(x.venue||x.source||'')+'<br>'+status(x)+(x.checked?' · '+new Date(x.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}):'')+'</p>').join('')+'</details>'
  }
  if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
  html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'

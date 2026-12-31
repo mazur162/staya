@@ -1,14 +1,11 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ещё полчаса? · Поездка на день</title>
-<style>body{background:#f4f6ec;color:#123e40;font:18px/1.5 system-ui;margin:0;display:grid;place-items:center;min-height:95vh}main{max-width:520px;margin:24px}h1{font-size:clamp(34px,7vw,58px);letter-spacing:-.05em;margin:0}button{background:#124948;color:white;padding:14px 22px;font:inherit;border:0;border-radius:32px}small{color:#52736a}svg{display:block;width:100%;margin-bottom:30px}</style>
-<main><svg viewBox="0 0 500 150" aria-hidden="true"><circle cx="366" cy="64" r="56" fill="#ffad64"/><path fill="#94cabb" d="M0 90Q80 0 200 90T500 48V150H0"/><path fill="#15645b" d="M0 135Q80 85 250 115T500 83V150H0"/><path fill="#fff9e7" stroke="#123e40" stroke-width="4" d="M67 115L90 77H319V115Z"/><path stroke="#123e40" stroke-width="15" stroke-dasharray="26 9" d="M97 92H311"/><path stroke="#f77b49" stroke-width="5" d="M81 107H318"/></svg>
-<small>ОДИН ДЕНЬ · 18 НАПРАВЛЕНИЙ</small>
-<h1>Ещё полчаса?</h1><p id="state">Подключаемся к планировщику поездок…</p>
-<a href="https://51-250-4-63.sslip.io/">Открыть планировщик</a></main>
+<title>Стая · Поездки с друзьями</title>
+<style>body{font:18px/1.5 system-ui;background:#fcf9f3;color:#1d2239;display:grid;place-items:center;min-height:90vh}a{color:#9b3805}</style>
+<main><h1>Стая</h1><a href="https://51-250-4-63.sslip.io/go/">Открыть планировщик поездок</a></main>
 <script>
-const target=new URL('https://51-250-4-63.sslip.io/')
+const target=new URL('https://51-250-4-63.sslip.io/go/')
 const params=new URLSearchParams(location.search)
-if(['club','guide','campus'].includes(params.get('source')))target.searchParams.set('source',params.get('source'))
-if(params.has('test'))target.searchParams.set('test','1')
+if(params.get('test')==='1')target.searchParams.set('test','1')
+if(/^#[a-f0-9-]{36}$/.test(location.hash))target.hash=location.hash
 location.replace(target.href)
 </script></html>
