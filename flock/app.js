@@ -8,7 +8,7 @@ const places=[
  ['Кремль и пастила','Коломенский кремль','Музей коломенской пастилы','https://kolomnapastila.ru/museum/'],
  ['Волга и театр','Набережная Степана Разина','Тверской театр драмы','https://tverdrama.ru/afisha/']]
 
-function notice(s){$('notice').hidden=false;$('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,4800)}
+function notice(s,expression='think'){$('notice').dataset.pose=expression;$('notice').hidden=false;$('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,4800)}
 const testMode=new URLSearchParams(location.search).get('test')==='1'
 $('qa').hidden=!testMode
 function track(step){api('track',{step}).catch(()=>{})}
@@ -57,7 +57,8 @@ function draw(){
  const durationLabel=value=>{const [h,m]=value.split(':');return /^\d+:\d{2}$/.test(value)?[+h?h+' ч':'',+m?+m+' мин':''].filter(Boolean).join(' ')||'0 мин':value}
  $('lengthText').textContent='В городе от '+durationLabel($('walk').value)+($('limit').value?' до '+durationLabel($('limit').value):'')+' · изменить'
  $('groupHint').hidden=!room.people.length
- $('groupHint').textContent='Сохранённые ответы · '+room.people.length+' чел. · '+time(start)+'–'+time(end)+' · '+(low<=high?'от '+hours(low)+(high<43200?' до '+hours(high):''):'длительности не совпадают')+'. Для изменения своего ответа сохрани его в «Друзьях».'
+ $('groupHint').textContent='Сохранённые ответы · '+room.people.length+' чел. · '+time(start)+'–'+time(end)+' · '+(low<=high?'от '+hours(low)+(high<43200?' до '+hours(high):''):'длительности не совпадают')+'. '
+ $('groupHint').classList.toggle('mismatch',end<=start||low>high)
  if(end<=start)$('groupHint').textContent='Общего времени нет. Между окнами '+(start-end)+' мин. Нужен запас на дорогу и прогулку.'
  $('tomorrow').hidden=$('weekend').hidden=!!id
  $('count').textContent=room.people.length||''
@@ -81,7 +82,13 @@ function draw(){
  $('prefs').innerHTML=tags.map((tag,i)=>'<button type="button" data-tag="'+i+'" aria-pressed="'+interests.includes(i)+'">'+tag+'</button>').join('')
  const shortlist=[...new Set([view,...votes.map((_,i)=>i).sort((a,b)=>votes[b]-votes[a])])].slice(0,3).sort((a,b)=>a-b)
  $('votes').innerHTML=shortlist.map(i=>'<button data-city="'+i+'" aria-pressed="'+(i===view)+'"><span class="poster sheet'+Math.floor(i/3)+' band'+(i%3)+' pic0">'+postcard(i,0)+'</span>'+cities[i]+'<small>'+places[i][0]+'</small><b>'+(votes[i]?'Голосов · '+votes[i]:selected.includes(i)?'Мой голос ✓':'Посмотреть')+'</b></button>').join('')
- $('why').textContent=(room.people.length?(leaders.length>1?'Пока ничья. ':'Лидер — '+cities[leaders[0]]+'. '):'')+'Смотрим '+cities[view]+'. Чтобы учесть голос, сохрани ответ в разделе «Кто едет».'
+ const mine=room.people.find(p=>p.mine)
+ const timesChanged=mine&&(mine.from!==min('from')||mine.to!==deadline()||(mine.walk??room.walk)!==span('walk')||(mine.limit??43200)!==span('limit'))
+ const votesChanged=mine&&JSON.stringify(mine.votes||[mine.vote])!==JSON.stringify(selected)
+ $('saveTime').hidden=!timesChanged
+ $('saveVotes').hidden=!votesChanged
+ const lead=!top?'':leaders.length>1?'Пока ничья. ':'Лидер — '+cities[leaders[0]]+'. '
+ $('why').textContent=lead+(votesChanged?'Голоса ещё не сохранены.':mine?'В группе учтены твои сохранённые ответы.':id?'Присоединись к поездке, чтобы друзья увидели твои голоса.':'Чтобы поделиться выбором, нажми «Пригласить друзей».')
  $('save').textContent=!id?'Создать поездку':room.people.some(p=>p.mine)?'Сохранить ответ':'Присоединиться'
  $('leave').hidden=!room.people.some(p=>p.mine)
  $('day').disabled=!!id
@@ -96,7 +103,7 @@ function show(){
  if(!r){el.innerHTML='<p>Подберу электрички под общее время и заложу по 30 минут на дорогу от станции и обратно.</p>';return}
  const {out,main,alt,name,station,url}=r.route
  const {start,end}=group()
- let s='<h3>'+name+' · '+date(r.day)+'</h3><p>'+(r.demo?'Учебное расписание, не для поездки':r.stamp?'Общий сохранённый план · обнови поезда перед выездом':'Расписание Туту · возможен кэш до 15 минут')+'</p>'
+ let s='<h3>'+name+' · '+date(r.day)+'</h3><p>'+(r.demo?'Учебное расписание, не для поездки':r.changed?'Предпросмотр изменений':r.stamp?'Общий сохранённый план · обнови поезда перед выездом':'Расписание Туту · возможен кэш до 15 минут')+'</p>'
  if(!main){
  const a=r.alternative
  el.innerHTML=s+'<p class="warn">Нет пары поездов в выбранное время. '+(a?'Ближайший вариант с нужной длительностью прогулки — выезд в '+time(a.start)+', возвращение в '+time(a.end)+'. Согласуйте новое время с друзьями.':'Сократи прогулку или выбери другой город.')+'</p>';return
@@ -107,7 +114,7 @@ function show(){
  if(out[0]<start||main[1]>end)s+='<p class="warn">Поезда не укладываются в новое общее время. Обнови подбор.</p>'
  if(r.ai?.error)s+='<p class="warn">'+esc(r.ai.error)+'</p>'
  else if(r.ai?.sources){
- s+='<div class="aiBox"><strong>Чиж · Alice AI Flash</strong><p>'+esc(r.ai.why)+'</p><details><summary>Источники по городу · '+r.ai.sources.length+'</summary><p>Поиск от '+new Date(r.ai.stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Сверь дату, часы работы, сеансы и свободные места у продавца.</p>'+r.ai.sources.map(x=>'<a rel="noopener noreferrer" target="_blank" href="'+encodeURI(x.url).replaceAll('%25','%')+'">'+esc(x.title)+' ↗</a><small>'+esc(x.text)+'</small>').join('')+'</details></div>'
+ s+='<div class="aiBox"><strong>Алиса · Alice AI Flash</strong><p>'+esc(r.ai.why)+'</p><details><summary>Источники по городу · '+r.ai.sources.length+'</summary><p>Поиск от '+new Date(r.ai.stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Сверь дату, часы работы, сеансы и свободные места у продавца.</p>'+r.ai.sources.map(x=>'<a rel="noopener noreferrer" target="_blank" href="'+encodeURI(x.url).replaceAll('%25','%')+'">'+esc(x.title)+' ↗</a><small>'+esc(x.text)+'</small>').join('')+'</details></div>'
  }
  const row=(t,v)=>'<div class="line"><time>'+time(t)+'</time><div>'+v+'</div></div>'
  if(r.weather)s+='<p>Прогноз на дату подбора · '+r.weather.low+'…'+r.weather.high+' °C · осадки '+r.weather.rain+'% · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo ↗</a></p>'
@@ -115,10 +122,10 @@ function show(){
  s+=row(out[0],station+' вокзал · № '+esc(out[2])+'<small>Прибытие в '+time(out[1])+'</small>')
  let cursor=first
  const items=(r.snapshot||room.ideas).concat(r.program||[]).filter(x=>x.city===r.city).sort((a,b)=>a.at-b.at)
- if(!items.length&&!r.program?.length)s+=row(first,places[r.city][1]+'<small>Идея Чижа · до '+time(last)+'</small>')
+ if(!items.length&&!r.program?.length)s+=row(first,places[r.city][1]+'<small>Идея Вольта · до '+time(last)+'</small>')
  for(const x of items){
  const bad=x.at<cursor||x.at+x.duration>last
- s+=row(x.at,esc(x.note)+timingInfo(x)+' · до '+time(x.at+x.duration)+(x.tag?'<small>Чиж · '+x.tag+' · <a target="_blank" rel="noopener" href="'+(x.link||mapLink(r.city,x.note))+'">'+(x.link?'Билеты':'На карте')+' ↗</a></small>':'')+(bad?'<small class="warn">Пересечение или не успеваем к поезду</small>':''))
+ s+=row(x.at,esc(x.note)+timingInfo(x)+' · до '+time(x.at+x.duration)+(x.tag?'<small>Вольт · '+x.tag+' · <a target="_blank" rel="noopener" href="'+(x.link||mapLink(r.city,x.note))+'">'+(x.link?'Билеты':'На карте')+' ↗</a></small>':'')+(bad?'<small class="warn">Пересечение или не успеваем к поезду</small>':''))
  cursor=Math.max(cursor,x.at+x.duration)
  }
  if(r.program?.length)s+='<p>Проверь праздничные часы работы и билеты. После изменения идей собери день заново.</p>'
@@ -131,6 +138,19 @@ function show(){
  if(route&&room.pin)s+=' <button id="back">К общему плану</button>'
  el.innerHTML=s
  travelInfo(el,r,items)
+ if(!r.demo&&(r.mapDraft||r===room.pin)){
+ const previous=route
+ mountTripMap(el,r.mapDraft,next=>{
+ route={...next.draft,snapshot:next.ideas,mapDraft:next.draftId,changed:true,previous}
+ show();jump('result')
+ },r.changed?()=>{route=r.previous;show()}:null)
+ if(r.changed){
+ const accept=document.createElement('button')
+ accept.textContent='Сохранить изменения для всех';accept.className='primary'
+ accept.onclick=run(async()=>{const v=await api('accept',{draftId:r.mapDraft});route=null;sync(v,true);notice('Общий маршрут обновлён','cheer')})
+ el.append(accept)
+ }
+ }
  if($('rebuild'))$('rebuild').onclick=()=>{$('destination').value=String(r.city);$('chat').requestSubmit()}
  if($('back'))$('back').onclick=()=>{route=null;show()}
  if($('pin'))$('pin').onclick=run(async()=>{if(!id&&!await save())return;if(!requireMember())return;const next=await api('pin',{city:r.city,from:r.from,to:r.to});route=null;sync(next);invite()})
@@ -177,11 +197,17 @@ async function leisure(){
 }
 function sync(v,init=false){
  if(v.id===room.id&&v.revision<room.revision)return
+ if(room.id===v.id&&room.day!==v.day){
+ init=true
+ $('clearChat').click()
+ notice('Новая дата · '+date(v.day)+'. Проверь своё время и пересобери план.')
+ }
  if(room.id&&room.revision!==v.revision){route=null;epoch++}room=v;id=v.id;$('day').value=v.day;$('returnDay').min=v.day
  $('qa').hidden=!v.qa
  const guest=!v.people.some(p=>p.mine)
  $('arrival').hidden=!guest
  document.body.classList.toggle('guest',guest)
+ document.body.classList.add('sharedTrip')
  $('poll').hidden=guest
  const dates=[...new Set(v.people.flatMap(p=>p.days||[]))].sort()
  $('otherDays').replaceChildren(...dates.map(day=>{
@@ -192,11 +218,19 @@ function sync(v,init=false){
  btn.setAttribute('aria-pressed',String(people.some(p=>p.mine)))
  btn.onclick=run(()=>voteDay(day));return btn
  }))
+ if(v.owner&&!guest)for(const day of dates.filter(d=>v.people.every(p=>p.days?.includes(d)))){
+ const btn=document.createElement('button')
+ btn.className='primary';btn.textContent='Перенести на '+date(day)
+ btn.onclick=run(async()=>{
+ if(confirm('Все выбрали '+date(day)+'. Перенести поездку с теми же часами и идеями? Поезда и программу нужно подобрать заново.'))sync(await api('changeDay',{day}))
+ })
+ $('otherDays').append(btn)
+ }
  $('answer').textContent='Присоединиться · '+v.people.length+' в группе'
  document.querySelector('header h1').textContent=guest?(v.people[0]?.name?.length<=10?v.people[0].name+' зовёт в поездку':'Тебя зовут в поездку'):'Наша поездка'
  document.querySelector('header small').textContent='Из Москвы · '+date(v.day)
  document.querySelector('header p').textContent=guest?'Укажи свободное время. Город можно выбрать позже.':'Сверьте ответы и соберите общий план с Алисой.'
- document.querySelector('#assistant h2').textContent=guest?'Когда можешь поехать?':'Мои условия'
+ document.querySelector('#assistant h2').textContent=guest?'Когда можешь поехать?':'Моё время и город'
  
  recent()
  if(init){
@@ -233,7 +267,7 @@ async function save(){
  const fresh=!id
  const v=await api(id?'join':'create',{votes:selected,test:new URLSearchParams(location.search).get('test')==='1',interests,name:$('nick').value,from:min('from'),to:deadline(),day:$('day').value,vote:selected.length?+$('city').value:null,walk:span('walk'),limit:span('limit'),tickets:+$('tickets').value})
  if(fresh)history.replaceState(null,'','#'+v.id)
- sync(v);notice(fresh?'Поездка создана. Ссылка в адресной строке.':'Ответ сохранён')
+ sync(v);notice(fresh?'Поездка создана. Ссылка в адресной строке.':'Ответ сохранён','cheer')
  return true
 }
 $('join').onsubmit=run(async()=>{const fresh=!id;if(await save()&&fresh)invite()})
@@ -251,7 +285,7 @@ function invite(){
  $('url').value=location.href;$('invite').showModal()}
 $('share').onclick=run(async()=>{if(id||await save())invite()})
 $('close').onclick=()=>$('invite').close()
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);api('copied').catch(()=>{});$('invite').close();notice('Ссылка скопирована')}catch{$('url').select()}}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);api('copied').catch(()=>{});$('invite').close();notice('Ссылка скопирована','yes')}catch{$('url').select()}}
 $('leave').onclick=run(async()=>{sync(await api('leave'));$('nick').value='';$('tickets').value=0})
 function pick(i){
  $('destination').value=String(i);view=i;$('filter').value=''
@@ -333,7 +367,7 @@ run(async()=>{
  Object.assign($('day'),{min:opts.today,max:opts.max,value:opts.day})
  if(id){try{sync(await api('read'),true)}catch(err){$('tripError').textContent=err.message+' Открой «Стаю» по логотипу или запроси новую ссылку.';$('tripError').hidden=false;$('sendQ').disabled=$('share').disabled=true;return}track(room.people.some(p=>p.mine)?'open':'invite_open')}else{draw();leisure();recent();track('open')}
  document.addEventListener('input',()=>track('input'),{once:true})
- setInterval(async()=>{if(id&&!document.hidden&&!editing)try{const v=await api('read');$('syncState').textContent='';if(v.id===id&&v.revision>room.revision){sync(v);notice('Друзья обновили план')}}catch(err){$('syncState').textContent=err.message.includes('устарела')?'Ссылка больше не действует. Запроси новую у организатора.':'Не удалось обновить ответы. Повторим через 8 секунд.'}},8000)
+ setInterval(async()=>{if(id&&!document.hidden&&!editing)try{const v=await api('read');$('syncState').textContent='';if(v.id===id&&v.revision>room.revision){const sameDay=room.day===v.day;sync(v);if(sameDay)notice('Друзья обновили план')}}catch(err){$('syncState').textContent=err.message.includes('устарела')?'Ссылка больше не действует. Запроси новую у организатора.':'Не удалось обновить ответы. Повторим через 8 секунд.'}},8000)
 })()
 
 const jump=id=>$(id).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
@@ -380,7 +414,7 @@ $('chat').onsubmit=async e=>{
  const context={auto,city:auto?view:+$('destination').value,day:$('day').value,interests,from:$('from').value,to:$('to').value,offset:Math.floor(deadline()/1440),minimum:span('walk'),maximum:span('limit')}
  $('sendQ').textContent='Собираю маршрут…'
  $('loadingState').textContent='Проверяю поезда и занятия на '+date(context.day)+' · '+context.from+'–'+context.to
- const tick=setTimeout(()=>{if(line.isConnected)line.textContent='Сверяю электрички, афишу и время друзей…'},5000)
+ const tick=setTimeout(()=>{if(line.isConnected){line.classList.add('waiting');line.textContent='Сверяю электрички, афишу и время друзей…'}},5000)
  try{
  const data=await api('ask',{question,context,history:chatHistory.slice(-2).map(x=>x.slice(0,220))})
  clearTimeout(tick)
@@ -398,56 +432,11 @@ $('chat').onsubmit=async e=>{
  if(!auto)$('destination').value=String(r.city)
  draw();leisure()
  chatHistory.push(question,name+' '+date(r.day)+' · '+r.program.map(x=>x.note).join(', '))
- const link=(url,label)=>typeof url==='string'&&/^https:\/\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
- const item=(t,title,info)=>'<div class="step"><time>'+time(t)+'</time><div><b>'+esc(title)+'</b><small>'+info+'</small></div></div>'
- const status=e=>e.available===false?'Мест нет':e.available===true?'Касса показывает свободные места. Проверь количество на группу.':'Остаток мест неизвестен'
- const categories=[...new Set(data.selected.flat())]
- let html='<div class="tripCover poster sheet'+Math.floor(r.city/3)+' band'+r.city%3+' pic0">'+postcard(r.city,0)+'</div><h3>'+esc(name)+' · '+date(r.day)+'</h3><p>Участников · '+participants+' <br>Голосов за город · '+votes+' · В городе '+hours(main[0]-out[1]-60)+'</p>'
- if(auto)html+='<p>Автоподбор · '+esc(r.waterPlace||name)+' · выезд с '+time(r.from)+', в Москве до '+time(r.to)+'</p>'
- if(r.weather)html+='<p class="forecast">'+r.weather.low+'…'+r.weather.high+' °C · вероятность осадков '+r.weather.rain+'% · '+link('https://open-meteo.com/','Open-Meteo')+'</p>'
- if(categories.length)html+='<p>Интересы группы · '+esc(categories.join(', '))+'</p>'
- if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
- if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
- html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,'Туту'))
- const items=[...ideas,...r.program].sort((a,b)=>a.at-b.at)
- for(const x of items){
- const e=r.sessions.find(a=>a.url===x.link)
- html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||mapLink(r.city,x.note),x.link?'Касса':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
- }
- if(!items.length)html+='<p>Для занятия слишком мало времени. Можно увеличить длительность прогулки.</p>'
- html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,'Туту'))
- html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
- if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
- if(!r.sessions.length)html+='<small>Касса не подтвердила доступные сеансы на эту дату. Места и часы работы проверь у площадки.</small>'
- if(r.sessions.length){
- html+='<details><summary>Афиша и билеты · '+r.sessions.length+'</summary>'+r.sessions.map(x=>'<p>'+time(x.at)+' · '+link(x.url,x.title)+'<br>'+status(x)+(x.checked?' · '+new Date(x.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}):'')+'</p>').join('')+'</details>'
- }
- if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
- html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
- line.innerHTML=html
- travelInfo(line,r,items)
- line.className='bubble itinerary'
- const pin=document.createElement('button')
- pin.textContent=guest?'Добавить себя в группу':id?'Сохранить мои условия и план для всех':'Сохранить и пригласить друзей'
- pin.onclick=run(async()=>{
- if(guest){jump('assistant');$('quickName').focus();return}
- pin.disabled=true
- try{
- const fresh=!id
- const v=await api('accept',{draftId,test:new URLSearchParams(location.search).get('test')==='1'})
- if(fresh)history.replaceState(null,'','#'+v.id)
- $('destination').value=String(r.city)
- route=null;sync(v,true);pin.textContent='Сохранено ✓';if(fresh)invite();else jump('result')
- }catch(err){pin.disabled=false;throw err}
- })
- line.append(pin)
- const redo=document.createElement('button')
- redo.textContent='Уточнить пожелания'
- redo.onclick=()=>{$('question').focus()}
- line.append(redo)
+ renderTrip(line,data,auto)
  }catch(err){
  clearTimeout(tick)
  if(seq!==conversationId)return
+ line.dataset.failed='true'
  line.textContent=err.message||'Не удалось получить ответ.'
  if(!$('question').value)$('question').value=question
  const fix=document.createElement('button')
@@ -457,7 +446,7 @@ $('chat').onsubmit=async e=>{
  }
  finally{
  if(!line.classList.contains('itinerary'))line.className='bubble bot'
- $('sendQ').disabled=false;$('sendQ').textContent='✦ Собрать с Алисой';$('loadingState').textContent=''
+ $('sendQ').disabled=false;$('sendQ').textContent='Собрать маршрут →';$('loadingState').textContent=''
  if(seq===conversationId&&line.isConnected)jump('conversation')
  $('conversation').scrollTop=line.offsetTop
  }
@@ -542,55 +531,104 @@ function postcard(city,type){
 const navLinks=[...document.querySelectorAll('[data-jump]')]
 function updateSection(){
  const active=navLinks.map(b=>({b,y:$(b.dataset.jump).getBoundingClientRect().top})).filter(x=>x.y<120).sort((a,b)=>b.y-a.y)[0]?.b
+ if(active&&!active.hasAttribute('aria-current')){
+  const tabs=active.parentElement
+  if(active.offsetLeft<tabs.scrollLeft||active.offsetLeft+active.offsetWidth>tabs.scrollLeft+tabs.clientWidth)tabs.scrollLeft=active.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2
+ }
  for(const b of navLinks)if(b===active)b.setAttribute('aria-current','location');else b.removeAttribute('aria-current')
 }
 addEventListener('scroll',updateSection,{passive:true})
 updateSection()
 
-// Чиж реагирует на действия, не блокируя элементы планировщика.
-const mascot=document.querySelector('header .bird')
-const calm=matchMedia('(prefers-reduced-motion: reduce)')
-function greet(el){
- if(!el||calm.matches)return
- el.classList.remove('wave')
- void el.offsetWidth
- el.classList.add('wave')
-}
-mascot.onclick=()=>greet(mascot)
-mascot.addEventListener('pointerenter',()=>greet(mascot))
-const eyes=mascot.querySelector('.gaze')
-document.querySelector('main').addEventListener('pointermove',e=>{
- if(calm.matches||e.pointerType==='touch')return
- const r=mascot.getBoundingClientRect()
- if(r.bottom<0)return
- const x=e.clientX-r.left-r.width*.63,y=e.clientY-r.top-r.height*.37
- const d=Math.max(60,Math.hypot(x,y))
- eyes.setAttribute('transform','translate('+4*x/d+' '+3*y/d+')')
-})
-for(const [section,prop] of [['crew','heart'],['dest','map'],['fun','camera'],['invite','letter'],['result','map'],['friends','letter']]){
- const title=$(section).querySelector('h2')
- const bird=mascot.firstElementChild.cloneNode(true)
- for(const def of bird.querySelectorAll('[id]')){
-  const key=def.id
-  def.id=section+key
-  for(const part of bird.querySelectorAll('[fill="url(#'+key+')"]'))part.setAttribute('fill','url(#'+def.id+')')
- }
- bird.querySelector('.mapBird').setAttribute('display','none')
- bird.querySelector('.'+prop+'Bird').removeAttribute('display')
- title.classList.add('illustrated')
- title.prepend(bird)
- title.onpointerenter=()=>greet(title)
-}
-$('destination').addEventListener('change',()=>greet(mascot))
-$('toggleVote').addEventListener('click',()=>{
- const title=document.querySelector('#dest h2')
- const voted=$('toggleVote').getAttribute('aria-pressed')==='true'
- title.querySelector('.mapBird').setAttribute('display',voted?'none':'inline')
- title.querySelector('.heartBird').setAttribute('display',voted?'inline':'none')
- greet(title)
-})
-new MutationObserver(()=>{if($('invite').open)greet($('invite').querySelector('h2'))}).observe($('invite'),{attributes:true,attributeFilter:['open']})
+// Alternate complete illustrations rather than stretching individual body parts.
+const heroWolf=document.querySelector('.voltButton')
+const heroArt=heroWolf.querySelector('.volt')
+const poses=['stride','map','camera','heart']
 
+function pose(el,name){
+ if(el.dataset.pose===name)return
+ el.dataset.pose=name
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  el.getAnimations().forEach(a=>a.cancel())
+  el.animate([{opacity:.25,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:210,easing:'ease-out'})
+ }
+}
+function showHero(name){
+
+ pose(heroArt,name)
+}
+const sentiments=[
+ ['wave','Привет! Куда поедем?'],['watch','Успеем на электричку?'],['yes','Я за!'],
+ ['look','Вижу отличное место!'],['think','А если поехать к воде?'],['cheer','Ура, вся стая в сборе!'],
+ ['food','Сначала за мороженым!'],['sad','Эх, давайте в другой раз…'],['pass','Билеты взяли? Поехали!']
+]
+const album=$('album')
+let frame=2
+function setScene(face,caption){
+ const art=$('postWolf')
+ art.className=face?'emote':'volt'
+ pose(art,face||poses[frame])
+ $('caption').textContent=caption
+ for(const b of $('faces').children)b.setAttribute('aria-pressed',String(b.firstChild.dataset.pose===face))
+}
+for(const [name,label] of sentiments){
+ const button=document.createElement('button')
+ button.type='button'
+ button.title=label
+ button.setAttribute('aria-label',label)
+ const icon=document.createElement('span')
+ icon.className='emote'
+ icon.dataset.pose=name
+ button.append(icon)
+ button.onclick=()=>setScene(name,label)
+ $('faces').append(button)
+}
+heroWolf.onclick=()=>{
+ frame=2
+ setScene(null,'Выбери настроение Вольта')
+ album.showModal()
+}
+$('nextPost').onclick=()=>{
+ frame=(frame+1)%poses.length
+ setScene(null,['За мной!','Так, где тут тропа?','Улыбнитесь!','Вместе веселее!'][frame])
+ showHero(poses[frame])
+}
+album.querySelector('.albumClose').onclick=()=>album.close()
+album.onclick=e=>{if(e.target===album)album.close()}
+function reactAt(section,name){
+ const art=document.querySelector('#'+section+' .illustrated span')
+ if(!art)return
+ art.className='emote'
+ pose(art,name)
+}
+$('filter').addEventListener('input',()=>reactAt('dest',$('filter').value?'look':'think'))
+$('prefs').addEventListener('click',()=>reactAt('crew',interests.includes(tags.indexOf('Еда'))?'food':'yes'))
+$('add').addEventListener('input',()=>reactAt('friends','think'))
+$('invite').addEventListener('close',()=>reactAt('crew','wave'))
+
+$('destination').addEventListener('change',()=>showHero($('destination').value?'map':'stride'))
+for(const [section,name] of [['crew','heart'],['dest','stride'],['fun','camera'],['invite','heart'],['result','map'],['friends','camera']]){
+ const title=$(section).querySelector('h2')
+ const icon=document.createElement('span')
+ icon.className='volt'
+ icon.dataset.pose=name
+ icon.setAttribute('aria-hidden','true')
+ title.classList.add('illustrated')
+ title.prepend(icon)
+}
+function votePose(){
+ reactAt('dest',$('toggleVote').getAttribute('aria-pressed')==='true'?'yes':'think')
+}
+let lastVote=''
+new MutationObserver(()=>{
+ const key=$('toggleVote').textContent
+ if(lastVote!==key){lastVote=key;votePose()}
+}).observe($('toggleVote'),{attributes:true,attributeFilter:['aria-pressed']})
+reactAt('crew','wave')
+reactAt('friends','food')
+reactAt('fun','look')
+reactAt('result','pass')
+votePose()
 function timingInfo(x){
  let s=Number.isFinite(x.walkMinutes)?'Пешком '+x.walkMinutes+' мин + 5 мин запаса':x.estimated?'На переход заложено 15 мин · оценка':''
  if(x.backWalk!=null)s+=(s?'<br>':'')+'До вокзала пешком '+x.backWalk+' мин'
@@ -600,3 +638,58 @@ function timingInfo(x){
 }
 
 function returnBuffer(r){return Math.max(30,(r.program?.at(-1)?.backWalk??0)+10)}
+
+function renderTrip(line,data,auto,undo){
+ const {draft:r,draftId,ideas,participants,votes,guest}=data
+ const {out,main,alt,name,station}=r.route
+ const link=(url,label)=>typeof url==='string'&&/^https:\/\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
+ const item=(t,title,info)=>'<div class="step"><time>'+time(t)+'</time><div><b>'+esc(title)+'</b><small>'+info+'</small></div></div>'
+ const status=e=>e.available===false?'Мест нет':e.available===true?'Касса показывает свободные места. Проверь количество на группу.':'Остаток мест неизвестен'
+ const categories=[...new Set(data.selected.flat())]
+ let html='<div class="tripCover poster sheet'+Math.floor(r.city/3)+' band'+r.city%3+' pic0">'+postcard(r.city,0)+'</div><h3>'+esc(name)+' · '+date(r.day)+'</h3><p>Участников · '+participants+' <br>Голосов за город · '+votes+' · В городе '+hours(main[0]-out[1]-60)+'</p>'
+ if(auto)html+='<p>Автоподбор · '+esc(r.waterPlace||name)+' · выезд с '+time(r.from)+', в Москве до '+time(r.to)+'</p>'
+ if(r.weather)html+='<p class="forecast">'+r.weather.low+'…'+r.weather.high+' °C · вероятность осадков '+r.weather.rain+'% · '+link('https://open-meteo.com/','Open-Meteo')+'</p>'
+ if(categories.length)html+='<p>Интересы группы · '+esc(categories.join(', '))+'</p>'
+ if(r.ai&&!r.ai.error)html+='<p class="tag">Alice AI Flash · '+(r.ai.sources?.length?'с источниками Яндекса':'по данным маршрута')+'</p>'
+ if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
+ if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
+ html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,'Туту'))
+ const items=[...ideas,...r.program].sort((a,b)=>a.at-b.at)
+ for(const x of items){
+ const e=r.sessions?.find(a=>a.url===x.link)
+ html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||mapLink(r.city,x.note),x.link?'Касса':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
+ }
+ if(!items.length)html+='<p>Для занятия слишком мало времени. Можно увеличить длительность прогулки.</p>'
+ html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,'Туту'))
+ html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
+ if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
+ if(!r.sessions?.length)html+='<small>Касса не подтвердила доступные сеансы на эту дату. Места и часы работы проверь у площадки.</small>'
+ if(r.sessions?.length){
+ html+='<details><summary>Афиша и билеты · '+r.sessions.length+'</summary>'+r.sessions.map(x=>'<p>'+time(x.at)+' · '+link(x.url,x.title)+'<br>'+status(x)+(x.checked?' · '+new Date(x.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}):'')+'</p>').join('')+'</details>'
+ }
+ if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
+ html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
+ line.innerHTML=html
+ travelInfo(line,r,items)
+ mountTripMap(line,draftId,next=>renderTrip(line,{...data,...next},auto,()=>renderTrip(line,data,auto,undo)),undo)
+ line.className='bubble itinerary'
+ reactAt('result','cheer')
+ const pin=document.createElement('button')
+ pin.textContent=guest?'Добавить себя в группу':id?'Сохранить мои условия и план для всех':'Сохранить и пригласить друзей'
+ pin.onclick=run(async()=>{
+ if(guest){jump('assistant');$('quickName').focus();return}
+ pin.disabled=true
+ try{
+ const fresh=!id
+ const v=await api('accept',{draftId,test:new URLSearchParams(location.search).get('test')==='1'})
+ if(fresh)history.replaceState(null,'','#'+v.id)
+ $('destination').value=String(r.city)
+ route=null;sync(v,true);pin.textContent='Сохранено ✓';if(fresh)invite();else jump('result')
+ }catch(err){pin.disabled=false;throw err}
+ })
+ line.append(pin)
+ const redo=document.createElement('button')
+ redo.textContent='Уточнить пожелания'
+ redo.onclick=()=>{$('question').focus()}
+ line.append(redo)
+}

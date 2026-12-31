@@ -81,3 +81,14 @@ export function railway(city,[latitude,longitude]){
  return p?[p.lon,p.lat]:null
  })
 }
+export async function pathFor(points){
+ if(!keys.ors||points.length<2||points.length>45||!points.every(Boolean))return null
+ return once('path:'+JSON.stringify(points),async()=>{
+ const v=await ors('openrouteservice/v2/directions/foot-walking/geojson',{coordinates:points,instructions:false})
+ return v.features[0].geometry.coordinates.map(([x,y])=>[y,x])
+ })
+}
+export async function findPlaces(query,[latitude,longitude]){
+ const v=await call(gis,'search_places',{query,latitude,longitude,radius:5000,page_size:5,extra_fields:['items.schedule']})
+ return v.items.filter(x=>x.coordinates&&Math.hypot(x.coordinates.lat-latitude,(x.coordinates.lon-longitude)*.55)<.07).map(x=>({note:x.name,address:x.extra_fields?.address_name||'',point:[x.coordinates.lon,x.coordinates.lat],schedule:x.extra_fields?.schedule}))
+}
