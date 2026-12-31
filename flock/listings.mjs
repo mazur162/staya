@@ -1,3 +1,4 @@
+import {timepadEnabled,timepad,vshage,extraLink} from './regional.mjs'
 import {atlas} from './guide.mjs'
 const halls=[
  'sergiev-posad-teatralnyj-kovcheg','kolomna-dk-teplovozostroitel kolomna-veronika-novikova kolomna-dk',
@@ -20,6 +21,7 @@ function reuse(k,ms,fn){
 const tidy=s=>String(s||'').replace(/<[^>]*>/g,'').replace(/&quot;([^&]*?)&quot;/g,'«$1»').replaceAll('&quot;',String.fromCharCode(34)).replaceAll('&amp;','&').replaceAll('&nbsp;',' ').trim().slice(0,160)
 export function allowedLink(url,city){
  if(typeof url!=='string'||url.length>540)return false
+ if(extraLink(url,city))return true
  const venue=url.match(/^https:\/\/quicktickets\.ru\/([a-z0-9-]+)\/s\d+$/)?.[1]
  return venue?halls[city]?.includes(venue):/^https:\/\/spontanno\.space\/[a-z0-9_/-]+(?:\?[a-zA-Z0-9_=&%-]+)?$/.test(url)
 }
@@ -83,6 +85,8 @@ async function catalog(city,day){
 }
 export async function listings(city,day,classic){
  const jobs=[reuse(city+':'+day,120000,()=>catalog(city,day)),...halls[city].map(h=>reuse(h,120000,()=>hall(h)))]
+ if(timepadEnabled)jobs.push(reuse('tp:'+city+day,45000,()=>timepad(atlas[city][0],day)))
+ if(city===15)jobs.push(reuse('vs:'+day,120000,()=>vshage(day)))
  if(city===2&&classic)jobs.push(classic())
  const results=await Promise.allSettled(jobs)
  const events=new Map()

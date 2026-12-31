@@ -9,6 +9,7 @@ export function hours(schedule,day){
  return list.map(h=>[mins(h.from),mins(h.to)]).filter(a=>a.every(Number.isFinite)).map(([a,b])=>[a,b<=a?1440:b])
 }
 async function stop(x,row,center,day){
+ if(x.note==='История Путевого дворца · осмотр фасада'&&row[0]==='Солнечногорск')return {x,point:[36.979773,56.186969]}
  if(x.chosen)return {x,point:x.point,windows:x.windows}
  const food=x.tag==='Еда',theatre=x.link?.startsWith('https://quicktickets.ru/tver-teatr-dramy/')
  const title=theatre?'Тверской академический театр драмы':x.note
@@ -62,7 +63,7 @@ export function arrange(nodes,dist,start,end,priority,station){
  if(!n.fixed&&(at+x.duration>end||x.tag==='Еда'&&!x.flexMeal&&at>900||x.tag==='Музеи'&&!n.windows&&at>960))continue
  if(!n.fixed&&fixed[j]&&at+x.duration>fixed[j].x.at)continue
  const value={...x,point:n.point,backWalk:undefined,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
- visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?3000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
+ visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?30000:0)+(x.wanted&&!n.manual?6000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
  }
  }
  visit(free,0,station==null?null:{index:station},start,0,[])

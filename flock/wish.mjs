@@ -20,12 +20,17 @@ export function explain(d,requested,ideas=[],raw=d.program,sessions=d.sessions||
  const tomorrow=new Date(Date.parse(day)+86400000).toISOString().slice(5,10).split('-').reverse().join('.')
  return result('closed','По средам у музея Чайковского выходной. Если дата гибкая, проверь четверг, '+tomorrow+'. Если остаётесь в среду, уточните сеансы музея ёлочной игрушки.','Проверить «Клинское подворье»',museum,klinSite)
  }
- if(i===2&&city===16)return result('catalog','В Яхроме в каталоге есть мемориал, но для него нет музейной программы. Можно проверить музеи в Дмитрове.','Музеи Дмитрова','https://yandex.ru/maps/?text='+encodeURIComponent('Дмитров музеи'))
+ if(i===2&&city===16)return result('catalog','В Яхроме в каталоге есть мемориал, но для него нет музейной программы. Если готовы сменить город, сравните с музеем «Дмитровский кремль». Дата и время друзей сохранятся.','Музеи Дмитрова','https://yandex.ru/maps/?text='+encodeURIComponent('Дмитров музеи'))
  if(i>=5){
  const shows=sessions.filter(e=>i===6||/театр|спектакл/i.test([e.title,e.category,e.venue].join(' ')))
  const available=shows.filter(e=>e.available!==false&&(!Number.isInteger(e.remaining)||e.remaining>=party))
  const timed=available.filter(e=>e.at!=null&&e.length&&(e.available===true||e.offer))
  const link='https://afisha.yandex.ru/search?text='+encodeURIComponent(row[0]+' '+tag)
+ if(i===5&&d.nextShow&&!timed.some(e=>e.at>=start&&e.at+e.length<=end)){
+ const s=d.nextShow
+ const unavailable=shows.filter(e=>e.available===false&&Number.isInteger(e.at)).map(e=>hm(e.at))
+ return result('session_time','Окно между поездами '+hm(start)+'–'+hm(end)+'. '+(unavailable.length?'Касса не показывает мест на '+unavailable.join(', ')+'. ':'')+'Если друзья согласны изменить дату, в афише есть «'+s.title+'» '+s.day.split('-').reverse().join('.')+' в '+hm(s.at)+'. Проверьте количество мест и заново подберите поезда.','Посмотреть сеанс',s.url)
+ }
  if(!shows.length)return result('feed',d.missingFeeds?'Часть афиш недоступна. В остальных нет подтверждённого сеанса.':'В подключённых афишах нет подходящего сеанса на эту дату. Это не означает, что событий в городе нет.',next[i],link)
  if(!available.length)return result('seats','Касса не подтвердила места на всю компанию ('+party+' чел.). Выберите другой сеанс.',next[i],link)
  if(!timed.length)return result('unverified','Для сеанса не удалось подтвердить время, длительность или предложение кассы.',next[i],link)

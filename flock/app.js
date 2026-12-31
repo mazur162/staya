@@ -1,10 +1,11 @@
 function wishPanel(r){
  const changes=(r.program||[]).filter(x=>x.replaced).map(x=>'Время поездки не совпадает с графиком «'+x.replaced+'». Замена по расписанию 2ГИС — «'+x.note+'». Уточните условия входа перед поездкой.')
+ for(const x of r.program||[])if(x.info)changes.push('Для выставки выделен час по графику площадки. Это время посещения по плану. Вход для всей группы нужно уточнить.')
  const alt=r.program?.find(x=>x.link)
- if(r.withdrawn?.length)changes.push('На всю группу нет мест на «'+r.withdrawn.join('», «')+'». '+(alt?'Включила «'+alt.note+'». Проверьте количество мест в кассе.':'Собрала день без этого сеанса. Другой подходящий сеанс не подтверждён.'))
+ if(r.withdrawn?.length)changes.push('Не получилось подтвердить места на всю группу на «'+r.withdrawn.join('», «')+'». '+(alt?'Включила «'+alt.note+'». Проверьте количество мест в кассе.':'Собрала день без этого сеанса. Другой подходящий сеанс не подтверждён.'))
  const summary=changes.length?'<aside style="padding:14px;background:#e8f6ef;color:#193f32;border-radius:16px;margin:12px 0"><b>Изменения в плане</b>'+changes.map(s=>'<div>'+esc(s)+'</div>').join('')+'</aside>':''
  if(!r.gaps?.length)return summary
- const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
+ const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru|quicktickets\.ru)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
  return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
 }
 const fromRasp=url=>typeof url==='string'&&url.startsWith('https://rasp.yandex.ru/')
@@ -1134,13 +1135,13 @@ function renderTrip(line,data,auto,undo){
  const items=[...ideas,...r.program].sort((a,b)=>a.at-b.at)
  for(const x of items){
  const e=r.sessions?.find(a=>a.url===x.link)
- html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||mapLink(r.city,x.note),x.link?'К продавцу':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
+ html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||x.info||mapLink(r.city,x.note),x.link?'К продавцу':x.info?'График и условия входа':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
  }
  if(!items.length)html+='<p>Для занятия слишком мало времени. Можно увеличить длительность прогулки.</p>'
  html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,railLabel(r.route.url)))
  html+=railCredit(r)
  html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
- if(r.gaps?.length||r.withdrawn?.length||r.program?.some(x=>x.replaced))html+=wishPanel(r)
+ if(r.gaps?.length||r.withdrawn?.length||r.program?.some(x=>x.replaced||x.info))html+=wishPanel(r)
  else if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
  if(r.missingFeeds)html+='<small>Часть источников афиши не ответила.</small>'
  if(!r.sessions?.length)html+='<small>Касса не подтвердила доступные сеансы на эту дату. Места и часы работы проверь у площадки.</small>'
@@ -1150,6 +1151,19 @@ function renderTrip(line,data,auto,undo){
  if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
  html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
  line.innerHTML=html
+ if(r.city===16&&r.missing?.includes('Музеи')){
+ const host=line.querySelector('[data-wish="'+r.gaps?.findIndex(x=>x.tag==='Музеи')+'"]')
+ if(host){
+ const btn=document.createElement('button')
+ btn.type='button';btn.textContent='Сравнить с Дмитровом на эту дату'
+ btn.onclick=()=>{
+ if($('sendQ').disabled)return
+ $('question').value='Дмитров, музей, '+r.requested.filter(t=>t!=='Музеи').join(', ')
+ $('chat').requestSubmit()
+ }
+ host.append(btn)
+ }
+ }
  line.querySelectorAll('[data-wish]').forEach(el=>compare?.offerWish?.(el,r.gaps[+el.dataset.wish].tag))
  adjustTools(r,draftId,line)
  routeTickets(line,r,participants,ideas)

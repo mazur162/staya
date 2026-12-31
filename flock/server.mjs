@@ -52,7 +52,7 @@ async function assemble(route,city,day,people,ideas,events=[]){
  if(concurrent>=5)throw Error('Сервис занят, повтори через минуту.')
  concurrent++
  try{
- return await tool('guide.mjs','build_day',{city,start:route.out[1]+30,end:Math.min(1320,route.main[0]-30),people:people.map(p=>({interests:prefs(p.interests)})),ideas:ideas.filter(x=>x.city===city),events})
+ return await tool('guide.mjs','build_day',{city,day,start:route.out[1]+30,end:Math.min(1320,route.main[0]-30),people:people.map(p=>({interests:prefs(p.interests)})),ideas:ideas.filter(x=>x.city===city),events})
  }finally{concurrent--}
 }
 import {fit,shiftDay,withReturn} from './window.mjs'
@@ -439,21 +439,21 @@ const server=createServer(async(req,res)=>{
  }
  continue
  }
- const events=verified(sessions).filter(e=>!Number.isInteger(e.remaining)||e.remaining>=members.length).filter(e=>!noTheatre||!/(театр|спектакл)/i.test([e.venue,e.category].join(' ')))
+ const events=verified(sessions).filter(e=>!globalThis.StayaTickets.short(e,members.length)).filter(e=>!noTheatre||!/(театр|спектакл)/i.test([e.venue,e.category].join(' ')))
  rankOffers(events,removed,members)
  const pairs=[]
  let best=-Infinity
  const allTags=[...new Set(members.flatMap(m=>prefs(m.interests)))]
  // Reserve time for walking between requested activities before tie-breaking on trip length.
- const desired=allTags.filter(t=>t<=4)
- const activityMinutes=desired.reduce((sum,t)=>sum+[45,45,75,45,25][t],0)
+ const desired=allTags.filter(t=>t<=4||t===6)
+ const activityMinutes=desired.reduce((sum,t)=>sum+[45,45,75,45,25,0,60][t],0)
  const targetStay=Math.min(high,Math.max(low,activityMinutes+Math.max(0,desired.length-1)*35+20))
  for(const out of data.out){
  if(out[0]<earliest||ordered.some(x=>x.at<out[1]+30))continue
  const backs=data.back.filter(b=>b[1]<=end&&b[0]-out[1]-60>=low&&b[0]-out[1]-60<=high&&ordered.every(x=>x.at+x.duration<=b[0]-30))
  for(const main of backs){
  const stop=Math.min(main[0]-30,1320)
- const trial=build({city,start:out[1]+30,end:stop,people:members,ideas,events})
+ const trial=build({city,day,start:out[1]+30,end:stop,people:members,ideas,events})
  const alt=backs.filter(x=>x[0]>=main[0]+15&&x[2]!==main[2]).at(-1)||null
  const included=new Set(trial.map(x=>tags.indexOf(x.tag)))
  const covered=members.filter(p=>p.interests?.some(t=>included.has(t))).length
@@ -480,18 +480,19 @@ const server=createServer(async(req,res)=>{
  return Promise.all([quick,late].filter(Boolean).map(async pair=>{
  const {score,...times}=pair
  const r={...route,...times}
- const stops=build({city,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events})
+ const stops=build({city,day,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events})
  .filter(x=>!noTheatre||x.tag!==tags[5])
  if(waterPlace&&!stops.concat(ideas).some(x=>x.note===waterPlace)){
  const slot=stops.find(x=>x.tag==='Природа')||stops.find(x=>!x.link&&x.tag!=='Еда')
  if(slot){slot.note=waterPlace;slot.tag='Природа'}
  }
- const plan=await schedule(stops,ideas,r,city,day,coordinates[city],waterPlace)
+ const plan=await schedule(stops.map(x=>({...x,wanted:allTags.includes(tags.indexOf(x.tag))})),ideas,r,city,day,coordinates[city],waterPlace)
  if(!plan.length||waterPlace&&!plan.concat(ideas).some(x=>x.note===waterPlace))return
  return {r,plan}
  }).map(p=>p.catch(()=>null)))
  })()
- const checked=schedule(baseProgram,ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null).catch(()=>null)
+ const prefer=plan=>plan.map(x=>({...x,wanted:allTags.includes(tags.indexOf(x.tag))}))
+ const checked=schedule(prefer(baseProgram),ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null).catch(()=>null)
  if(!variants.length&&!fallback)stage('Вольт уточняет программу')
  const ai=variants.length?null:fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program,sources)
  tick('ai')
@@ -513,7 +514,7 @@ const server=createServer(async(req,res)=>{
  const interests=new Set(plan.map(x=>tags.indexOf(x.tag)))
  return members.filter(p=>p.interests?.some(t=>interests.has(t))).length*100+allTags.filter(t=>interests.has(t)).length
  }
- program=same&&ready?ready:await schedule(program,ideas,route,city,day,coordinates[city],waterPlace)
+ program=same&&ready?ready:await schedule(prefer(program),ideas,route,city,day,coordinates[city],waterPlace)
  if(ready?.length&&(!program.length||(!program.some(x=>x.link)&&coverage(ready)>coverage(program)))&&!water&&!noTheatre&&!sessions.some(e=>e.available===false)){
  program=ready
  record('schedule_recovered')
@@ -526,6 +527,11 @@ const server=createServer(async(req,res)=>{
  const weather=await weatherTask
  const missing=allTags.filter(i=>!program.some(x=>x.tag===tags[i])).map(i=>tags[i])
  const draft={withdrawn:removed.map(x=>x.note),budget,sun:await sunTask,weather,waterPlace:program.concat(ideas).some(x=>x.note===waterPlace)?waterPlace:null,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,missingFeeds,sessions:sessions.filter(x=>x.at==null||x.at>=route.out[1]+30&&x.at+(x.length||0)<=route.main[0]-30).slice(0,20)}
+ if(city===2&&allTags.includes(5)&&missing.includes('Театр')){
+ const options=await agenda().catch(()=>[])
+ const nearShow=options.filter(e=>e.available===true&&e.day!==day&&validDay(e.day)&&e.length>0&&e.at>=route.out[1]+30&&e.at+e.length<=route.main[0]-30).sort((a,b)=>Math.abs(Date.parse(a.day)-Date.parse(day))-Math.abs(Date.parse(b.day)-Date.parse(day)))[0]
+ if(nearShow)draft.nextShow=nearShow
+ }
  explain(draft,allTags.map(i=>tags[i]),ideas,routedStops,sessions,members.length)
  previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,ideas:savedIdeas,personal,ballot:currentVotes})
  if(mine&&roster.length>=2&&program.length)for(const table of ['funnel','checks'])db.prepare('UPDATE '+table+' SET built=1 WHERE k=? AND joined=1').run(id)
@@ -576,7 +582,7 @@ const server=createServer(async(req,res)=>{
  const [data,shows]=await Promise.all([tripData(city,day,to,demo),demo?{events:[]}:listings(city,day,agenda)])
  const ideas=room?.ideas||[],people=room?.people.length?room.people:[{interests:prefs(interests)}]
  const route=itinerary(data,city,from,to,walk,ideas,limit)
- let program=await assemble(route,city,demo?'2026-12-26':day,people,ideas,verified(shows.events))
+ let program=await assemble(route,city,demo?'2026-12-26':day,people,ideas,verified(shows.events).filter(e=>!globalThis.StayaTickets.short(e,people.length)))
  let ai=null
  if(real&&route.main){
  ai=await enrich(db,city,day,people,ideas,route,program)

@@ -2,11 +2,16 @@
 globalThis.StayaTickets=(()=>{
  const name=e=>e.title.toLowerCase().replace(/[^а-яёa-z0-9]/gi,'')
  const sold=e=>e.available===false||e.remaining===0
- const short=(e,n)=>sold(e)||(Number.isInteger(e.remaining)&&e.remaining<n)
+ const short=(e,n)=>sold(e)||(e.tiers?.length>0&&!e.tiers.some(t=>t.min<=n&&n<=t.max))||(Number.isInteger(e.remaining)&&e.remaining<n)
  const offer=e=>!sold(e)&&(e.available===true||e.offer===true)
  const stamp=e=>e.checked?' · '+new Date(e.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})+' мск':''
- const label=e=>e.url.startsWith('https://quicktickets.ru/')?'К сеансу в Quick Tickets':'К продавцам на Спонтанно'
+ const label=e=>e.source==='Timepad'?'Открыть Timepad':e.source==='Вшаге'?'Афиша Вшаге':e.url.startsWith('https://quicktickets.ru/')?'К сеансу в Quick Tickets':'К продавцам на Спонтанно'
  function status(e,n){
+  if(e.tiers?.length){
+   const t=e.tiers.find(x=>x.min<=n&&n<=x.max)
+   return t?'Timepad · «'+t.name+'» · остаток '+t.stock+' · лимит заказа позволяет взять '+n+'. Расположение мест нужно уточнить.':'Timepad · нет подтверждения на '+n+' чел. одним заказом по одному тарифу'
+  }
+  if(e.source==='Timepad')return e.available===false?'Регистрация закрыта':'Уточните тариф и число мест в Timepad'
   if(sold(e))return 'Касса не показывает свободных мест'
   if(Number.isInteger(e.remaining))return 'Мест в продаже · '+e.remaining+(short(e,n)?' · на группу не хватает':' · расположение уточни')
   if(e.available===true)return 'Касса показывает места · количество неизвестно'

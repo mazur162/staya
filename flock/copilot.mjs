@@ -35,7 +35,7 @@ export function changeRequest(text){
  const minutes=late?(delay?Number(delay[1])*(delay[2]==='мин'?1:60):/полчас/.test(text)?30:null):0
  return {minutes,rain,sold,food,rest:/устал|отдохн/i.test(text)}
 }
-const available=(e,n)=>e.at!=null&&e.length>0&&(e.offer||e.available===true)&&e.available!==false&&(!Number.isInteger(e.remaining)||e.remaining>=n)
+const available=(e,n)=>(!e.tiers?.length||e.tiers.some(t=>t.min<=n&&n<=t.max))&&e.at!=null&&e.length>0&&(e.offer||e.available===true)&&e.available!==false&&(!Number.isInteger(e.remaining)||e.remaining>=n)
 const outdoor=x=>['Фото','Природа','История'].includes(x.tag)
 const unavailable=(x,feed,n)=>x.link&&feed.some(e=>e.url===x.link&&(e.available===false||Number.isInteger(e.remaining)&&e.remaining<n))
 

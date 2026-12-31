@@ -1,3 +1,4 @@
+import {exhibition} from './regional.mjs'
 import {groupTools,groupWindow,alternatives} from './group-tools.mjs'
 import {createInterface} from 'node:readline'
 import {pathToFileURL} from 'node:url'
@@ -22,7 +23,7 @@ export const atlas=[
 ['Яхрома','Троицкий собор','Берег канала имени Москвы','Мемориал «Перемиловская высота»','Мост через канал'],
 ['Солнечногорск','Путевой дворец','Озеро Сенеж','Музейно-выставочный центр «Путевой дворец»','Набережная Сенежа']
 ]
-export function build({city,start,end,people,ideas,events=[]}){
+export function build({city,day,start,end,people,ideas,events=[]}){
  const fixed=ideas.filter(x=>x.city===city).map(x=>({...x,manual:true}))
  const used=new Set(fixed.some(x=>/обед|кафе|ресторан|перекус|поесть/i.test(x.note))?[3]:[]),result=[],covered=new Set()
  const space=(a,d)=>a>=start&&a+d<=end&&fixed.concat(result).every(x=>a+d+15<=x.at||x.at+x.duration+15<=a)
@@ -33,14 +34,25 @@ export function build({city,start,end,people,ideas,events=[]}){
  }
  const event=events.find(x=>x.length&&space(x.at,x.length)&&(score(6)||!x.source||/театр|спектакл/i.test([x.venue,x.category].join(' '))))
  if((score(5)||score(6))&&event&&!fixed.some(x=>x.note.includes(event.title)))add(score(6)?6:5,event.at,event.length,event.title,event.url)
+ const exhibit=score(6)&&!used.has(6)&&exhibition(city,day)
+ if(exhibit&&!fixed.some(x=>x.note===exhibit.note)){
+ const [a,b]=exhibit.windows[0]
+ for(let at=Math.max(start,a);at+exhibit.duration<=Math.min(end,b);at+=5){
+ if(!space(at,exhibit.duration))continue
+ result.push({...exhibit,at})
+ if(city===11||city===17)used.add(2)
+
+ break
+ }
+ }
  for(let t=Math.ceil(start/5)*5;t<end&&result.length<6;t+=5){
  const options=[0,1,2,3,4].filter(i=>!used.has(i)&&!(city===16&&i===2)&&(i!==3||t>=690&&t<=900)&&(i!==2||t>=600&&t<=960))
- .map(i=>({i,d:[45,45,75,45,25][i],priority:score(i)+(i===3&&t>=750?3:0)}))
+ .map(i=>({i,d:(event&&result.some(x=>x.link)?[35,30,60,45,25]:[45,45,75,45,25])[i],priority:score(i)+(event&&i===2&&score(i)?2:0)+(i===3&&t>=750?3:0)}))
  .filter(x=>space(t,x.d)&&!fixed.some(f=>f.note===atlas[city][[1,2,3,0,4][x.i]]))
  .sort((a,b)=>b.priority-a.priority)
  if(!options.length)continue
  const {i,d}=options[0]
- add(i,t,d,i===3?'Обед в центре':atlas[city][[1,2,3,0,4][i]])
+ add(i,t,d,i===3?'Обед в центре':city===17&&i===0&&result.some(x=>x.info)?'История Путевого дворца · осмотр фасада':atlas[city][[1,2,3,0,4][i]])
  t+=d+10
  }
  return result.sort((a,b)=>a.at-b.at)
