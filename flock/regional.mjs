@@ -35,11 +35,13 @@ export async function vshage(day){
 // Published visitor windows. No fixed session or implied ticket inventory.
 const exhibitions={
  5:['2026-12-27','2027-04-30','012456','Экспозиция «Исторический музей» · Большая Московская, 64','https://vladimirculture.ru/events/88240/ekspoziciya-istoricheskii-muzei',[40.410783,56.130438]],
- 11:['2027-01-10','2027-02-28','03456','Выставка «Сокровища Тверского музея» · Кимрский краеведческий музей','https://tvermuzeum.ru/affiliates/KiKM',[37.355727,56.872804]],
- 17:['2027-01-10','2027-03-31','03456','Экспозиция «Мир русской провинции» · Путевой дворец','https://www.putevoi-dvorec.ru/ekspoziciya/',[36.979773,56.186969]]
+ 10:['2027-01-11','2027-03-31','02346','Основная экспозиция Калужского музея изобразительных искусств · Ленина, 104','https://kmii.ru/events/the-main-exposition',[36.256526,54.508666]],
+ 11:['2027-01-09','2027-02-28','03456','Выставка «Сокровища Тверского музея» · Кимрский краеведческий музей','https://tvermuzeum.ru/affiliates/KiKM',[37.355727,56.872804]],
+ 17:['2027-01-09','2027-03-31','03456','Экспозиция «Мир русской провинции» · Путевой дворец','https://www.putevoi-dvorec.ru/ekspoziciya/',[36.979773,56.186969]]
 }
 export function exhibition(city,day){
  const row=exhibitions[city],wd=new Date(day).getUTCDay()
+ if(city===10&&wd===6)return
  if(!row||day<row[0]||day>row[1]||!row[2].includes(wd))return
  return {note:row[3],info:row[4],point:row[5],chosen:true,windows:[[600,city===17&&!wd?960:1080]],duration:60,tag:'События',city}
 }

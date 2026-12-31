@@ -70,13 +70,14 @@ async function api(op,data={},progress){
  const parts=buffer.split('\n');buffer=parts.pop()
  for(const part of parts.filter(Boolean)){
  const event=JSON.parse(part)
- if(event.step)progress?.(event.step)
+ if(event.preview)progress?.(event.preview)
+ else if(event.step)progress?.(event.step)
  else v=event.result
  }
  }
  if(!v)throw Error('Связь прервалась. Повтори запрос.')
  }else v=await res.json()
- if(v.error){if(v.error.includes('изменил'))track('conflict');throw Error(v.error)};return v
+ if(v.error){if(v.error.includes('изменил'))track('conflict');throw Object.assign(Error(v.error),{near:v.near,day:v.day,allowShift:v.allowShift})};return v
 }
 const run=fn=>async e=>{e?.preventDefault();try{await fn(e)}catch(err){notice(err.message)}}
 const hours=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
@@ -797,7 +798,17 @@ refreshWindow()
 let lastPreview=null,changeFrom=null,activeChoice=null
 async function streamedAsk(payload,line){
  const stages=[]
+ const liveEpoch=epoch
  const data=await api('ask',payload,step=>{
+  if(typeof step==='object'){
+   if(!line.isConnected||epoch!==liveEpoch)return
+   line.className='bubble bot previewRoute'
+   line.innerHTML='<h3>'+esc(step.name)+' · '+date(step.day)+'</h3><p>Выезд '+time(step.out[0])+' · обратно в Москве '+time(step.back[1])+'</p>'+
+    step.items.map(x=>'<div class="step"><time>'+time(x.at)+'</time><div><b>'+esc(x.note)+'</b><small>До '+time(x.at+x.duration)+'</small></div></div>').join('')+
+    '<small>Предварительный план · уточняю порядок и погоду. Билеты не забронированы.</small>'
+   $('conversation').scrollTop=line.offsetTop
+   return
+  }
   stages.push(step)
   if(!line.isConnected)return
   line.textContent=step
@@ -984,9 +995,40 @@ $('chat').onsubmit=async e=>{
  if(oldPanel)oldPanel.hidden=false
  if(oldTrip)oldTrip.hidden=false
  if(seq!==conversationId)return
+ line.className='bubble bot'
  line.dataset.failed='true'
  line.textContent=err.message||'Не удалось получить ответ.'
  if(!$('question').value)$('question').value=question
+ if(Array.isArray(err.near)&&epoch===snapshot){
+  for(const x of err.near){
+   const card=document.createElement('div')
+   card.style.cssText='padding:12px;margin:10px 0;border-radius:14px;background:white'
+   const change=[x.earlier?'выехать на '+x.earlier+' мин раньше':'',x.later?'вернуться на '+x.later+' мин позже':''].filter(Boolean).join(' и ')
+   card.innerHTML='<b>'+esc(cities[x.city])+' · '+time(x.from)+' → '+time(x.to)+'</b><p>Нужно '+change+'.</p>'
+   const btn=document.createElement('button')
+   btn.type='button'
+   if(err.allowShift){
+    btn.textContent='Применить время и пересчитать'
+    btn.onclick=()=>{
+     if($('sendQ').disabled||epoch!==snapshot)return
+     pick(x.city)
+     $('day').value=err.day
+     $('day').dispatchEvent(new Event('change'))
+     $('from').value=time(x.from)
+     $('returnDay').value=new Date(Date.parse(err.day)+Math.floor(x.to/1440)*86400000).toISOString().slice(0,10)
+     $('to').value=time(x.to%1440)
+     $('to').dispatchEvent(new Event('change'))
+     $('question').value=cities[x.city]+', '+interests.map(i=>tags[i]).join(', ')
+     $('chat').requestSubmit()
+    }
+   }else{
+    card.insertAdjacentHTML('beforeend','<small>Потребуется согласовать время · '+x.affected+' чел. Ответы друзей не изменены.</small>')
+    btn.textContent='Посмотреть время друзей'
+    btn.onclick=()=>jump('crew')
+   }
+   card.append(btn);line.append(card)
+  }
+ }
  const fix=document.createElement('button')
  fix.textContent='Изменить город или время'
  fix.onclick=()=>{jump('assistant');$('chooseCity').focus({preventScroll:true})}
@@ -1107,7 +1149,7 @@ reactAt('dest','think')
 function timingInfo(x){
  let s=Number.isFinite(x.walkMinutes)?'Пешком '+x.walkMinutes+' мин + 5 мин запаса':x.estimated?'На переход заложено 15 мин · оценка':''
  if(x.backWalk!=null)s+=(s?'<br>':'')+'До вокзала пешком '+x.backWalk+' мин'
- if(x.slot)s+=(s?'<br>':'')+(x.holiday?'<a href="https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833" target="_blank" rel="noopener">График дворца</a>':'2ГИС · обычный график')+' '+time(x.slot[0])+'–'+time(x.slot[1])
+ if(x.slot)s+=(s?'<br>':'')+(x.info?'График площадки':x.holiday?'<a href="https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833" target="_blank" rel="noopener">График дворца</a>':'2ГИС · обычный график')+' '+time(x.slot[0])+'–'+time(x.slot[1])
  else if(['Музеи','Еда'].includes(x.tag))s+=(s?'<br>':'')+'Часы работы не подтверждены'
  return s?'<small>'+s+'</small>':''
 }

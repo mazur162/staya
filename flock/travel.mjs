@@ -35,14 +35,24 @@ async function ors(path,body){
  if(!r.ok)throw Error('ORS')
  return r.json()
 }
+export function matchPoint(place,items){
+ const words=s=>s.toLowerCase().replaceAll('ё','е').match(/[а-яa-z0-9]+/g)||[]
+ const tokens=words(place)
+ if(!tokens.length)return null
+ const exact=items.filter(x=>words(x.note).join(' ')===tokens.join(' '))
+ const options=exact.length?exact:items.filter(x=>tokens.length>1&&tokens.every(w=>words(x.note).includes(w)))
+ return options.length===1?options[0].point:null
+}
 function locate(text,[lat,lon]){
  return once(text,async()=>{
  const near=([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot((x-lon)*.55,y-lat)<.09
- if(!keys.ors)return null
  const place=text.slice(text.indexOf(', ')+2)
  const words=s=>s.toLowerCase().replaceAll('ё','е').match(/[а-яa-z0-9]+/g)||[]
- const v=await ors('pelias/v1/search?size=5&boundary.circle.lat='+lat+'&boundary.circle.lon='+lon+'&boundary.circle.radius=9&text='+encodeURIComponent(place))
- return v.features.find(f=>near(f.geometry.coordinates)&&words(place).every(w=>words(f.properties.name||'').includes(w)))?.geometry.coordinates
+ const v=keys.ors?await ors('pelias/v1/search?size=5&boundary.circle.lat='+lat+'&boundary.circle.lon='+lon+'&boundary.circle.radius=9&text='+encodeURIComponent(place)).catch(()=>null):null
+ const point=v?.features?.find(f=>near(f.geometry.coordinates)&&words(place).every(w=>words(f.properties.name||'').includes(w )))?.geometry.coordinates
+ if(point||!keys.gis)return point
+ const items=await findPlaces(place,[lat,lon])
+ return matchPoint(place,items)
  })
 }
 export async function walkBetween(row,center,a,b){

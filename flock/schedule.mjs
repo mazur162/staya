@@ -10,6 +10,7 @@ export function hours(schedule,day){
 }
 async function stop(x,row,center,day){
  if(x.note==='История Путевого дворца · осмотр фасада'&&row[0]==='Солнечногорск')return {x,point:[36.979773,56.186969]}
+ if(x.link?.startsWith('https://quicktickets.ru/kaluga-teatr-kukol/')&&/крошка енот/i.test(x.note))return {x,point:[36.25837,54.513925]}
  if(x.chosen)return {x,point:x.point,windows:x.windows}
  const food=x.tag==='Еда',theatre=x.link?.startsWith('https://quicktickets.ru/tver-teatr-dramy/')
  const title=theatre?'Тверской академический театр драмы':x.note

@@ -1,5 +1,6 @@
 import {createInterface} from 'node:readline'
 async function events(){
+ const desk=fetch('https://quicktickets.ru/tver-teatr-dramy',{signal:AbortSignal.timeout(2500)}).then(r=>r.ok?r.text():'').catch(()=>'')
  const r=await fetch('https://tverdrama.ru/afisha/',{signal:AbortSignal.timeout(7500)})
  if(!r.ok)throw Error()
  const list=[]
@@ -13,9 +14,8 @@ async function events(){
  }
  if(!list.length)throw Error()
  try{
- const page=await fetch('https://quicktickets.ru/tver-teatr-dramy',{signal:AbortSignal.timeout(5000)})
- if(page.ok){
- const html=await page.text()
+ const html=await desk
+ if(html){
  for(const [block] of html.matchAll(/<span\s+class="event-filter-session"[^>]*>/g)){
  const id=block.match(/data-session-id="(\d+)"/)?.[1],day=block.match(/data-date="([^"]+)"/)?.[1]
  const flag=block.match(/data-has-available-places="([01])"/)?.[1]

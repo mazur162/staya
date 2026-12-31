@@ -1,3 +1,4 @@
+import {byDeadline} from './pace.mjs'
 import {timepadEnabled,timepad,vshage,extraLink} from './regional.mjs'
 import {atlas} from './guide.mjs'
 const halls=[
@@ -45,7 +46,8 @@ export function parseHall(html,slug,checked=Date.now()){
  const day=block.match(/data-date="([0-9-]+)"/)?.[1]
  const flag=block.match(/data-has-available-places="([01])"/)?.[1]
  if(!title||!times.has(id)||!day)continue
- rows.push({day,title,venue,at:times.get(id),source:'Quick Tickets',url:'https://quicktickets.ru/'+slug+'/s'+id,available:flag===undefined?undefined:flag==='1',checked})
+ const puppet=slug==='kaluga-teatr-kukol'&&/^(?:спектакль )?[«"]?крошка енот[»"]?$/i.test(title)
+ rows.push({...(puppet?{length:40,durationSource:'https://puppet40.ru/repertuar/kroska-enot'}:{}),day,title,venue,at:times.get(id),source:'Quick Tickets',url:'https://quicktickets.ru/'+slug+'/s'+id,available:flag===undefined?undefined:flag==='1',checked})
  }
  }
  return rows
@@ -83,12 +85,17 @@ async function catalog(city,day){
  const extra=await Promise.allSettled(entries.slice(0,6).map(x=>reuse('event:'+x.id,120000,async()=>({...((await rpc('get_event',{event:x.id})).event),checked:Date.now()}))))
  return entries.flatMap((x,i)=>listing(x,city,day,extra[i]?.value))
 }
-export async function listings(city,day,classic){
+export async function listings(city,day,classic,deadline){
  const jobs=[reuse(city+':'+day,120000,()=>catalog(city,day)),...halls[city].map(h=>reuse(h,120000,()=>hall(h)))]
  if(timepadEnabled)jobs.push(reuse('tp:'+city+day,45000,()=>timepad(atlas[city][0],day)))
  if(city===15)jobs.push(reuse('vs:'+day,120000,()=>vshage(day)))
  if(city===2&&classic)jobs.push(classic())
- const results=await Promise.allSettled(jobs)
+ const results=await Promise.allSettled(jobs.map(async job=>{
+ if(!deadline)return job
+ const items=await byDeadline(job,deadline,null)
+ if(items===null)throw Error('late feed')
+ return items
+ }))
  const events=new Map()
  for(const v of results)if(v.status==='fulfilled')for(const x of v.value){
  if(x.day!==day||!allowedLink(x.url,city))continue
