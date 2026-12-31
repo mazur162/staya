@@ -294,7 +294,13 @@ $('overview').onclick=e=>{
 }
 async function saved(){
  const arr=await api('plans')
- $('list').innerHTML=arr.map(r=>`<div class="sep"></div><b>${r.origin||"Москва"} → ${r.name} · ${date(r.day)} · ${dur(r.args[2])}</b> <small>${source[r.src]}</small><div class="itinerary">${[['Туда',r.out,r.to],['Обратно',r.main,r.url],['Ещё рейс',r.next,r.url],['Запасной',r.alt,r.url]].filter(([k,x])=>x&&(k!=='Ещё рейс'||x[2]!==r.alt[2])).map(([k,x,href])=>'<div><small>'+k+' · № '+x[2]+'</small><a target="_blank" rel="noopener" href="'+href+'">'+route(x)+'</a><small>'+(k==='Туда'?r.station+' вокзал в Москве'+(r.local?' ↔ '+r.local:''):'Выйти до '+clock(x[0]-r.args[3]))+'</small></div>').join('')}</div>`).join('')||'<p>Здесь появятся последние десять планов.</p>'
+ $('list').innerHTML=arr.map((r,i)=>`<div class="sep"></div><b>${r.origin||"Москва"} → ${r.name} · ${date(r.day)} · ${dur(r.args[2])}</b> <small>${source[r.src]}</small> <button data-copy="${i}">Скопировать план</button><div class="itinerary">${[['Туда',r.out,r.to],['Обратно',r.main,r.url],['Ещё рейс',r.next,r.url],['Запасной',r.alt,r.url]].filter(([k,x])=>x&&(k!=='Ещё рейс'||x[2]!==r.alt[2])).map(([k,x,href])=>'<div><small>'+k+' · № '+x[2]+'</small><a target="_blank" rel="noopener" href="'+href+'">'+route(x)+'</a><small>'+(k==='Туда'?r.station+' вокзал в Москве'+(r.local?' ↔ '+r.local:''):'Выйти до '+clock(x[0]-r.args[3]))+'</small></div>').join('')}</div>`).join('')||'<p>Здесь появятся последние десять планов.</p>'
+ $('list').onclick=async e=>{
+  const r=arr[e.target.dataset.copy]
+  if(!r)return
+  const text=[(r.src==='example'?'Учебный пример · ':'')+date(r.day)+' · '+r.origin+' → '+r.name,'Туда '+route(r.out)+' · № '+r.out[2],'Прогулка '+dur(r.args[2]),'Выходим к станции до '+clock(r.main[0]-r.args[3]),'Назад '+route(r.main)+' · № '+r.main[2],'Запасной '+route(r.alt)+' · № '+r.alt[2],r.url].join('\n')
+  try{await navigator.clipboard.writeText(text);e.target.textContent='Скопировано'}catch{prompt('Скопируйте план',text)}
+ }
 }
 $('rows').onclick=async e=>{
  const {save,open,fit,compare}=e.target.dataset
