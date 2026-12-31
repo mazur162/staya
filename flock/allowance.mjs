@@ -22,12 +22,12 @@ export async function generation(db,fn){
 export function makeGate(){
  const buckets=new Map()
  return (profile,now=Date.now())=>{
- const state=buckets.get(profile)??{tokens:6,last:now}
- state.tokens=Math.min(6,state.tokens+(now-state.last)/15000)
+ const state=buckets.get(profile)??{tokens:12,last:now}
+ state.tokens=Math.min(12,state.tokens+(now-state.last)/10000)
  state.last=now
  buckets.set(profile,state)
- if(buckets.size>512)for(const [k,v] of buckets)if(now-v.last>90000)buckets.delete(k)
- if(state.tokens<1)return Math.ceil((1-state.tokens)*15)
+ if(buckets.size>512)for(const [k,v] of buckets)if(now-v.last>120000)buckets.delete(k)
+ if(state.tokens<1)return Math.ceil((1-state.tokens)*10)
  state.tokens--
  return 0
  }

@@ -1,3 +1,5 @@
+import {AsyncLocalStorage} from 'node:async_hooks'
+const railScope=new AsyncLocalStorage()
 import {quality,suggestions,searchCatalog} from './catalog.mjs'
 import {byDeadline,alternativesForTime} from './pace.mjs'
 import {recover} from './recover.mjs'
@@ -138,27 +140,22 @@ function connectRail(){
 }
 if(process.env.CREDENTIALS_DIRECTORY)void connectRail().catch(()=>{})
 const waiting=[]
-import {withRasp,raspEnabled} from './rasp.mjs'
+import {withRasp,retryDirection,scheduleLinks} from './rasp.mjs'
 function fetchTimetable(i,date){
- return withRasp(()=>tutuSchedule(i,date),cities[i],date,db)
+ return withRasp(()=>tutuSchedule(i,date),cities[i],date,db,railScope.getStore()===true)
 }
 async function tutuSchedule(i,date){
  if(active>=4){
   if(waiting.length>=20)throw Error('Очередь занята. Повтори через минуту.')
   await new Promise((resolve,reject)=>{
    const wake=()=>{clearTimeout(timeout);resolve()}
-   const timeout=setTimeout(()=>{waiting.splice(waiting.indexOf(wake),1);reject(Error('Очередь занята. Повтори через минуту.'))},25000)
+   const timeout=setTimeout(()=>{waiting.splice(waiting.indexOf(wake),1);reject(Error('Очередь занята. Повтори через минуту.'))},2500)
    waiting.push(wake)
   })
  }else active++
  try{
-  for(let attempt=0;attempt<2;attempt++){
-   try{await connectRail();return await loadCity(cities[i],date)}
-   catch(err){
-    if(attempt||raspEnabled||!(/MCP (429|5\d\d)|fetch failed|timeout|aborted|отклонил запрос/i.test(err.message)))throw err
-    await new Promise(resolve=>setTimeout(resolve,1200+Math.random()*800))
-   }
-  }
+  await retryDirection(connectRail)
+  return await loadCity(cities[i],date,retryDirection)
  }finally{if(waiting.length)waiting.shift()();else active--}
 }
 // Only confirmed schedules. Keep the original 15 minute TTL across deployments.
@@ -216,6 +213,7 @@ const server=createServer(async(req,res)=>{
  const today=moscow(),max=moscow(Date.now()+29*86400000)
  const validDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&d>=today&&d<=max&&new Date(d).toISOString().slice(0,10)===d
  const qa=id&&op!=='create'?!!db.prepare('SELECT 1 FROM checks WHERE k=?').get(String(id)):test===true
+ railScope.enterWith(qa)
  const record=(step,key=id,rev=revision)=>{
  if(typeof token!=='string'||!/^[a-f0-9-]{36}$/.test(token))return
  const actor=createHash('sha256').update('journey:'+token).digest('hex')
@@ -392,7 +390,7 @@ const server=createServer(async(req,res)=>{
  const windowText=clockLabel(earliest)+'–'+clockLabel(end)+(end>=1440?' (+'+Math.floor(end/1440)+' дн.)':'')
 
 
- if(candidates.length>1)trains(candidates[1],day).catch(()=>{})
+ // Do not consume a reserve pair speculatively for an unselected city.
  tick('intent')
  const near=[]
  let failed=0
@@ -636,7 +634,8 @@ const server=createServer(async(req,res)=>{
  const options=alternativesForTime(near,earliest,end,members)
  const best=options[0]
  if(best)return send({error:'На '+when+' подходящей пары нет. Ближайший вариант — '+cities[best.city]+', выезд в '+clock(best.from)+', возвращение в '+clock(best.to)+(best.to>=1440?' (+'+Math.floor(best.to/1440)+' дн.)':'')+'.',near:options,day,allowShift:members.length===1&&!group},400)
- throw Error(failed===candidates.length?'Не удалось подтвердить расписание поездов. Повтори запрос через полминуты.':'На '+when+' не удалось собрать поездку. Проверены города — '+candidates.map(i=>cities[i]).join(', ')+'. Попробуй другую дату или «Любое время».')
+ if(failed===candidates.length)return send({error:'Не удалось подтвердить расписание поездов. Проверь рейсы или повтори поиск.',railLinks:scheduleLinks(cities[candidates[0]],day,shiftDay(day,Math.floor(end/1440)))},400)
+ throw Error('На '+when+' не удалось собрать поездку. Проверены города — '+candidates.map(i=>cities[i]).join(', ')+'. Попробуй другую дату или «Любое время».')
  }
  if(op==='options')return send({footEnabled,today,max,cities,atlas,tags,day:moscow(Date.now()+86400000)})
  if(op==='events'){

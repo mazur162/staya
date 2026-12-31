@@ -43,13 +43,31 @@ export function hedge(primary,reserve,delay=650){
  const backup=ready.then(()=>reserve(controller.signal))
  return Promise.any([main,backup]).finally(()=>{clearTimeout(timer);controller.abort()})
 }
-export function withRasp(main,city,date,db){
- if(!key)return main()
+// Reserve the last 80 calls for real searches. One trip needs two requests.
+export function reservePair(db,day,qa){
  db.exec('CREATE TABLE IF NOT EXISTS rasp_calls(day TEXT PRIMARY KEY,n INTEGER)')
+ return !!db.prepare('INSERT INTO rasp_calls VALUES(?,2) ON CONFLICT(day) DO UPDATE SET n=n+2 WHERE n+2<=?').run(day,qa?400:480).changes
+}
+export async function retryDirection(fn){
+ try{return await fn()}catch(e){
+  if(!/MCP 5\d\d|fetch failed|timeout|aborted|отклонил запрос/i.test(e.message)||/429|лимит/i.test(e.message))throw e
+  await new Promise(resolve=>setTimeout(resolve,250+Math.random()*150))
+  return fn()
+ }
+}
+export function withRasp(main,city,date,db,qa=false){
+ if(!key)return main()
  return hedge(main,signal=>{
- const day=new Date(Date.now()+10800000).toISOString().slice(0,10)
- const updated=db.prepare('INSERT INTO rasp_calls VALUES(?,2) ON CONFLICT(day) DO UPDATE SET n=n+2 WHERE n<440').run(day)
- if(!updated.changes)throw Error('Rasp daily guard')
- return yandex(city,date,AbortSignal.any([signal,AbortSignal.timeout(4100)]))
- })
+  const day=new Date(Date.now()+10800000).toISOString().slice(0,10)
+  if(!reservePair(db,day,qa))throw Error('Rasp daily guard')
+  return yandex(city,date,AbortSignal.any([signal,AbortSignal.timeout(2800)]))
+ },1350)
+}
+
+export function scheduleLinks(city,day,returnDay=day){
+ const station=stations[city],code=codes[city]
+ if(!station||!code)return null
+ const a='s'+(station[1]==='2079310'?2006004:station[1]),b='s'+code
+ const url=(fromId,toId,when)=>'https://rasp.yandex.ru/search/suburban/?'+new URLSearchParams({fromId,toId,when})
+ return {city,out:url(a,b,day),back:url(b,a,returnDay)}
 }

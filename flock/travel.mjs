@@ -1,3 +1,5 @@
+import {atlas} from './guide.mjs'
+import {lookup} from './catalog.mjs'
 import {byDeadline} from './pace.mjs'
 import {readFileSync} from 'node:fs'
 const keys=process.env.CREDENTIALS_DIRECTORY?JSON.parse(readFileSync(process.env.CREDENTIALS_DIRECTORY+'/travel','utf8')):{ors:process.env.ORS_KEY,gis:process.env.GIS_KEY}
@@ -19,6 +21,7 @@ async function call(url,name,args){
  const v=await rpc(url,'tools/call',{name,arguments:args})
  return v.structuredContent||JSON.parse(v.content[0].text)
 }
+let orsRetry=0
 const cache=new Map()
 function once(k,fn){
  const hit=cache.get(k)
@@ -39,7 +42,9 @@ export function daylight([lat,lng],date){
 }
 export const discovery=()=>once('gis',async()=>(await rpc(gis,'tools/list',{})).tools)
 async function ors(path,body){
- const r=await fetch('https://api.heigit.org/'+path,{headers:{Authorization:keys.ors,'Content-Type':'application/json'},...(body?{method:'POST',body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(5000),redirect:'error'})
+ if(Date.now()<orsRetry)throw Error('ORS cooldown')
+ const r=await fetch('https://api.heigit.org/'+path,{headers:{Authorization:keys.ors,'Content-Type':'application/json'},...(body?{method:'POST',body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(path.startsWith('pelias/')?900:3500),redirect:'error'})
+ if(r.status===429)orsRetry=Date.now()+Math.max(60000,(Number(r.headers?.get?.('retry-after'))||0)*1000)
  if(!r.ok)throw Error('ORS')
  return r.json()
 }
@@ -52,6 +57,9 @@ export function matchPoint(place,items){
  return options.length===1?options[0].point:null
 }
 function locate(text,[lat,lon]){
+ const city=atlas.findIndex(row=>text.startsWith(row[0]+", "))
+ const local=city<0?null:lookup(city,text.slice(text.indexOf(", ")+2))?.point
+ if(local)return Promise.resolve(local)
  return once(text,async()=>{
  const near=([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot((x-lon)*.55,y-lat)<.09
  const place=text==='Яхрома, Троицкий собор'?'Собор Троицы Живоначальной':

@@ -77,7 +77,7 @@ async function api(op,data={},progress){
  }
  if(!v)throw Error('Связь прервалась. Повтори запрос.')
  }else v=await res.json()
- if(v.error){if(v.error.includes('изменил'))track('conflict');throw Object.assign(Error(v.error),{near:v.near,day:v.day,allowShift:v.allowShift})};return v
+ if(v.error){if(v.error.includes('изменил'))track('conflict');throw Object.assign(Error(v.error),{near:v.near,day:v.day,allowShift:v.allowShift,railLinks:v.railLinks})};return v
 }
 const run=fn=>async e=>{e?.preventDefault();try{await fn(e)}catch(err){notice(err.message)}}
 const hours=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
@@ -1001,6 +1001,21 @@ $('chat').onsubmit=async e=>{
  line.dataset.failed='true'
  line.textContent=err.message||'Не удалось получить ответ.'
  if(!$('question').value)$('question').value=question
+ if(err.railLinks&&epoch===snapshot){
+  const links=document.createElement('p')
+  links.textContent='Яндекс Расписания · '+err.railLinks.city+' · '
+  for(const [k,label] of [['out','Туда'],['back','Обратно']]){
+   const url=err.railLinks[k]
+   if(!url?.startsWith('https://rasp.yandex.ru/search/suburban/?'))continue
+   const a=document.createElement('a')
+   a.href=url;a.target='_blank';a.rel='noopener';a.textContent=label+' ↗'
+   links.append(a,' ')
+  }
+  const again=document.createElement('button')
+  again.type='button';again.textContent='Повторить поиск'
+  again.onclick=()=>{if(!$('sendQ').disabled&&epoch===snapshot){$('question').value=question;$('chat').requestSubmit()}}
+  line.append(links,again)
+ }
  if(Array.isArray(err.near)&&epoch===snapshot){
   for(const x of err.near){
    const card=document.createElement('div')
