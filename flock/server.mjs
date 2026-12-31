@@ -7,7 +7,7 @@ const aiGate=makeGate()
 import {mapAction} from './map.mjs'
 import {explore} from './extras.mjs'
 import {schedule} from './schedule.mjs'
-import {footEnabled,daylight,walkBetween,discovery} from './travel.mjs'
+import {footEnabled,daylight,walkBetween,discovery,railway,businesses,locate} from './travel.mjs'
 void discovery()
 import {createServer} from 'node:http'
 import {spawn} from 'node:child_process'
@@ -64,7 +64,7 @@ async function tripData(city,day,to,demo){
 function itinerary(data,city,from,to,walk,ideas,limit){
  return {...fit(data,from,to,walk,limit,ideas.filter(x=>x.city===city)),name:cities[city]}
 }
-import {setup,enrich,consult,interpret} from './agent.mjs'
+import {setup,enrich,consult,interpret,searchSources} from './agent.mjs'
 const previews=new Map()
 const db=new DatabaseSync(process.env.FLOCK_DB||':memory:')
 setup(db)
@@ -126,6 +126,13 @@ async function forecast(i,day){
 const cache=new Map(),rates=new Map()
 let active=0
 setInterval(()=>{rates.clear();for(const [k,v] of previews)if(Date.now()-v.stamp>900000)previews.delete(k);db.prepare('DELETE FROM ai_cache WHERE expires<?').run(Date.now());db.prepare('DELETE FROM rooms WHERE expires<?').run(Date.now());for(const [k,v] of cache)if(Date.now()-v.at>900000)cache.delete(k)},60000)
+// Single MCP handshake per process. A failed initialization never poisons later calls.
+let opening
+function connectRail(){
+ if(!opening)opening=initialize().catch(e=>{opening=null;throw e})
+ return opening
+}
+if(process.env.CREDENTIALS_DIRECTORY)void connectRail().catch(()=>{})
 const waiting=[]
 async function fetchTimetable(i,date){
  if(active>=4){
@@ -138,7 +145,7 @@ async function fetchTimetable(i,date){
  }else active++
  try{
   for(let attempt=0;attempt<2;attempt++){
-   try{await initialize();return await loadCity(cities[i],date)}
+   try{await connectRail();return await loadCity(cities[i],date)}
    catch(err){
     if(attempt||!(/MCP (429|5\d\d)|fetch failed|timeout|aborted|отклонил запрос/i.test(err.message)))throw err
     await new Promise(resolve=>setTimeout(resolve,1200+Math.random()*800))
@@ -180,8 +187,10 @@ const server=createServer(async(req,res)=>{
  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin')
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://spontanno.space; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
  const started=Date.now()
+ let streaming=false
+ const stage=step=>{if(streaming&&!res.destroyed)res.write(JSON.stringify({step})+'\n')}
  let observe=()=>{}
- const send=(v,s=200)=>{try{observe(v,s)}catch{console.warn('journey write failed')}res.writeHead(s,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
+ const send=(v,s=200)=>{try{observe(v,s)}catch{console.warn('journey write failed')}if(streaming)return res.end(JSON.stringify({result:v})+'\n');res.writeHead(s,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
  try{
  if(req.url==='/internal-flock')return send(stats())
  if(req.url==='/go')return res.writeHead(302,{Location:'/go/'}).end()
@@ -238,8 +247,14 @@ const server=createServer(async(req,res)=>{
  return send(await walkBetween(atlas[city],coordinates[city],a,b)||{status:'unknown'})
  }
  if(op==='ask'){
+ const params=JSON.parse(raw)
+ if(params.stream===true){
+  streaming=true
+  res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8','X-Accel-Buffering':'no','Cache-Control':'no-store, no-transform'})
+  stage('Проверяю условия поездки')
+ }
  const times={}
- const tick=k=>times[k]=Date.now()-started
+ const tick=k=>{times[k]??=Date.now()-started}
  const {question,context,history}=JSON.parse(raw)
  check(typeof question==='string'&&question.trim()&&question.length<=420&&context&&valid(context.city,17)&&Array.isArray(history))
  const safe={today,city:context.city,destination:cities[context.city],interests:prefs(context.interests).map(i=>tags[i]),day:validDay(context.day)?context.day:today}
@@ -314,18 +329,45 @@ const server=createServer(async(req,res)=>{
  candidates.sort((a,b)=>votes[b]-votes[a]||Number(warm.has(b))-Number(warm.has(a)))
  }
  const variants=[]
+ const clockLabel=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+ const windowText=clockLabel(earliest)+'–'+clockLabel(end)+(end>=1440?' (+'+Math.floor(end/1440)+' дн.)':'')
+ const preferences=[...new Set(members.flatMap(p=>prefs(p.interests)))]
+ const suggestions=city=>preferences.map(i=>atlas[city][({0:1,1:2,2:3,4:4})[i]]).filter(Boolean).slice(0,3)
+
  const compareStart=Date.now()
  if(candidates.length>1)trains(candidates[1],day).catch(()=>{})
  tick('intent')
  const near=[]
  let failed=0
  for(const city of candidates){
- if(variants.length&&(variants.length>=2||Date.now()-compareStart>35000))break
+ if(variants.length&&(variants.length>=2||Date.now()-compareStart>6000||!freshRail(city,day)))break
+ if(!variants.length){
+ const places=suggestions(city)
+ stage(cities[city]+' · '+windowText+(places.length?' · Идеи из каталога — '+places.join(', '):'')+'. Проверяю поезда, время переходов и часы работы.')
+ }
  try{
+ // Only speculate on the first requested destination, never every city in the shortlist.
+ const first=city===candidates[0]
+ const sources=first&&!fallback?searchSources(db,city,day,members).catch(()=>[]):null
+ if(first){
+ const wants=new Set(members.flatMap(p=>p.interests||[]))
+ const row=atlas[city],center=coordinates[city]
+ const tasks=[railway(row[0],center)]
+ if(wants.has(3))tasks.push(businesses('кафе',center))
+ if(wants.has(2))tasks.push(businesses(row[3],center))
+ for(const [tag,index] of [[0,1],[1,2],[2,3],[4,4]])if(wants.has(tag)&&row[index])tasks.push(locate(row[0]+', '+row[index],center))
+ void Promise.allSettled(tasks)
+ }
  const listingTask=listings(city,day,agenda).catch(()=>({events:[],failed:true}))
  const weatherTask=forecast(city,day),sunTask=daylight(coordinates[city],day)
  let data
- try{data=await tripData(city,day,end,false)}catch{failed++;continue}
+ let timer
+ try{
+ // Continue fetching in the shared cache so a retry reuses work.
+ const left=Math.max(0,14500-(Date.now()-compareStart))
+ if(!left&&!freshRail(city,day)){failed++;continue}
+ data=await Promise.race([tripData(city,day,end,false),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('rail timeout')),Math.max(100,left))})])
+ }catch{failed++;continue}finally{clearTimeout(timer)}
  tick('rail')
  const ideas=group?.ideas.filter(x=>x.city===city)||[]
  const ordered=ideas.slice().sort((a,b)=>a.at-b.at)
@@ -352,6 +394,10 @@ const server=createServer(async(req,res)=>{
  const pairs=[]
  let best=-Infinity
  const allTags=[...new Set(members.flatMap(m=>prefs(m.interests)))]
+ // Reserve time for walking between requested activities before tie-breaking on trip length.
+ const desired=allTags.filter(t=>t<=4)
+ const activityMinutes=desired.reduce((sum,t)=>sum+[45,45,75,45,25][t],0)
+ const targetStay=Math.min(high,Math.max(low,activityMinutes+Math.max(0,desired.length-1)*35+20))
  for(const out of data.out){
  if(out[0]<earliest||ordered.some(x=>x.at<out[1]+30))continue
  const backs=data.back.filter(b=>b[1]<=end&&b[0]-out[1]-60>=low&&b[0]-out[1]-60<=high&&ordered.every(x=>x.at+x.duration<=b[0]-30))
@@ -362,16 +408,18 @@ const server=createServer(async(req,res)=>{
  const included=new Set(trial.map(x=>tags.indexOf(x.tag)))
  const covered=members.filter(p=>p.interests?.some(t=>included.has(t))).length
  const requested=allTags.filter(t=>included.has(t)).length
- const score=covered*100+requested*15+(alt?6:0)+(included.has(5)?10:0)-(main[0]-out[1]-60-low)/1200-out[1]/5000
+ const shortfall=Math.max(0,targetStay-(stop-out[1]-30))
+ const score=covered*100+requested*15-Math.min(9,shortfall*.22)+(alt?6:0)+(included.has(5)?10:0)-(main[0]-out[1]-60-low)/1200-out[1]/5000
  pairs.push({out,main,alt,score,stay:main[0]-out[1]-60})
  if(score>best){best=score;route={...route,out,main,alt,stay:main[0]-out[1]-60}}
  }
  }
  let program=await assemble(route,city,day,members,ideas,events)
+ if(!variants.length)stage(cities[city]+' · Нашёл поезда туда и обратно, '+clockLabel(route.out[0])+'–'+clockLabel(route.main[1])+'. Проверяю остановки и переходы.')
  tick('build')
  const baseProgram=structuredClone(program)
  const checked=schedule(baseProgram,ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null).catch(()=>null)
- const ai=variants.length?null:fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program)
+ const ai=variants.length?null:fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program,sources)
  tick('ai')
  if(ai?.program){program=ai.program;delete ai.program}
  program=program.filter(x=>!sessions.some(e=>e.available===false&&(e.url===x.link||e.at===x.at&&e.title===x.note)))
@@ -386,8 +434,12 @@ const server=createServer(async(req,res)=>{
  if(!program.length&&!ideas.length)continue
  const ready=await checked
  const same=JSON.stringify(program)===JSON.stringify(baseProgram)
+ const coverage=plan=>{
+ const interests=new Set(plan.map(x=>tags.indexOf(x.tag)))
+ return members.filter(p=>p.interests?.some(t=>interests.has(t))).length*100+allTags.filter(t=>interests.has(t)).length
+ }
  program=same&&ready?ready:await schedule(program,ideas,route,city,day,coordinates[city],waterPlace)
- if(!program.length&&ready?.length&&!water&&!noTheatre&&!sessions.some(e=>e.available===false)){
+ if(ready?.length&&(!program.length||(!program.some(x=>x.link)&&coverage(ready)>coverage(program)))&&!water&&!noTheatre&&!sessions.some(e=>e.available===false)){
  program=ready
  record('schedule_recovered')
  }
@@ -408,7 +460,7 @@ const server=createServer(async(req,res)=>{
  const distinct=x=>Math.abs(x.out[0]-route.out[0])>=30||Math.abs(x.main[1]-route.main[1])>=30
  const quick=others.slice().sort((a,b)=>Number(distinct(b))-Number(distinct(a))||travel(a)-travel(b)||a.main[1]-b.main[1])[0]
  const late=others.filter(x=>x!==quick).sort((a,b)=>Number(distinct(b))-Number(distinct(a))||b.out[0]-a.out[0]||b.score-a.score)[0]
- const more=await Promise.all([quick,late].filter(Boolean).map(async pair=>{
+ const moreTask=Promise.all([quick,late].filter(Boolean).map(async pair=>{
  const {score,...times}=pair
  const r={...route,...times}
  const stops=build({city,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events})
@@ -424,6 +476,7 @@ const server=createServer(async(req,res)=>{
  previews.set(key,{...previews.get(draftId),draft:copy})
  return {...primary,draft:copy,draftId:key}
  }).map(p=>p.catch(()=>null)))
+ const more=await Promise.race([moreTask,new Promise(resolve=>setTimeout(()=>resolve([]),1100))])
  primary.more=more.filter(Boolean)
  }
  }catch(err){if(!variants.length)throw err;break}
@@ -439,7 +492,7 @@ const server=createServer(async(req,res)=>{
  const when=day.split('-').reverse().join('.')+' с '+clock(earliest)+' до '+clock(end)
  const best=near.sort((a,b)=>a.delta-b.delta)[0]
  if(best)throw Error('На '+when+' подходящей пары нет. Ближайший вариант — '+cities[best.city]+', выезд в '+clock(best.from)+', возвращение в '+clock(best.to)+'. Проверьте, подходит ли он всем.')
- throw Error(failed===candidates.length?'Туту не вернул расписание. Повтори запрос позже.':'На '+when+' не удалось собрать поездку. Проверены города — '+candidates.map(i=>cities[i]).join(', ')+'. Попробуй другую дату или «Любое время».')
+ throw Error(failed===candidates.length?'Туту пока не подтвердил расписание. Повтори запрос через полминуты.':'На '+when+' не удалось собрать поездку. Проверены города — '+candidates.map(i=>cities[i]).join(', ')+'. Попробуй другую дату или «Любое время».')
  }
  if(op==='options')return send({footEnabled,today,max,cities,atlas,tags,day:moscow(Date.now()+86400000)})
  if(op==='events'){
@@ -662,4 +715,7 @@ const server=createServer(async(req,res)=>{
 }).listen(Number(process.env.STAYA_PORT)||4265,'127.0.0.1')
 
 // Drain HTTP requests during deployment instead of dropping active searches.
-process.once('SIGTERM',()=>server.close(()=>process.exit(0)))
+process.once('SIGTERM',()=>{
+ server.close(()=>process.exit(0))
+ server.closeIdleConnections()
+})

@@ -27,10 +27,28 @@ function recent(){
  }
  $('recent').hidden=!$('historyList').childElementCount
 }
-async function api(op,data={}){
+async function api(op,data={},progress){
+ if(progress&&window.TextDecoderStream)data={...data,stream:true}
  const res=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,id,token,test:testMode,revision:room.revision,...data}),signal:AbortSignal.timeout(op==="ask"?130000:80000)})
  if(!res.ok&&res.status>=500)throw Error('Сервис временно недоступен. Повтори через минуту.')
- const v=await res.json();if(v.error){if(v.error.includes('изменил'))track('conflict');throw Error(v.error)};return v
+ let v
+ if(res.headers.get('content-type')?.includes('ndjson')){
+ const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+ let buffer=''
+ for(;;){
+ const {value,done}=await reader.read()
+ if(done)break
+ buffer+=value
+ const parts=buffer.split('\n');buffer=parts.pop()
+ for(const part of parts.filter(Boolean)){
+ const event=JSON.parse(part)
+ if(event.step)progress?.(event.step)
+ else v=event.result
+ }
+ }
+ if(!v)throw Error('Связь прервалась. Повтори запрос.')
+ }else v=await res.json()
+ if(v.error){if(v.error.includes('изменил'))track('conflict');throw Error(v.error)};return v
 }
 const run=fn=>async e=>{e?.preventDefault();try{await fn(e)}catch(err){notice(err.message)}}
 const hours=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
@@ -728,7 +746,13 @@ $('chat').onsubmit=async e=>{
  $('loadingState').textContent='Проверяю поезда и занятия на '+date(context.day)+' · '+context.from+'–'+context.to
  const tick=setTimeout(()=>{if(line.isConnected){line.classList.add('waiting');line.textContent='Сверяю электрички, афишу и время друзей…'}},5000)
  try{
- const data=await api('ask',{question,context,history:chatHistory.slice(-2).map(x=>x.slice(0,220))})
+ const data=await api('ask',{question,context,history:chatHistory.slice(-2).map(x=>x.slice(0,220))},message=>{
+ if(seq!==conversationId||epoch!==snapshot||!line.isConnected)return
+ clearTimeout(tick)
+ line.classList.add('waiting')
+ line.textContent=message
+ $('conversation').scrollTop=line.offsetTop
+ })
  clearTimeout(tick)
  if(seq!==conversationId)return
  if(epoch!==snapshot)throw Error('Условия изменились во время поиска. Повтори запрос с новыми параметрами.')

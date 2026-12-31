@@ -30,5 +30,25 @@ try{
  const impossible=await call({...request,question:'Тверь, выезд в 18:00, вернуться до 19:00'})
  assert.match(impossible.error,/Доступно 60 мин/)
  assert.equal(db.prepare("select count(*) n from journey where qa=1 and step='reason_constraints'").get().n,1)
+ // API-level regression: three friends, independent profiles and a hard return time.
+ const owner={day:opts.day,from:480,to:1260,token:randomUUID(),name:'Аня',walk:150,limit:500,tickets:0,votes:[0],vote:0,test:true,interests:[1],destination:0}
+ const room=await call({...owner,op:'create'})
+ const guest={...owner,op:'join',id:room.id,name:'Юля',interests:[2],token:randomUUID(),from:540,walk:180}
+ await call(guest)
+ const third={...guest,token:randomUUID(),name:'Ира',interests:[3],to:1160}
+ const joined=await call(third)
+ const group={...request,id:room.id,revision:joined.revision,token:owner.token,stream:true}
+ const response=await fetch('http://127.0.0.1:'+port+'/go/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(group)})
+ const events=(await response.text()).trim().split('\n').map(row=>JSON.parse(row))
+ assert.ok(events.some(x=>x.step?.includes('Идеи из каталога')))
+ const last=events.at(-1).result
+ assert.equal(last.participants,3)
+ assert.equal(last.draft.route.out[0],600)
+ assert.equal(last.draft.route.main[1],1140)
+ assert.deepEqual(last.draft.missing,[])
+ assert.ok(last.times.intent<=last.times.done)
+ const changed=await call({...third,from:300,to:460})
+ const clash=await call({...group,stream:false,revision:changed.revision})
+ assert.ok(clash.error&&!clash.draft)
  db.close()
 }finally{server.kill();rmSync(dir,{recursive:true,force:true})}
