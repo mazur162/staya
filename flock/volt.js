@@ -124,13 +124,18 @@
   const sx=cell%3*418,sy=Math.floor(cell/3)*418
   const panel=document.createElement('canvas')
   panel.width=panel.height=464
-  const c=panel.getContext('2d')
+  const c=panel.getContext('2d',{willReadFrequently:true})
   c.translate(23-sx,23-sy)
   const original=()=>c.drawImage(sheet,sx,sy,418,418,sx,sy,418,418)
   const arm=new Path2D(mask),spark=new Path2D(accent)
   const base=new Path2D()
   base.rect(sx-2,sy-2,422,422)
   base.addPath(arm);base.addPath(spark)
+  // Never clear or resample the original eyes, even at clip boundaries.
+  const fixed={crew:[203,140,90,64],dest:[1010,123,100,52],friends:[160,933,110,81],result:[977,945,100,63],invite:[997,532,110,70],fun:[209,555,164,78]}
+  const moving=new Path2D()
+  moving.rect(sx-23,sy-23,464,464)
+  moving.rect(...fixed[key])
   function paintAt(t){
    c.clearRect(sx-23,sy-23,464,464)
    if(!t||t>=1||paused){original();return}
@@ -148,12 +153,6 @@
    c.clip(arm);original();c.restore()
    c.save();c.translate(4*strength,-10*strength+wave*5)
    c.globalAlpha=.96-.45*wave;c.clip(spark);original();c.restore()
-   if(key==='fun'){
-    c.fillStyle='rgba(255,255,255,'+(.65*strength)+')'
-    for(const lens of [270,343]){
-     c.beginPath();c.arc(lens+wave*15,596+4*wave,5,0,Math.PI*2);c.fill()
-    }
-   }
   }
   let raf=0,last=-2000
   function animate(force=false){
@@ -169,6 +168,7 @@
    raf=requestAnimationFrame(tick)
   }
   original()
+  c.clip(moving,'evenodd')
   host.className='livePortrait'
   host.replaceChildren(panel)
   portraits.set(key,{animate,stop:()=>{cancelAnimationFrame(raf);paintAt(0)}})

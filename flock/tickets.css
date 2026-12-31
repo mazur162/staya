@@ -1,0 +1,17 @@
+.ticketSummary{background:#fff3df;border-radius:16px;padding:14px 16px;margin:14px 0;line-height:1.45;color:#352818}
+.ticketSummary small,.ticketOptions small{display:block;font-size:13px;line-height:1.5;margin:5px 0}
+.ticketOptions{padding:0 2px;overflow-wrap:anywhere}
+.ticketOptions>div{padding:14px 0;border-bottom:1px solid #d8dce5}
+.ticketOptions a,#saleCards .ticketAction{display:inline-flex;align-items:center;min-height:42px;padding:8px 12px;margin:6px 5px 6px 0;border-radius:12px;background:#20243b;color:#fff;font-weight:650;text-decoration:none;line-height:1.35;font-size:14px}
+.ticketOptions a:hover,#saleCards .ticketAction:hover{background:#414862}
+.ticketOptions button,#saleCards button[data-instead]{font-size:13px;margin:4px 5px 4px 0;min-height:40px}
+#saleCards article{overflow-wrap:anywhere}
+#otherTickets:empty{display:none}
+#otherTickets:focus{outline:2px solid #e86824;outline-offset:4px}
+#otherTickets{scroll-margin-top:110px}
+.ticketSummary strong{display:block}
+.ticketsInPlan{margin:14px 0;background:#fff;border:1px solid #e8dfd6;border-radius:16px;padding:14px}
+.ticketsInPlan summary{cursor:pointer;font-weight:800;color:#90390a}
+#saleCards .eventCard img{background:#f2ebdf}
+.ticketOptions>strong{display:block;padding-top:12px}
+#otherTickets{scroll-margin-top:138px}

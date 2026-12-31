@@ -17,7 +17,7 @@ function reuse(k,ms,fn){
  pool.set(k,entry)
  return entry.job
 }
-const tidy=s=>String(s||'').replace(/<[^>]*>/g,'').replaceAll('&quot;','»').replaceAll('&amp;','&').replaceAll('&nbsp;',' ').trim().slice(0,160)
+const tidy=s=>String(s||'').replace(/<[^>]*>/g,'').replace(/&quot;([^&]*?)&quot;/g,'«$1»').replaceAll('&quot;',String.fromCharCode(34)).replaceAll('&amp;','&').replaceAll('&nbsp;',' ').trim().slice(0,160)
 export function allowedLink(url,city){
  if(typeof url!=='string'||url.length>540)return false
  const venue=url.match(/^https:\/\/quicktickets\.ru\/([a-z0-9-]+)\/s\d+$/)?.[1]

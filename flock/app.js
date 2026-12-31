@@ -97,7 +97,7 @@ function draw(){
  $('ticketLabel').hidden=!id||!selected.length
  $('ticketLabel').firstChild.textContent='Мои билеты · '+places[+$('city').value][2]
  if(!editing)$('submitIdea').textContent=id?'+ Добавить в план':'Создать поездку и добавить'
- $('ideas').innerHTML=room.ideas.slice().sort((a,b)=>a.at-b.at).map(x=>'<div class="line"><div><strong>'+esc(x.note)+'</strong><small>'+cities[x.city]+' · '+time(x.at)+'–'+time(x.at+x.duration)+'</small>'+(x.link?'<a href="'+x.link+'" target="_blank" rel="noopener">Выбор мест ↗</a>':'')+'</div><button data-edit="'+x.id+'">Изменить</button><button data-remove="'+x.id+'">Убрать</button></div>').join('')
+ $('ideas').innerHTML=room.ideas.slice().sort((a,b)=>a.at-b.at).map(x=>'<div class="line"><div><strong>'+esc(x.note)+'</strong><small>'+cities[x.city]+' · '+time(x.at)+'–'+time(x.at+x.duration)+'</small>'+(x.link?'<a href="'+x.link+'" target="_blank" rel="noopener">Страница события ↗</a>':'')+'</div><button data-edit="'+x.id+'">Изменить</button><button data-remove="'+x.id+'">Убрать</button></div>').join('')
  show()
 }
 function show(){
@@ -143,11 +143,12 @@ function show(){
  s+=row(last,'Пора на станцию')+row(main[0],'В Москву · № '+esc(main[2])+'<small>Возвращение в '+time(main[1])+'</small>')
  s+=alt&&alt[1]<=end?row(alt[0],'Запасной поезд · в Москве в '+time(alt[1])):'<p class="warn">Запасного поезда в этом окне нет.</p>'
  if(!r.demo){
- for(const [link,title] of [[r.outUrl,'Билеты туда'],[url,'Обратно']])if(/^https:\/\/(www\.)?tutu\.ru\//.test(link))s+='<a target="_blank" rel="noopener" href="'+encodeURI(link)+'">'+title+' ↗</a>'
+ for(const [link,title] of [[r.outUrl,'Туту · расписание туда'],[url,'Туту · расписание обратно']])if(/^https:\/\/(www\.)?tutu\.ru\//.test(link))s+='<a target="_blank" rel="noopener" href="'+encodeURI(link)+'">'+title+' ↗</a>'
  if(!r.stamp)s+='<br><button class="primary" id="pin">Сохранить маршрут для всех</button>'
  }
  if(route&&room.pin)s+=' <button id="back">К общему плану</button>'
  el.innerHTML=s
+ if(!r.demo&&(!r.savedRevision||r.savedRevision===room.revision))routeTickets(el,r,partySize(),r.snapshot||room.ideas)
  travelInfo(el,r,items)
  if(!r.demo&&(r.mapDraft||r===room.pin)){
  const previous=route
@@ -222,27 +223,77 @@ async function leisure(){
  const showAll=()=>{
  const filter=$('saleOnly')?.checked
  const cards=events.map((e,i)=>{
- if(filter&&e.available!==true&&!e.offer)return ''
+ if(filter&&!tickets.offer(e))return ''
  const photo=e.image?'<img referrerpolicy="no-referrer" loading="lazy" alt="" src="'+e.image+'">':''
  const where=[e.venue,e.price,e.length?e.length+' мин':''].filter(Boolean).join(' · ')
- return '<article class="eventCard">'+photo+'<div><small>'+sessionTime(e)+' · '+esc(e.category||e.source)+'</small><h3>'+esc(e.title)+'</h3><p>'+esc(where)+'</p>'+(e.teaser?'<p>'+esc(e.teaser)+'</p>':'')+'<strong>'+esc(saleStatus(e))+'</strong><small>'+esc(e.source)+checkedTime(e)+'</small><a href="'+e.url+'" target="_blank" rel="noopener noreferrer">Проверить билеты ↗</a> '+(e.available===false?'':'<button data-session="'+i+'">+ В план</button>')+'</div></article>'
+ return '<article class="eventCard">'+photo+'<div><small>'+sessionTime(e)+' · '+esc(e.category||e.source)+'</small><h3>'+esc(e.title)+'</h3><p>'+esc(where)+'</p>'+(e.teaser?'<p>'+esc(e.teaser)+'</p>':'')+'<strong>'+esc(saleStatus(e))+'</strong><small>'+esc(e.source)+checkedTime(e)+'</small>'+ticketLinkHtml(e)+'<button type="button" data-instead="'+i+'">'+(e.available===false?'Найти замену':'Мест не хватило')+'</button> '+(e.available===false?'':'<button data-session="'+i+'">+ В план</button>')+'</div></article>'
  }).filter(Boolean)
  $('saleCards').innerHTML=cards.join('')||'<p>Нет подтверждения продажи. Убери фильтр, чтобы посмотреть всю афишу.</p>'
  $('saleCards').querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove())
  }
- $('sessions').innerHTML='<h3>Афиша · '+esc(cities[city])+' · '+date(day)+'</h3>'+(v.failed?'<p>Не ответили источники · '+v.failed+' из '+v.sources+'.</p>':'')+(events.length?'<label class="saleFilter"><input type="checkbox" id="saleOnly"> Только с отметкой о продаже</label><div id="saleCards"></div><small>Проверь количество мест и время в кассе. Бронирований нет.</small>':'<p>На эту дату нет подтверждённых сеансов. Выбери «Места» или измени дату.</p>')+'<button id="refreshShows">Обновить афишу</button>'
+ $('sessions').innerHTML='<h3>Афиша · '+esc(cities[city])+' · '+date(day)+'</h3>'+(v.failed?'<p>Не ответили источники · '+v.failed+' из '+v.sources+'.</p>':'')+(events.length?ticketSummary(partySize())+'<div id="otherTickets" tabindex="-1" class="ticketOptions" aria-live="polite"></div><label class="saleFilter"><input type="checkbox" id="saleOnly"> Только с отметкой о продаже</label><div id="saleCards"></div><small>Проверь количество мест и время в кассе. Бронирований нет.</small>':'<p>На эту дату нет подтверждённых сеансов. Выбери «Места» или измени дату.</p>')+'<button id="refreshShows">Обновить афишу</button>'
  if(events.length){$('saleOnly').onchange=showAll;showAll()}
  $('refreshShows').onclick=leisure
  }catch{if(seq===feedSeq)$('sessions').textContent='Афиша не ответила. Повтори подбор позже.'}
 }
 function sessionTime(e){return e.at==null?'Уточни время':time(e.at)}
 function checkedTime(e){return e.checked?' · '+new Date(e.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})+' мск':''}
-function saleStatus(e){
- if(e.available===false)return 'Касса не показывает свободных мест'
- if(e.available===true)return 'Касса показывает места · количество уточни'
- if(e.offer)return 'По данным афиши в продаже · '+e.sellers.join(', ')
- return 'Наличие мест не подтверждено'
+const tickets=globalThis.StayaTickets
+function partySize(){return Math.max(1,room.people.length)}
+function saleStatus(e){return tickets.status(e,partySize())}
+function ticketSummary(n){
+ return '<div class="ticketSummary"><strong>Билеты на компанию · '+n+' чел.</strong><small>Уточните у продавца, есть ли '+n+' '+(n===1?'место':n<5?'места':'мест')+'. Места рядом не гарантированы. Оплата у продавца.</small></div>'
 }
+function ticketLinkHtml(e){
+ return '<a class="ticketAction" data-seller href="'+esc(e.url).replaceAll('"','&quot;')+'" target="_blank" rel="noopener noreferrer">'+tickets.label(e)+' ↗</a>'
+}
+function ticketList(host,rows,params,initial=[]){
+ const rejected=[...initial]
+ function render(){
+ const choices=tickets.options(rows,rejected,params).slice(0,3)
+ host.innerHTML='<strong>'+(rejected.length?'Другие варианты на этот день':'Афиша для вашей компании')+'</strong><small>'+date(params.day)+' · '+params.n+' чел. · проверьте длительность и дорогу</small>'+
+ (choices.length?choices.map((e,i)=>'<div><b>'+sessionTime(e)+' · '+esc(e.title)+'</b><small>'+esc([e.venue,e.price,e.length?e.length+' мин':'длительность не указана'].filter(Boolean).join(' · '))+'</small><small>'+esc(tickets.status(e,params.n))+tickets.stamp(e)+'</small>'+ticketLinkHtml(e)+'<button type="button" data-reject="'+i+'">Мест не хватило</button></div>').join(''):'<p>Других сеансов в это время не нашли. Можно выбрать прогулку или изменить дату.</p>')+'<button type="button" data-again>Начать подбор заново</button>'
+ host.onclick=ev=>{
+ if(ev.target.hasAttribute('data-again')){rejected.length=0;render();return}
+ const x=choices[ev.target.dataset.reject]
+ if(!x)return
+ rejected.push(x);track('ticket_alternatives');render()
+ }
+ }
+ render()
+}
+function routeTickets(el,r,n,ideas){
+ if(!r?.sessions?.length||!r.route?.main)return
+ const details=document.createElement('details')
+ details.className='ticketsInPlan'
+ const summary=document.createElement('summary')
+ summary.textContent='Проверить билеты · '+n+' чел.'
+ const box=document.createElement('div');box.className='ticketOptions'
+ details.append(summary,box)
+ const stops=ideas.filter(x=>x.city===r.city)
+ const fixed=stops.filter(x=>!x.link)
+ const params={n,day:r.day,start:r.route.out[1]+30,end:r.route.main[0]-returnBuffer(r),busy:fixed}
+ const first=rows=>rows.filter(e=>[...stops,...(r.program||[])].some(x=>x.link===e.url))
+ const list=document.createElement('div')
+ box.innerHTML=ticketSummary(n)
+ box.append(list)
+ const drawTickets=rows=>{
+ const selected=first(rows)
+ ticketList(list,[...selected,...rows.filter(e=>!selected.includes(e))],params)
+ }
+ drawTickets(r.sessions)
+ details.addEventListener('toggle',async()=>{
+ if(!details.open)return
+ list.textContent='Сверяю афишу и кассы…'
+ try{
+ const {events:rows,failed}=await api('events',{city:r.city,day:r.day})
+ drawTickets(rows)
+ if(failed)list.prepend('Часть источников не ответила. ')
+ }catch{list.textContent='Не получилось обновить афишу. Попробуй позже.'}
+ })
+ el.append(details)
+}
+document.addEventListener('click',e=>{if(e.target.closest('a[data-seller]'))track('ticket_open')})
 function sync(v,init=false){
  if(v.id===room.id&&v.revision<room.revision)return
  if(room.id===v.id&&room.day!==v.day){
@@ -388,6 +439,15 @@ function fill(x){
  $('submitIdea').textContent=editing?'Сохранить правку':id?'+ Добавить в план':'Создать поездку и добавить';$('cancel').hidden=false;jump('friends');$('note').focus({preventScroll:true});reactAt('friends','yes')
 }
 $('events').onclick=e=>{
+ const old=events[e.target.dataset.instead]
+ if(old){
+ const window=group(),current=route||room.pin
+ const leg=current?.city===view&&current.day===$('day').value&&current.route?.main?current:null
+ const params={n:partySize(),day:$('day').value,start:leg?Math.max(window.start,leg.route.out[1]+30):window.start,end:leg?Math.min(window.end,leg.route.main[0]-returnBuffer(leg)):window.end,busy:room.ideas.filter(x=>x.city===view&&x.link!==old.url)}
+ const host=$('otherTickets')
+ ticketList(host,events,params,[old]);host.focus();host.scrollIntoView({block:'start'})
+ track('ticket_alternatives');return
+ }
  const item=events[e.target.dataset.session]
  if(!item||item.available===false)return
  fill({link:item.url,note:[item.title,item.venue].filter(Boolean).join(' · ').slice(0,100),at:item.at??720,duration:item.length||'',city:view})
@@ -695,14 +755,14 @@ function renderTrip(line,data,auto,undo){
  if(r.ai&&!r.ai.error)html+='<p class="tag">Alice AI Flash · '+(r.ai.sources?.length?'с источниками Яндекса':'по данным маршрута')+'</p>'
  if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
  if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
- html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,'Туту'))
+ html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,'Расписание Туту'))
  const items=[...ideas,...r.program].sort((a,b)=>a.at-b.at)
  for(const x of items){
  const e=r.sessions?.find(a=>a.url===x.link)
- html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||mapLink(r.city,x.note),x.link?'Касса':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
+ html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||mapLink(r.city,x.note),x.link?'К продавцу':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
  }
  if(!items.length)html+='<p>Для занятия слишком мало времени. Можно увеличить длительность прогулки.</p>'
- html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,'Туту'))
+ html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,'Расписание Туту'))
  html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
  if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
  if(r.missingFeeds)html+='<small>Часть источников афиши не ответила.</small>'
@@ -713,6 +773,7 @@ function renderTrip(line,data,auto,undo){
  if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
  html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
  line.innerHTML=html
+ routeTickets(line,r,participants,ideas)
  travelInfo(line,r,items)
  mountTripMap(line,draftId,next=>renderTrip(line,{...data,...next},auto,()=>renderTrip(line,data,auto,undo)),undo)
  line.className='bubble itinerary'
