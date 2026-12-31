@@ -133,3 +133,143 @@ header{min-height:0;padding:17px 18px 16px}header div{max-width:63%}header p{fon
 
 @media(min-width:761px){header .bird{width:min(11%,122px);bottom:23%}header{overflow:hidden}}
 #assistant .forecast{background:#ecf6fb;border-radius:12px;padding:10px 12px;color:#204964}
+
+/* Стая — путевой альбом */
+:root{--navy:#152f50;--action:#2454c4;--purple:#2454c4;--tint:#edf4ff;--stroke:#dce2e7}
+body,.tabs{background:#faf8f2}
+main{max-width:1120px}
+nav{padding:12px 0}nav img{width:48px}
+header{min-height:232px;border-radius:0;background:transparent;padding:12px 0 26px}
+header div{max-width:50%}
+header small{display:block;background:none;padding:0;color:#2957bb;font-weight:800;letter-spacing:.07em;text-transform:uppercase;font-size:12px}
+header h1{font-size:clamp(46px,5.1vw,68px);line-height:1.02;letter-spacing:-.06em;margin:12px 0}
+header h1 span{color:#f65e30}
+header p{display:block;max-width:435px;line-height:1.5;font-size:16px}
+header .land{width:54%;height:auto;bottom:0;right:0}
+header .bird{width:21%;bottom:4%;right:28%;filter:none;animation:arrive .65s ease-out both;transform-origin:50% 95%}
+@keyframes arrive{from{transform:translate(-20px,10px) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes readmap{50%{transform:translateY(-5px) rotate(-5deg)}}
+header:has(+ #assistant #sendQ:disabled) .bird,header:hover .bird{animation:readmap 1.3s ease-in-out infinite}
+#assistant{border:1px solid #d8dfe5;box-shadow:0 8px 26px #24395208;padding:24px 28px;border-radius:24px}
+#assistant .top h2{font-size:24px}
+#assistant #tripFields input,#assistant #tripFields select,#question{background:#fff;border:1px solid #ccd6df;color:var(--navy);border-radius:12px}
+#assistant #tripFields select{color:var(--action)}
+#tripFields label{font-size:13px;color:#425875}
+#assistant :is(input,select):focus{outline:3px solid #bcd5ff;outline-offset:1px}
+#assistant .quick{display:inline-flex;vertical-align:middle}
+#bounds:not([open]){display:inline-block;margin-left:12px;vertical-align:middle}
+#bounds summary{font-size:13px;color:#2454a2}
+#chat{margin:16px 0 10px;padding-top:18px;border-top:1px dashed #c6d2de}
+#assistant #sendQ{background:#2353c6;border-radius:13px;color:white}
+#assistant #sendQ:hover{background:#123c9b}
+#examples button{color:#25446b;border-color:#dae2ea}
+.tabs button:first-child{color:var(--navy)}
+.tabs button[aria-current]{background:#152f50;color:white}
+body .poster[class*=sheet]{background:#f8f6ef;border-radius:12px;overflow:hidden}
+.poster svg{width:100%;height:100%;display:block;transition:transform .4s}
+button:hover .poster svg,.activity:hover .poster svg{transform:scale(1.06)}
+.poster{position:relative}.poster svg{position:absolute;inset:0}
+@media(max-width:760px){
+main{width:94%}nav{padding:8px 0}nav img{width:38px}
+header{padding:10px 2px 18px;min-height:136px}
+header h1{font-size:clamp(30px,7vw,46px);margin:9px 0 0}
+header div{max-width:62%}header small{font-size:10px;letter-spacing:0}header p{display:none}
+header .land{width:60%;right:-11%;bottom:0}
+header .bird{width:30%;right:13%;bottom:1%}
+#assistant{padding:15px;border-radius:18px}#assistant .top h2{font-size:20px}
+#bounds:not([open]){display:block;margin:0}#chat{margin:0 0 10px;padding-top:10px}
+#tripFields input,#tripFields select{font-size:16px}#tripFields label{font-size:12px}
+#question{padding:10px}#question::placeholder{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){header .bird,header:hover .bird,header:has(+ #assistant #sendQ:disabled) .bird{animation:none}.poster svg{transition:none}}
+@media(max-width:760px){
+header .bird{width:26%;right:22%;bottom:2%}
+header .land{width:53%;right:-3%}
+}
+@media(max-width:360px){header h1{font-size:27px}header small{font-size:9px}header .bird{right:20%}}
+
+/* Персонаж и элементы управления */
+body{font-feature-settings:"kern","liga";font-variant-numeric:tabular-nums;letter-spacing:-.012em}
+h1,h2,h3,nav a{font-weight:800;text-wrap:balance}
+header h1{letter-spacing:-.054em;line-height:1.05}
+h2,#assistant .top h2{letter-spacing:-.04em;line-height:1.16}
+header .bird,header .bird:hover,header:has(+ #assistant #sendQ:disabled) .bird,header:hover .bird{background:none;border:0;border-radius:40%;padding:0;z-index:1;animation:none;box-shadow:none;transform:none}
+.chizh{display:block;width:100%;overflow:visible;pointer-events:none}
+.illustrated{display:flex;align-items:center;gap:9px}
+.illustrated .chizh{width:72px;flex:none}
+#invite .illustrated .chizh{width:98px}
+:is(.bodyBird,.faceBird,.wingBird,.propBird,.cap,.blink){transform-box:fill-box;transform-origin:center}
+.wingBird{transform-origin:18% 60%}.bodyBird{transform-origin:50% 100%}
+@media(prefers-reduced-motion:no-preference){
+.bird .blink{animation:wink 5s infinite}
+.bird .bodyBird{animation:breathe 4s ease-in-out infinite}
+.wave .wingBird{animation:hello .95s ease-in-out}
+.wave .cap{animation:tip .78s ease-out}
+.wave .faceBird{animation:nod .9s ease-in-out}
+.wave .propBird{animation:fold .86s ease-in-out}
+header:has(+ #assistant .thinking) .faceBird{animation:nod 1.6s infinite}
+header:has(+ #assistant .thinking) .propBird{animation:fold 1.6s infinite}
+@keyframes wink{0%,70%,74%,100%{transform:none}72%{transform:scaleY(.08)}}
+@keyframes breathe{50%{transform:scale(1.012,.976)}}
+@keyframes hello{0%,100%{transform:none}25%,65%{transform:rotate(-115deg)}46%,80%{transform:rotate(-73deg)}}
+@keyframes tip{40%{transform:translateY(-9px) rotate(-10deg)}75%{transform:translateY(2px)}}
+@keyframes nod{45%{transform:rotate(8deg) translateY(4px)}}
+@keyframes fold{45%{transform:translate(4px,5px) rotate(7deg)}}
+}
+button{letter-spacing:-.016em;transition:transform .16s,box-shadow .18s,background .18s,border-color .18s}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #3774e6;outline-offset:3px}
+#share{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px}
+#share svg{flex:none}
+button.primary,#assistant #sendQ{font-weight:800;border-radius:15px;background:linear-gradient(160deg,#356bf0,#204dc4);box-shadow:inset 0 1px 0 #ffffff50,0 3px 0 #183c97,0 6px 13px #144aaa20}
+button.primary:hover,#assistant #sendQ:hover{background:#1c49bf;box-shadow:0 4px 0 #163884,0 8px 18px #144aaa26}
+button.primary:active,#assistant #sendQ:active{transform:translateY(2px);box-shadow:0 1px 0 #183c97}
+#assistant .quick button,#examples button{min-height:39px;border-radius:13px;padding-inline:13px;font-weight:700}
+#assistant .quick button:hover,#examples button:hover{background:#e2ecff;color:#133c9d}
+#assistant #tripFields input,#assistant #tripFields select,#question{font-size:16px;letter-spacing:-.01em;background-color:#fbfcff}
+#tripFields label{font-weight:750}
+#toggleVote{min-height:48px;font-size:16px}
+@media(max-width:760px){
+.illustrated .chizh{width:52px}.illustrated{gap:6px;font-size:20px}
+#share{padding:8px 13px;font-size:13px;gap:7px}
+#assistant .quick button,#examples button{min-height:41px;padding-inline:9px}
+#assistant .quick{gap:5px}
+#assistant .quick button{font-size:12px}
+#assistant #tripFields input{font-size:15px}
+}
+@media(max-width:370px){#share svg{display:none}#assistant .quick button{padding-inline:6px}#dest .top{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){button,button:hover,button:active{transition:none;transform:none}}
+/* Trip overview and invitation */
+#qa,#syncState:not(:empty){margin:0 0 8px;padding:9px 14px;border-left:4px solid #e86d3b;background:#ffefda;color:#68360d;font-size:13px}
+#recent{margin:4px 0 12px;font-size:14px}#historyList{display:grid;gap:10px;padding:12px}
+header{min-height:185px;padding:6px 0 18px}
+header h1{font-size:clamp(44px,5vw,65px);letter-spacing:-.055em}
+header p{font-size:16px;max-width:420px}
+header .land{width:48%}header .bird{width:20%;right:31%}
+#assistant{box-shadow:0 5px 24px #18376909;border:1px solid #dbe2ea}
+#assistant #tripFields :is(input,select){background:#f6f8fb;border-color:#dbe3ec}
+#assistant #tripFields :is(input,select):focus{background:white}
+#arrival:not([hidden]){display:flex;align-items:end;gap:12px;margin:12px 0}
+#arrival label{flex:1}
+#arrival button{min-height:49px}
+.guest .cityOption,.guest #examples,.guest #chat,.guest #chat+div+small{display:none}
+.guest #tripFields{grid-template-columns:1.1fr 1fr 1.1fr 1fr}
+#groupHint{line-height:1.55}
+#poll{margin:14px 0}#poll summary{font-weight:700;cursor:pointer}
+#otherDays{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#otherDays button[aria-pressed=true]{background:#183a85;color:white}
+#choices small{align-self:center}
+#assistant .quick button{min-height:38px;padding-inline:11px}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #376ce1;outline-offset:3px}
+@media(max-width:760px){
+header{min-height:106px;padding:4px 0 14px}header h1{font-size:clamp(27px,7vw,38px);line-height:1.04}
+header .land{width:54%}header .bird{width:24%;right:21%}
+#assistant{padding:14px}#assistant #tripFields{grid-template-columns:minmax(0,1.26fr) minmax(0,1fr);gap:8px}
+#arrival:not([hidden]){display:grid;grid-template-columns:1fr;gap:9px}
+#assistant .quick button{font-size:12px;padding-inline:8px}
+#tripFields{margin:10px 0 6px}#assistant #tripFields :is(input,select){min-height:45px}
+#assistant #examples{flex-wrap:nowrap;overflow-x:auto;padding:3px 0}#examples button{flex:none}
+#qa{font-size:12px;padding:6px 9px}
+#assistant #chat{padding-top:8px}
+#groupHint{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

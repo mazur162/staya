@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" preserveAspectRatio="none">
-<defs><g id="tree"><path fill="#174f56" d="M0 0l-13 30h6l-13 23h40L7 30h6Z"/></g><g id="car"><rect width="127" height="35" rx="5" fill="#fffdfa"/><path stroke="#2547b4" stroke-width="13" stroke-dasharray="14 5" d="M9 14H120"/><path stroke="#ff704a" stroke-width="5" d="M0 27h127"/></g></defs>
-<circle cx="612" cy="112" r="71" fill="#ffe591"/>
-<path fill="#fff" d="M133 78q14-19 50-14 43-63 85-8 39-10 50 22ZM654 103q10-17 41-17 32-50 68-7 32-5 45 24Z"/>
-<path fill="#649bc0" d="M0 300L155 191l34 9 89-58 62 33 110-55 50 22 49-25 139 57 112-50v176Z"/>
-<path fill="#3c867d" d="M0 300Q200 109 439 188T800 149v151Z"/>
-<path fill="#b9dc77" d="M0 300Q185 174 444 206T800 173v127Z"/>
-<path stroke="#204957" stroke-width="12" d="M210 256L800 210"/>
-<g transform="translate(350 207) rotate(-4.5)"><use href="#car"/><use href="#car" x="130"/><use href="#car" x="260"/><path fill="#fff" d="M390 0h32q14 0 39 28v7h-71z"/><path fill="#27459b" d="M418 6h18l13 13h-29z"/></g>
-<path fill="#68ad67" d="M0 300Q219 180 527 251Q674 273 800 207v93Z"/>
-<use href="#tree" x="265" y="182"/><use href="#tree" x="291" y="197"/><use href="#tree" x="713" y="203"/><use href="#tree" x="750" y="178"/>
-<path fill="#216264" d="M285 300Q480 252 611 266T800 223v77Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 230">
+<circle cx="455" cy="98" r="66" fill="#ff784b"/>
+<g fill="none" stroke="#19375d" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+<path stroke-dasharray="5 9" d="M8 154Q22 32 127 67C253 109 301 10 243 21S265 112 372 53"/>
+<path fill="#fffdf6" d="M314 99q3-12 22-12 15-36 48-6 20-1 26 18ZM475 58q9-13 24-10 16-36 45-7 14-4 27 17Z"/>
+<path d="M145 230Q330 125 379 142q99 7 221-59v147H145" fill="#c8e0ff" stroke="none"/>
+<path d="M255 154h345v12H255zm20 76v-64h325v64h-12q-5-98-91 0h-15q-8-99-92 0h-15q-14-94-90 0" fill="#fffdf6"/>
+<path d="M303 154v-38h176q31 0 52 29l3 9Z" fill="#fffdf6"/>
+<path stroke="#19375d" stroke-width="11" stroke-linecap="butt" stroke-dasharray="15 7" d="M321 133h158"/>
+<path d="M488 127h25l12 11h-27Z" fill="#19375d"/>
+<path d="M311 146h214" stroke="#ff6738" stroke-width="5"/>
+<path d="M383 116l15-10h-23l13 10m170 37v-51l-13 21h26l-22 14h28l-20-35"/>
+</g></svg>

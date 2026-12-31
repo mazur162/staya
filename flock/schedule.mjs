@@ -1,0 +1,83 @@
+import {matrix,locate,businesses,railway} from './travel.mjs'
+import {atlas} from './guide.mjs'
+const mins=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?Number(t.slice(0,2))*60+Number(t.slice(3)):t==='24:00'?1440:NaN
+export function hours(schedule,day){
+ if(!schedule)return null
+ const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+ if(!days.some(d=>schedule[d]?.working_hours))return null
+ const list=schedule[days[new Date(day).getUTCDay()]]?.working_hours||[]
+ return list.map(h=>[mins(h.from),mins(h.to)]).filter(a=>a.every(Number.isFinite)).map(([a,b])=>[a,b<=a?1440:b])
+}
+async function stop(x,row,center,day){
+ const food=x.tag==='Еда',theatre=x.link?.startsWith('https://quicktickets.ru/tver-teatr-dramy/')
+ const title=theatre?'Тверской академический театр драмы':x.note
+ if(!row.includes(title)&&!theatre&&!food)return {x}
+ // https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833
+ if(row[0]==='Тверь'&&title===row[3]&&day.startsWith('2027-01-')){
+ const d=Number(day.slice(-2))
+ if([11,12,13,14,15,16,17,18,19,20,21].includes(d))return {x,windows:[]}
+ if([2,3,4,5,7,8,9,10].includes(d))return {x:{...x,holiday:true},windows:[[660,1080]],point:await locate(row[0]+', '+title,center)}
+ }
+ if(food||x.tag==='Музеи'||theatre||/монастырь|лавра|собор/i.test(title)){
+ const list=await businesses(food?'кафе':title,center)||[]
+ const norm=s=>s.toLowerCase().replaceAll('ё','е').match(/[а-яa-z0-9]+/g)||[]
+ const choices=list.filter(v=>food||norm(title==='Музей коломенской пастилы'?'Коломенская пастила музей':title).every(w=>norm(v.name).includes(w)))
+ const v=choices.find(v=>hours(v.schedule,day)?.some(([a,b])=>Math.max(a,food?690:0)+x.duration<=b))||choices[0]
+ if(v){
+ const windows=hours(v.schedule,day)
+ return {x:food?{...x,note:'Обед · '+v.name+(v.address_name?', '+v.address_name:'')}:x,windows:theatre?null:windows,point:[v.point.lon,v.point.lat]}
+ }
+ }
+ return {x,point:food?null:await locate(row[0]+', '+title,center)}
+}
+export function arrange(nodes,dist,start,end,priority,station){
+ let best=-1,answer=[]
+ const fixed=nodes.filter(n=>n.fixed).sort((a,b)=>a.x.at-b.x.at)
+ const free=nodes.filter(n=>!n.fixed).slice(0,6)
+ function visit(left,j,prev,t,score,path){
+ const back=dist?.[prev?.index]?.[station]
+ const backWalk=Number.isFinite(back)?Math.ceil(back/60):null
+ const total=score-(backWalk??0)
+ if(j===fixed.length&&total>best&&(!path.length||t<=end+30-Math.max(30,(backWalk??0)+10))){
+ best=total;answer=path.slice()
+ if(path.length&&backWalk!==null){
+ const last=answer.at(-1)
+ answer[answer.length-1]={...last,value:{...last.value,backWalk}}
+ }
+ }
+ for(const n of [...left,...(fixed[j]?[fixed[j]]:[])]){
+ const x=n.x,seconds=prev?dist?.[prev.index]?.[n.index]:null
+ const walk=Number.isFinite(seconds)?Math.ceil(seconds/60):null
+ const earliest=!path.length?start+Math.max(0,(walk??0)+5-30):t+(walk===null?15:walk+5)
+ let at=n.fixed?x.at:Math.max(earliest,x.tag==='Еда'?690:x.tag==='Музеи'&&!n.windows?600:0)
+ if(at<earliest||!n.manual&&at+x.duration>end)continue
+ let slot
+ if(n.windows){
+ slot=n.windows.find(([a,b])=>Math.max(a,at)+x.duration<=b&&(at>=a||!n.fixed))
+ if(!slot)continue
+ at=Math.max(at,slot[0])
+ }
+ if(!n.fixed&&(at+x.duration>end||x.tag==='Еда'&&at>900||x.tag==='Музеи'&&!n.windows&&at>960))continue
+ if(!n.fixed&&fixed[j]&&at+x.duration>fixed[j].x.at)continue
+ const value={...x,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
+ visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?3000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
+ }
+ }
+ visit(free,0,station==null?null:{index:station},start,0,[])
+ if(best<0)throw Error('Между фиксированными планами мало времени на дорогу. Измените время одной из идей.')
+ return answer.filter(n=>!n.manual).map(n=>n.value)
+}
+export async function schedule(program,ideas,route,city,day,center,priority){
+ const row=atlas[city]
+ const rail=railway(row[0],center)
+ const nodes=await Promise.all(program.map(async x=>({...await stop(x,row,center,day),fixed:!!x.link})))
+ for(const x of ideas.filter(x=>x.city===city)){
+ const point=row.slice(1).includes(x.note)?await locate(row[0]+', '+x.note,center):null
+ nodes.push({x,point,manual:true,fixed:true})
+ }
+ const points=[]
+ for(const n of nodes)if(n.point)n.index=points.push(n.point)-1
+ const base=await rail,station=base?points.push(base)-1:null
+ const dist=await matrix(points)
+ return arrange(nodes,dist,route.out[1]+30,Math.min(1320,route.main[0]-30),priority,station)
+}

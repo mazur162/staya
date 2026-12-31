@@ -38,15 +38,6 @@ async function ors(path,body){
 function locate(text,[lat,lon]){
  return once(text,async()=>{
  const near=([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot((x-lon)*.55,y-lat)<.09
- if(keys.gis)try{
- const schema=(await discovery()).find(t=>t.name==='search_places').inputSchema.properties
- const field=['query','q','text'].find(k=>schema[k])
- if(field){
- const v=await call(gis,'search_places',{[field]:text})
- const p=(v.result?.items||v.items||v.places||[])[0]?.point
- if(p&&near([p.lon,p.lat]))return [p.lon,p.lat]
- }
- }catch{}
  if(!keys.ors)return null
  const place=text.slice(text.indexOf(', ')+2)
  const words=s=>s.toLowerCase().replaceAll('ё','е').match(/[а-яa-z0-9]+/g)||[]
@@ -69,3 +60,24 @@ export async function walkBetween(row,center,a,b){
  })
 }
 export const footEnabled=Boolean(keys.ors||keys.gis)
+
+export function matrix(points){
+ if(points.length<2||!keys.ors)return Promise.resolve(null)
+ return once('matrix:'+JSON.stringify(points),async()=>(await ors('openrouteservice/v2/matrix/foot-walking',{locations:points})).durations)
+}
+export {locate}
+export function businesses(query,[lat,lon]){
+ if(!keys.gis)return Promise.resolve([])
+ return once('business:'+lat+','+lon+query,async()=>{
+ const v=await call(gis,'search_places',{query,longitude:lon,latitude:lat,radius:query==='кафе'?1800:5000,page_size:5,extra_fields:['items.schedule']})
+ return (v.items||[]).map(x=>({name:x.name,point:x.coordinates,address_name:x.extra_fields?.address_name,schedule:x.extra_fields?.schedule})).filter(x=>x.point&&Math.hypot(x.point.lat-lat,(x.point.lon-lon)*.55)<.07&&x.schedule)
+ })
+}
+export function railway(city,[latitude,longitude]){
+ if(!keys.gis)return null
+ return once('station:'+city,async()=>{
+ const v=await call(gis,'search_places',{query:'Железнодорожный вокзал '+city,longitude,latitude,radius:6000,page_size:5})
+ const p=v.items.find(x=>x.type==='branch'&&/^(железнодорожный|ж\/д) вокзал/i.test(x.name)&&x.full_address_name?.startsWith(city+',')&&x.coordinates)?.coordinates
+ return p?[p.lon,p.lat]:null
+ })
+}
