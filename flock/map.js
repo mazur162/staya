@@ -33,7 +33,28 @@ function mountTripMap(el,draftId,replace,undo){
  map=L.map(pane,{scrollWheelZoom:false,attributionControl:true,zoomControl:true})
  map.attributionControl.setPrefix(false)
  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}).addTo(map)
- tiles.once('tileerror',()=>{status.textContent='Часть карты не загрузилась. Остановки доступны в списке.'})
+ const info=make('small',null,'mapNetwork')
+ info.setAttribute('role','status')
+ pane.after(info)
+ let timer
+ function report(state){
+ clearTimeout(timer)
+ box.dataset.tiles=state
+ info.replaceChildren()
+ if(state==='ready')return
+ if(state==='loading'){
+ info.textContent='Загружаю карту…'
+ timer=setTimeout(()=>report('slow'),9000)
+ return
+ }
+ const retry=btn('Повторить загрузку',()=>{report('loading');tiles.redraw()})
+ info.append(state==='slow'?'Карта загружается дольше обычного. ':'Не все части карты загрузились. Остановки доступны в списке. ',retry)
+ }
+ tiles.on('loading',()=>report('loading'))
+ tiles.on('load',()=>{
+ const images=[...pane.querySelectorAll('.leaflet-tile-pane img')].filter(i=>i.src.startsWith('https://tile.openstreetmap.org/'))
+ report(images.length&&images.every(i=>i.complete&&i.naturalWidth)?'ready':'error')
+ })
  if(path?.length){
  L.polyline(path,{color:'#fff',weight:6,opacity:.95}).addTo(map)
  L.polyline(path,{color:'#dd5529',weight:3.4}).addTo(map)
@@ -76,7 +97,7 @@ function mountTripMap(el,draftId,replace,undo){
  track('map_ready')
  const observer=new ResizeObserver(()=>{if(!box.isConnected){observer.disconnect();return}map.invalidateSize()})
  observer.observe(pane)
- box.dispose=()=>{observer.disconnect();map.remove()}
+ box.dispose=()=>{clearTimeout(timer);observer.disconnect();map.remove()}
  }
  status.textContent=(path?.length?'Пешком · '+places.length+' остановок':points.length?'Только метки · полный путь не найден':'Координаты не найдены')+(station?' · В — вокзал':'')+(canEdit?'':' · Для изменений войди в группу и обнови план')
  const list=make('details',null,'mapList')

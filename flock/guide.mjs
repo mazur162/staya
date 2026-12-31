@@ -1,3 +1,4 @@
+import {groupTools,groupWindow,alternatives} from './group-tools.mjs'
 import {createInterface} from 'node:readline'
 import {pathToFileURL} from 'node:url'
 export const tags=['История','Природа','Музеи','Еда','Фото','Театр','События']
@@ -50,7 +51,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  if(id===undefined)continue
  let result
  if(method==='initialize')result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'staya-guide',version:'1.0'}}
- else if(method==='tools/list')result={tools:[{name:'build_day',description:'Заполнить свободные интервалы группы',inputSchema:{type:'object',properties:{city:{type:'integer'},start:{type:'integer'},end:{type:'integer'},people:{type:'array'},ideas:{type:'array'},events:{type:'array'}},required:['city','start','end','people','ideas']}}]}
+ else if(method==='tools/list')result={tools:[...groupTools,{name:'build_day',description:'Заполнить свободные интервалы группы',inputSchema:{type:'object',properties:{city:{type:'integer'},start:{type:'integer'},end:{type:'integer'},people:{type:'array'},ideas:{type:'array'},events:{type:'array'}},required:['city','start','end','people','ideas']}}]}
+ else if(method==='tools/call'&&groupTools.some(t=>t.name===params?.name)){
+ try{
+ const run=params.name==='group_window'?groupWindow:alternatives
+ result={content:[{type:'text',text:JSON.stringify(run(params.arguments))}]}
+ }catch{result={isError:true,content:[{type:'text',text:'Проверьте параметры группы и афиши'}]}}
+ }
  else if(method==='tools/call'&&params.name==='build_day')result={content:[{type:'text',text:JSON.stringify(build(params.arguments))}]}
  else{console.log(JSON.stringify({jsonrpc:'2.0',id,error:{code:-32601,message:'Unknown method'}}));continue}
  console.log(JSON.stringify({jsonrpc:'2.0',id,result}))

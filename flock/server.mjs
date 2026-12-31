@@ -1,3 +1,4 @@
+import {groupWindow,alternatives} from './group-tools.mjs'
 import {participation,agreement} from './participation.mjs'
 import {listings,allowedLink} from './listings.mjs'
 const verified=rows=>rows.filter(e=>e.at!=null&&e.length&&(e.available===true||e.offer)&&e.available!==false)
@@ -254,9 +255,8 @@ createServer(async(req,res)=>{
  if(/обед|поесть/i.test(question)&&!/без обеда/i.test(question)&&!personal.interests.includes(3))personal.interests.push(3)
  if(/музе/i.test(question)&&!/без музе/i.test(question)&&!personal.interests.includes(2))personal.interests.push(2)
  if(/афиш|концерт|мероприят|событи|экскурси/i.test(question)&&!personal.interests.includes(6))personal.interests.push(6)
- const start=Math.max(...members.map(p=>p.from)),end=Math.min(...members.map(p=>p.to))
- const low=Math.max(...members.map(p=>p.walk??group?.walk)),high=Math.min(...members.map(p=>p.limit??43200))
- if(start>=end||low>high||end-start<low+60)throw Error('Не хватает общего времени. Сверьте время возврата и длительность прогулки в разделе «Друзья».')
+ const {start,end,low,high,possible}=groupWindow({people:members.map(p=>({from:p.from,to:p.to,walk:p.walk??group?.walk,limit:p.limit??43200}))})
+ if(!possible)throw Error('Не хватает общего времени. Сверьте время возврата и длительность прогулки в разделе «Друзья».')
  if(!validDay(shiftDay(day,Math.floor(end/1440))))throw Error('Дата возвращения выходит за период расписания.')
  const current=new Date(Date.now()+10800000)
  const earliest=day===today?Math.max(start,current.getUTCHours()*60+current.getUTCMinutes()+10):start
@@ -278,10 +278,11 @@ createServer(async(req,res)=>{
  const ordered=ideas.slice().sort((a,b)=>a.at-b.at)
  if(ordered.some((x,i)=>i&&ordered[i-1].at+ordered[i-1].duration>x.at))throw Error('Идеи друзей в городе '+cities[city]+' пересекаются. Разнесите их по времени.')
  const {events:sessions,failed:missingFeeds}=await listingTask
- const sold=sessions.find(x=>x.available===false&&ideas.some(y=>y.link===x.url))
+ const sold=sessions.find(x=>(x.available===false||Number.isInteger(x.remaining)&&x.remaining<members.length)&&ideas.some(y=>y.link===x.url))
  if(sold){
- const choices=sessions.filter(x=>x.url!==sold.url&&x.available!==false&&(x.available===true||x.offer)&&x.at!=null&&x.at>=earliest&&x.at+(x.length||0)<=end&&ideas.every(y=>y.link===sold.url||x.at+(x.length||0)+15<=y.at||x.at>=y.at+y.duration+15)).slice(0,3)
- throw Error('Касса не показывает мест на «'+sold.title+'». '+(choices.length?'Проверь другие сеансы в афише: '+choices.map(x=>String(Math.floor(x.at/60)).padStart(2,'0')+':'+String(x.at%60).padStart(2,'0')+' '+x.title).join(', ')+'. ':'')+'Замени идею и пересчитай поездку.')
+ const args={events:sessions,excludedUrl:sold.url,n:members.length,start:earliest,end,day,busy:ideas.filter(y=>y.link!==sold.url).map(({at,duration})=>({at,duration}))}
+ const choices=earliest>=end?[]:await tool('guide.mjs','session_alternatives',args).catch(()=>alternatives(args))
+ throw Error('Касса не подтверждает места для всей группы на «'+sold.title+'». '+(choices.length?'Проверь другие сеансы в афише: '+choices.map(x=>String(Math.floor(x.at/60)).padStart(2,'0')+':'+String(x.at%60).padStart(2,'0')+' '+x.title).join(', ')+'. ':'')+'Замени идею и пересчитай поездку.')
  }
  let route=itinerary(data,city,earliest,end,low,ideas,high)
  if(!route.main){

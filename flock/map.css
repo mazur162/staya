@@ -5,7 +5,7 @@
 .tripMap button,.tripMap .mapTop button{color:var(--rust);background:transparent;border:none;border-radius:6px;padding:6px 2px;font:600 13px M,Arial,sans-serif}
 .tripMap button:hover,.tripMap button:focus-visible{color:var(--ink);text-decoration:underline}
 .tripMap .geo{background:#efefed;height:clamp(248px,32vh,360px);border-radius:14px;z-index:0;margin:3px 0}
-.tripMap .leaflet-tile-pane{filter:grayscale(.92) contrast(.74) brightness(1.17);opacity:.85}
+.tripMap .leaflet-tile-pane{filter:saturate(.73);opacity:1}
 .tripMap .geo .leaflet-control-zoom{border:0;border-radius:10px;box-shadow:0 1px 5px #2222;overflow:hidden}
 .tripMap .geo a{color:var(--quiet);margin:0;display:inline;padding:0;font:inherit;background:none;border:0}
 .tripMap .geo .leaflet-control-zoom a{display:block;background:#fff;color:#333;font:400 17px/32px Arial;width:32px;height:32px;border-radius:0}
@@ -31,3 +31,6 @@
 .tripMap .swapPanel input{font-size:16px;flex:1;min-width:0;padding:8px}
 .tripMap .swapPanel .mapTop{margin:8px 0}
 .tripMap .swapPanel>div:last-child button{width:100%;padding:9px 0;text-align:left;overflow-wrap:anywhere}
+
+.tripMap .mapNetwork:empty{display:none}
+.tripMap .mapNetwork:not(:empty){display:block;color:var(--quiet);padding:6px 0}
