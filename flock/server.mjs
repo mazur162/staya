@@ -5,6 +5,7 @@ const verified=rows=>rows.filter(e=>e.at!=null&&e.length&&(e.available===true||e
 import {makeGate} from './allowance.mjs'
 const aiGate=makeGate()
 import {mapAction} from './map.mjs'
+import {explore} from './extras.mjs'
 import {schedule} from './schedule.mjs'
 import {footEnabled,daylight,walkBetween,discovery} from './travel.mjs'
 void discovery()
@@ -223,12 +224,22 @@ const server=createServer(async(req,res)=>{
  if(!ok&&id&&!qa)mark(id,'failed')
  }catch{}}
  }
+ if(op==='guide'){
+ const {kind,until}=JSON.parse(raw)
+ check(valid(city,cities.length-1)&&validDay(day)&&['cafe','sights','stay','conditions'].includes(kind))
+ if(kind==='stay')check(validDay(until)&&until>day)
+ const data=await explore({city:cities[city],center:coordinates[city],day,kind,until,weather:()=>forecast(city,day)})
+ if(kind!=='conditions')record('guide_'+kind+(data.unavailable?'_error':''))
+ return send(data)
+ }
  if(op==='foot'){
  const {a,b}=JSON.parse(raw)
  if(!Number.isInteger(city)||!atlas[city]||a===b||![a,b].every(n=>Number.isInteger(n)&&n>0&&atlas[city][n]))return send({},400)
  return send(await walkBetween(atlas[city],coordinates[city],a,b)||{status:'unknown'})
  }
  if(op==='ask'){
+ const times={}
+ const tick=k=>times[k]=Date.now()-started
  const {question,context,history}=JSON.parse(raw)
  check(typeof question==='string'&&question.trim()&&question.length<=420&&context&&valid(context.city,17)&&Array.isArray(history))
  const safe={today,city:context.city,destination:cities[context.city],interests:prefs(context.interests).map(i=>tags[i]),day:validDay(context.day)?context.day:today}
@@ -241,7 +252,12 @@ const server=createServer(async(req,res)=>{
  const group=existing?JSON.parse(existing.body):null
  if(group&&revision!==group.revision)throw Error('Друзья изменили план. Повтори запрос после обновления.')
  const roster=group?.people||[],mine=roster.find(p=>p.key===me)
- safe.friends=roster.map(p=>({votes:(p.votes||[p.vote]).map(i=>cities[i]),interests:prefs(p.interests).map(i=>tags[i]),from:p.from,to:p.to}))
+ const ballot=context.votes??mine?.votes??[]
+ check(Array.isArray(ballot)&&ballot.length<=cities.length&&ballot.every(i=>valid(i,cities.length-1)))
+ const currentVotes=[...new Set(ballot)]
+ const voters=roster.filter(p=>p.key!==me)
+ if(currentVotes.length||mine)voters.push({...mine,votes:currentVotes,interests:context.interests})
+ safe.friends=voters.map(p=>({votes:(p.votes||[p.vote]).map(i=>cities[i]),interests:prefs(p.interests).map(i=>tags[i]),from:p.from,to:p.to}))
  let fallback=''
  const simple=simpleIntent(question,safe,history)
  const hint=simple||interpret(question,safe)
@@ -250,7 +266,7 @@ const server=createServer(async(req,res)=>{
  if(validDay(date))trains(hint.explicit?hint.patch.city:safe.city,date).catch(()=>{})
  }
  const {patch,explicit}=simple||await consult(db,me,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240))).catch(e=>{
- fallback=(e.message.includes('месяц')?'Месячный бюджет ИИ исчерпан.':'Алиса не ответила.')+' План собран по расписанию и простым правилам. Проверь условия.'
+ fallback=(e.message.includes('месяц')?'Месячный бюджет ИИ исчерпан.':'Вольт не ответил.')+' План собран по расписанию и простым правилам. Проверь условия.'
  const result=interpret(question,safe)
  const literal=question.toLowerCase().match(/(?:^|\s)(\d{1,2})\s*(янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек)/)
  if(literal){
@@ -265,7 +281,7 @@ const server=createServer(async(req,res)=>{
  const day=group?.day||patch.day||safe.day
  if(!validDay(day))throw Error('Нужна дата в ближайшие 30 дней.')
  const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
- const votes=cities.map((_,i)=>roster.filter(p=>(p.votes||[p.vote]).includes(i)).length)
+ const votes=cities.map((_,i)=>voters.filter(p=>(p.votes||[p.vote]).includes(i)).length)
  const personal={
  from:minutes(patch.from||safe.from||'08:00'),
  to:minutes(patch.to||safe.to||'21:00')+1440*(valid(context.offset,29)?context.offset:0),
@@ -297,13 +313,20 @@ const server=createServer(async(req,res)=>{
  const warm=new Set(candidates.filter(i=>freshRail(i,day)))
  candidates.sort((a,b)=>votes[b]-votes[a]||Number(warm.has(b))-Number(warm.has(a)))
  }
+ const variants=[]
+ const compareStart=Date.now()
+ if(candidates.length>1)trains(candidates[1],day).catch(()=>{})
+ tick('intent')
  const near=[]
  let failed=0
  for(const city of candidates){
+ if(variants.length&&(variants.length>=2||Date.now()-compareStart>35000))break
+ try{
  const listingTask=listings(city,day,agenda).catch(()=>({events:[],failed:true}))
  const weatherTask=forecast(city,day),sunTask=daylight(coordinates[city],day)
  let data
  try{data=await tripData(city,day,end,false)}catch{failed++;continue}
+ tick('rail')
  const ideas=group?.ideas.filter(x=>x.city===city)||[]
  const ordered=ideas.slice().sort((a,b)=>a.at-b.at)
  if(ordered.some((x,i)=>i&&ordered[i-1].at+ordered[i-1].duration>x.at))throw Error('Идеи друзей в городе '+cities[city]+' пересекаются. Разнесите их по времени.')
@@ -318,6 +341,7 @@ const server=createServer(async(req,res)=>{
  continue
  }
  const {events:sessions,failed:missingFeeds}=await listingTask
+ tick('feeds')
  const sold=sessions.find(x=>(x.available===false||Number.isInteger(x.remaining)&&x.remaining<members.length)&&ideas.some(y=>y.link===x.url))
  if(sold){
  const args={events:sessions,excludedUrl:sold.url,n:members.length,start:earliest,end,day,busy:ideas.filter(y=>y.link!==sold.url).map(({at,duration})=>({at,duration}))}
@@ -325,6 +349,7 @@ const server=createServer(async(req,res)=>{
  throw Error('Касса не подтверждает места для всей группы на «'+sold.title+'». '+(choices.length?'Проверь другие сеансы в афише: '+choices.map(x=>String(Math.floor(x.at/60)).padStart(2,'0')+':'+String(x.at%60).padStart(2,'0')+' '+x.title).join(', ')+'. ':'')+'Замени идею и пересчитай поездку.')
  }
  const events=verified(sessions).filter(e=>!noTheatre||!/(театр|спектакл)/i.test([e.venue,e.category].join(' ')))
+ const pairs=[]
  let best=-Infinity
  const allTags=[...new Set(members.flatMap(m=>prefs(m.interests)))]
  for(const out of data.out){
@@ -338,13 +363,16 @@ const server=createServer(async(req,res)=>{
  const covered=members.filter(p=>p.interests?.some(t=>included.has(t))).length
  const requested=allTags.filter(t=>included.has(t)).length
  const score=covered*100+requested*15+(alt?6:0)+(included.has(5)?10:0)-(main[0]-out[1]-60-low)/1200-out[1]/5000
+ pairs.push({out,main,alt,score,stay:main[0]-out[1]-60})
  if(score>best){best=score;route={...route,out,main,alt,stay:main[0]-out[1]-60}}
  }
  }
  let program=await assemble(route,city,day,members,ideas,events)
+ tick('build')
  const baseProgram=structuredClone(program)
  const checked=schedule(baseProgram,ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null).catch(()=>null)
- const ai=fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program)
+ const ai=variants.length?null:fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program)
+ tick('ai')
  if(ai?.program){program=ai.program;delete ai.program}
  program=program.filter(x=>!sessions.some(e=>e.available===false&&(e.url===x.link||e.at===x.at&&e.title===x.note)))
  const stamp=Date.now(),draftId=randomUUID()
@@ -366,12 +394,46 @@ const server=createServer(async(req,res)=>{
  if(ai?.why)ai.why='Порядок остановок уточнён с учётом доступных данных о дороге и часах работы.'
  if(!program.length&&!ideas.length)continue
  if(water&&auto&&!explicit&&!program.concat(ideas).some(x=>x.note===waterPlace))continue
+ tick('walk')
  const weather=await weatherTask
  const missing=allTags.filter(i=>!program.some(x=>x.tag===tags[i])).map(i=>tags[i])
  const draft={sun:await sunTask,weather,waterPlace:program.concat(ideas).some(x=>x.note===waterPlace)?waterPlace:null,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,missingFeeds,sessions:sessions.filter(x=>x.at==null||x.at>=route.out[1]+30&&x.at+(x.length||0)<=route.main[0]-30).slice(0,20)}
- previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,personal})
+ previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,personal,ballot:currentVotes})
  if(mine&&roster.length>=2&&program.length)for(const table of ['funnel','checks'])db.prepare('UPDATE '+table+' SET built=1 WHERE k=? AND joined=1').run(id)
- return send({draft,draftId,ideas,participants:members.length,votes:votes[city],low,high,personal,guest:!!group&&!mine,selected:members.map(x=>prefs(x.interests).map(i=>tags[i]))})
+ const primary={draft,draftId,ideas,participants:members.length,votes:votes[city],low,high,personal,guest:!!group&&!mine,selected:members.map(x=>prefs(x.interests).map(i=>tags[i]))}
+ variants.push(primary)
+ if(variants.length===1){
+ const others=pairs.filter(x=>x.out[0]!==route.out[0]||x.main[1]!==route.main[1])
+ const travel=x=>x.out[1]-x.out[0]+x.main[1]-x.main[0]
+ const distinct=x=>Math.abs(x.out[0]-route.out[0])>=30||Math.abs(x.main[1]-route.main[1])>=30
+ const quick=others.slice().sort((a,b)=>Number(distinct(b))-Number(distinct(a))||travel(a)-travel(b)||a.main[1]-b.main[1])[0]
+ const late=others.filter(x=>x!==quick).sort((a,b)=>Number(distinct(b))-Number(distinct(a))||b.out[0]-a.out[0]||b.score-a.score)[0]
+ const more=await Promise.all([quick,late].filter(Boolean).map(async pair=>{
+ const {score,...times}=pair
+ const r={...route,...times}
+ const stops=build({city,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events})
+ .filter(x=>!noTheatre||x.tag!==tags[5])
+ if(waterPlace&&!stops.concat(ideas).some(x=>x.note===waterPlace)){
+ const slot=stops.find(x=>x.tag==='Природа')||stops.find(x=>!x.link&&x.tag!=='Еда')
+ if(slot){slot.note=waterPlace;slot.tag='Природа'}
+ }
+ const plan=await schedule(stops,ideas,r,city,day,coordinates[city],waterPlace)
+ if(!plan.length||waterPlace&&!plan.concat(ideas).some(x=>x.note===waterPlace))return
+ const copy={...draft,ai:null,route:r,program:plan,missing:allTags.filter(i=>!plan.some(x=>x.tag===tags[i])).map(i=>tags[i]),sessions:sessions.filter(x=>x.at==null||x.at>=r.out[1]+30&&x.at+(x.length||0)<=r.main[0]-30).slice(0,20)}
+ const key=randomUUID()
+ previews.set(key,{...previews.get(draftId),draft:copy})
+ return {...primary,draft:copy,draftId:key}
+ }).map(p=>p.catch(()=>null)))
+ primary.more=more.filter(Boolean)
+ }
+ }catch(err){if(!variants.length)throw err;break}
+ }
+ if(variants.length){
+ const [first,...rest]=variants
+ const more=first.more||[]
+ delete first.more
+ tick('done')
+ return send({times:qa?times:undefined,...first,variants:[...rest,...more].slice(0,2)})
  }
  const clock=t=>String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
  const when=day.split('-').reverse().join('.')+' с '+clock(earliest)+' до '+clock(end)
@@ -440,7 +502,7 @@ const server=createServer(async(req,res)=>{
  if(op==='accept'){
  if(!saved?.draft||saved.owner!==me||saved.id!==(id||'')||Date.now()-saved.stamp>900000)throw Error('Срок проверки истёк. Собери программу заново.')
  if(!id){
- op='create';name='Организатор';day=saved.draft.day;vote=saved.draft.city;votes=[vote];tickets=0
+ op='create';name='Организатор';day=saved.draft.day;votes=saved.ballot??[saved.draft.city];vote=votes[0]??null;tickets=0
  ;({walk,limit,from,to,interests}=saved.personal)
  }else op='pin'
  }
@@ -451,7 +513,7 @@ const server=createServer(async(req,res)=>{
  const room=row?JSON.parse(row.body):{owner:me,day,people:[],walk,ideas:[],revision:0}
  if(op==='copied'&&room.people.some(p=>p.key===me)){mark(key,'copied');record('copy')}
  const before=room.people.find(p=>p.key===me)
- const response=()=>send({qa,planVersion:agreement(room)?.version,owner:room.owner===me,expires:row?.expires??Date.now()+30*86400000,id:key,day:room.day,walk:room.walk,revision:room.revision,pin:room.pin,ideas:room.ideas,people:room.people.map(({key,...p})=>({...p,mine:key===me,confirmed:!!agreement(room)?.keys.includes(key)}))})
+ const response=()=>send({qa,destination:room.destination,planVersion:agreement(room)?.version,owner:room.owner===me,expires:row?.expires??Date.now()+30*86400000,id:key,day:room.day,walk:room.walk,revision:room.revision,pin:room.pin,ideas:room.ideas,people:room.people.map(({key,...p})=>({...p,mine:key===me,confirmed:!!agreement(room)?.keys.includes(key)}))})
  if(op==='confirm'||op==='viewPlan'){
  const {version,yes}=JSON.parse(raw),state=agreement(room)
  if(!before||!state||state.version!==version)throw Error('План изменился. Открой обновлённый маршрут.')
@@ -520,6 +582,10 @@ const server=createServer(async(req,res)=>{
  if(op==='pin'&&saved){
  if(saved.revision!==room.revision)throw Error('Ответы друзей изменились. Собери программу заново.')
  if(saved.ideas)room.ideas=saved.ideas
+ if(saved.ballot){
+ before.votes=saved.ballot
+ if(!before.votes.includes(before.vote)){before.vote=before.votes[0]??null;before.tickets=0}
+ }
  Object.assign(before,saved.personal)
  room.pin={snapshot:room.ideas,...saved.draft,savedRevision:room.revision+1}
  }else if(op==='pin'){
@@ -555,10 +621,13 @@ const server=createServer(async(req,res)=>{
  if(others.some(p=>p.name.toLowerCase()===name.trim().toLowerCase()))throw Error('Это имя уже занято. Добавь инициал.')
  const selected=[...new Set(votes??[vote])]
  check(selected.length<=cities.length&&selected.every(i=>valid(i,cities.length-1))&&(selected.length?selected.includes(vote):vote===null&&tickets===0))
+ const chosen=JSON.parse(raw).destination
+ const changed=room.owner===me&&!room.pin&&chosen!==undefined&&room.destination!==chosen
+ if(changed){check(chosen===null||valid(chosen,cities.length-1));room.destination=chosen}
  const next={days:before?.days||[],walk:walk??room.walk,limit,votes:selected,interests:prefs(interests),key:me,name:name.trim(),vote,from,to,tickets}
  if(before){
  const same=k=>JSON.stringify(Array.isArray(next[k])?[...next[k]].sort():next[k])===JSON.stringify(Array.isArray(before[k])?[...before[k]].sort():before[k])
- if(Object.keys(next).filter(k=>k!=="days").every(same))return response()
+ if(!changed&&Object.keys(next).filter(k=>k!=="days").every(same))return response()
  if(room.pin?.savedRevision===room.revision&&['from','to','walk','limit','interests','votes'].every(same))room.pin.savedRevision++
  }
  others.splice(before?room.people.indexOf(before):others.length,0,next)

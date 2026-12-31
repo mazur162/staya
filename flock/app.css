@@ -870,3 +870,69 @@ header .voltButton,header .voltButton:hover,header .voltButton:active,.sharedTri
 #assistant #tripFields .cityOption select{color:#783311}
 #crew .illustrated,#friends .illustrated{overflow-wrap:anywhere}
 @media(max-width:380px){.guideModes button{padding-inline:9px}#dest #actions button{font-size:12px}}
+
+/* One destination for the trip, itinerary and guide. */
+#assistant #chooseCity{display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;width:100%;height:54px;padding:0 13px;background:#fff9f3;border:1px solid #ffc39e;color:#77320e;font-size:16px;line-height:1.16;font-weight:800;border-radius:13px}
+#chooseCity:after{content:"";flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#conditions{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:#535462;font-weight:700;margin:8px 0 14px}
+#conditions span:first-child{color:#953a12}
+#cityPicker{width:min(520px,94vw);max-height:88dvh;padding:22px;border:0;background:#fffcf7;color:var(--ink);border-radius:24px}
+#cityPicker[open]{display:flex;flex-direction:column;gap:12px}
+#cityPicker::backdrop{background:#171a2e70;backdrop-filter:blur(4px)}
+#cityPicker .pickerTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#cityPicker h2{font-size:clamp(17px,4vw,22px);margin:0}
+#closePicker{padding:0;width:42px;height:42px;font-size:26px;border-radius:50%;flex:none}
+#cityPicker #filter{width:100%;min-height:48px;background:#fff}
+#cityPicker #matches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:auto;overscroll-behavior:contain;min-height:44px;margin:0;padding:2px}
+#cityPicker #matches button{display:flex;align-items:center;justify-content:space-between;min-height:46px;text-align:left;background:#fff;border:1px solid #e9e3da;border-radius:12px;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+#cityPicker #matches button:hover,#cityPicker #matches button[aria-pressed=true],#autoPick{color:#842f09;background:#ffebda;border-color:#ff8b52}
+#cityPicker #matches button[aria-pressed=true]:after{content:'✓'}
+#autoPick,#doneVotes{min-height:44px;flex:none}
+#moreCity{background:white;color:var(--ink);padding:10px 14px;border-color:#dcdad5;font-size:14px}
+#dest #votes button b:before{content:none}
+#ideaTown,#townLabel{color:#903907;font-weight:800;font-size:16px;line-height:1.35}
+#ideaTown{margin-bottom:10px}
+#fun .guideNav{flex-wrap:wrap}
+#fun .guideModes{max-width:100%;flex-wrap:wrap}
+#fun .guideModes button{padding:8px 14px;min-height:44px}
+#extraPanel>small{display:block;margin:14px 0;color:#595967}
+.guideGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
+.guideGrid>div{border:1px solid #e9e3da;background:#fffdf9;display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:18px;overflow-wrap:anywhere}
+.guideGrid h3{font-size:18px;margin:0}
+.guideGrid p{font-size:14px;margin:0 0 6px;color:#585965}
+.guideGrid>div>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:auto}
+.guideGrid a{font-size:14px;color:var(--ink);font-weight:700}
+.guideGrid button{font-size:14px;background:#ffebda;border:0;color:#842f09;min-height:42px;padding:8px 12px}
+.guideGrid button:enabled:hover{background:#ffdbc0}
+@media(max-width:760px){
+ #assistant #chooseCity{height:47px}
+ #fun .guideModes button{padding:6px 10px;font-size:13px}
+ #cityPicker{padding:15px}
+ #cityPicker #matches button{padding:9px;font-size:13px}
+}
+[hidden]{display:none!important}
+#result #actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#result #actions button{flex:auto;font-size:14px;min-height:44px}
+#assistant #townGuide{border:none;background:none;color:#903907;padding:6px 8px 6px 0;margin:0 6px 6px 0;font-size:14px;min-height:38px}
+#assistant #conditions{display:inline-flex;align-items:center;margin-right:16px}
+@media(max-width:460px){#assistant #conditions{gap:4px 10px;font-size:13px;margin:4px 0}}
+@media(max-width:760px){#fun .guideModes button{flex:1 0 auto;padding-inline:7px;white-space:nowrap}}
+
+header p.voltHello{display:block;max-width:min(54vw,560px);font-size:clamp(15px,1.25vw,18px);line-height:1.45;margin:15px 0 0;color:#4c5367}
+.voltBudget{margin:12px 0;color:#41495f;font-size:14px}
+.voltBudget summary{cursor:pointer;font-weight:750}
+.vbGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:14px 0}
+.vbGrid label{display:grid;gap:6px;min-width:0;font-size:13px}
+.vbGrid :is(input,select){font:inherit;font-size:16px;width:100%;min-width:0;background:white;color:#171d32;padding:10px;border:1px solid #deddd8;border-radius:12px}
+#conversation .voltCompare{width:100%;max-width:840px;background:#fff8ed;border:1px solid #f4ddc5;padding:clamp(10px,2vw,20px);border-radius:20px;color:#171d32;white-space:normal;font-size:15px;line-height:1.45;box-sizing:border-box;margin:8px 0}
+.voltCompare>strong{font-size:18px}.voltCompare p{margin:6px 0 12px}
+.voltRows{display:grid;gap:8px;margin-bottom:10px}
+.voltRows button{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;gap:10px;white-space:normal;padding:13px;background:white;color:#171d32;border:1px solid #e4dfd9;border-radius:14px;font-size:15px;line-height:1.4;height:auto}
+.voltRows button[aria-pressed=true]{border-color:#ed591e;box-shadow:inset 0 0 0 1px #ed591e}
+.voltRows button:hover{background:#fff2dc}
+.voltRows span:last-child{text-align:right;flex-shrink:0;max-width:40%}
+.voltCompare small{display:block;color:#525768;font-size:13px;margin-top:3px}
+.voltCompare>button{padding:9px 0;background:transparent;color:#953707;font-size:14px;text-decoration:underline}
+@media(max-width:660px){header p.voltHello{font-size:14px;max-width:100%;margin-top:18px}header:has(.voltHello)>div:last-child{width:100%}.voltRows button{padding:10px;font-size:14px}.voltCompare small{font-size:12px}}
+
+@media(max-width:760px){header .trail{display:none}}

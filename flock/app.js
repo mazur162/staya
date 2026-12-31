@@ -63,34 +63,32 @@ function draw(){
  if(end<=start)$('groupHint').textContent='Общего времени нет. Между окнами '+(start-end)+' мин. Нужен запас на дорогу и прогулку.'
  $('tomorrow').hidden=$('weekend').hidden=!!id
  $('count').textContent=room.people.length||''
- $('mode').textContent=id?date(room.day):cities.length+' городов'
+ $('mode').textContent=selected.length?'Выбрано · '+selected.length:'Можно несколько'
  $('people').innerHTML=room.people.map(p=>'<div class="line"><div><b>'+esc(p.name)+(p.mine?' · ты':'')+'</b><small>'+((p.votes||[p.vote]).map(i=>cities[i]).join(', ')||'Любой город')+(p.interests?.length?' · '+p.interests.map(i=>tags[i]).join(', '):'')+'</small></div>'+time(p.from)+'–'+time(p.to)+'</div>').join('')
  $('common').textContent=!(end>start)?'Общего времени нет. Измените границы поездки.':(id?'Все свободны с ':'Поездка с ')+time(start)+' до '+time(end)
  const conflict=!(high>=low&&low>0&&end>start)
  if(!(high>=low&&low>0))$('common').textContent='Длительности не совпадают. Проверь минимум и максимум.'
  else if(!conflict)$('common').textContent+=' · в городе '+(high===43200?'от '+hours(low):hours(low)+'–'+hours(high))
  $('common').className=conflict?'warn':'tag'
- $('browse').value=view
- $('guideCity').value=view
- $('toggleVote').textContent=selected.includes(view)?'✓ Мой голос · отменить':'+ Мой голос за город «'+cities[view]+'»'
- $('toggleVote').setAttribute('aria-pressed',String(selected.includes(view)))
- $('choices').innerHTML=selected.map(i=>'<button type="button" data-unvote="'+i+'">'+cities[i]+' ×</button>').join('')+(selected.length?'<button type="button" id="anywhere">Любой город</button>':'<small>Подходит любой город</small>')+'<button id="moreCity" type="button">+ Город</button>'
+ updateCity()
  $('ticketCity').hidden=!id||selected.length<2
  const prev=+$('city').value
  $('city').replaceChildren(...selected.map(i=>new Option(cities[i],i)))
  if(selected.includes(prev))$('city').value=prev
  else $('tickets').value=0
- matches()
  $('prefs').innerHTML=tags.map((tag,i)=>'<button type="button" data-tag="'+i+'" aria-pressed="'+interests.includes(i)+'">'+tag+'</button>').join('')
- const shortlist=[...new Set([view,...votes.map((_,i)=>i).sort((a,b)=>votes[b]-votes[a])])].slice(0,3).sort((a,b)=>a-b)
- $('votes').innerHTML=shortlist.map(i=>'<button data-city="'+i+'" aria-pressed="'+(i===view)+'"><span class="poster sheet'+Math.floor(i/3)+' band'+(i%3)+' pic0">'+postcard(i,0)+'</span>'+cities[i]+'<small>'+places[i][0]+'</small><b>'+(votes[i]?'Голосов · '+votes[i]:selected.includes(i)?'Мой голос ✓':'Посмотреть')+'</b></button>').join('')
+ const ranking=votes.map((_,i)=>i).sort((a,b)=>votes[b]-votes[a])
+ const relevant=new Set([...(chosen()?[view]:[]),...ranking.filter(i=>votes[i]||selected.includes(i))])
+ const shortlist=[...new Set([...relevant,...ranking])].slice(0,Math.max(3,relevant.size))
+ $('votes').innerHTML=shortlist.map(i=>'<button data-city="'+i+'" aria-pressed="'+selected.includes(i)+'"><span class="poster sheet'+Math.floor(i/3)+' band'+(i%3)+' pic0">'+postcard(i,0)+'</span>'+cities[i]+'<small>'+places[i][0]+'</small><b>'+(selected.includes(i)?'✓ Мой голос':'+ Голосовать')+(votes[i]?' · '+votes[i]:'')+'</b></button>').join('')
  const mine=room.people.find(p=>p.mine)
  const timesChanged=mine&&(mine.from!==min('from')||mine.to!==deadline()||(mine.walk??room.walk)!==span('walk')||(mine.limit??43200)!==span('limit'))
  const votesChanged=mine&&JSON.stringify(mine.votes||[mine.vote])!==JSON.stringify(selected)
- $('saveTime').hidden=!timesChanged
+ const cityChanged=room.owner&&!room.pin&&room.destination!==(chosen()?view:null)&&(chosen()||room.destination!=null)
+ $('saveTime').hidden=!timesChanged&&!cityChanged
  $('saveVotes').hidden=!votesChanged
  const lead=!votes.some(Boolean)?'':leaders.length>1?'Пока ничья. ':'Лидер — '+cities[leaders[0]]+'. '
- $('why').textContent=lead+(votesChanged?'Голоса ещё не сохранены.':mine?'В группе учтены твои сохранённые ответы.':id?'Присоединись к поездке, чтобы друзья увидели твои голоса.':'Можно голосовать за несколько городов.')
+ $('why').textContent=lead+(votesChanged?'Голоса ещё не сохранены.':mine?'':id?'Присоединись, чтобы голосовать.':selected.length?'Создай поездку, чтобы сохранить голоса.':'')
  $('save').textContent=!id?'Создать поездку':room.people.some(p=>p.mine)?'Сохранить ответ':'Присоединиться'
  $('leave').hidden=!room.people.some(p=>p.mine)
  $('day').disabled=!!id
@@ -107,7 +105,7 @@ function show(){
  if(!r){
   el.innerHTML='<div class="emptyPlan"><strong>Что войдёт в маршрут</strong><ol><li>Электрички туда и обратно</li><li>Места и встречи по времени</li><li>Запас по 30 минут на дорогу до станции и от неё</li></ol><button id="startPlan">Выбрать время и пожелания ↑</button></div>'
   if($('conversation').querySelector('.itinerary')){
-   el.innerHTML='<button id="startPlan" class="primary">Открыть маршрут Алисы →</button>'
+   el.innerHTML='<button id="startPlan" class="primary">Открыть маршрут Вольта →</button>'
    $('startPlan').onclick=()=>jump('conversation')
   }else $('startPlan').onclick=()=>jump('assistant')
   return
@@ -125,7 +123,7 @@ function show(){
  if(out[0]<start||main[1]>end)s+='<p class="warn">Поезда не укладываются в новое общее время. Обнови подбор.</p>'
  if(r.ai?.error)s+='<p class="warn">'+esc(r.ai.error)+'</p>'
  else if(r.ai?.sources){
- s+='<div class="aiBox"><strong>Алиса · Alice AI Flash</strong><p>'+esc(r.ai.why)+'</p><details><summary>Источники по городу · '+r.ai.sources.length+'</summary><p>Поиск от '+new Date(r.ai.stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Сверь дату, часы работы, сеансы и свободные места у продавца.</p>'+r.ai.sources.map(x=>'<a rel="noopener noreferrer" target="_blank" href="'+encodeURI(x.url).replaceAll('%25','%')+'">'+esc(x.title)+' ↗</a><small>'+esc(x.text)+'</small>').join('')+'</details></div>'
+ s+='<div class="aiBox"><strong>Вольт · Alice AI Flash</strong><p>'+esc(r.ai.why)+'</p><details><summary>Источники по городу · '+r.ai.sources.length+'</summary><p>Поиск от '+new Date(r.ai.stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Сверь дату, часы работы, сеансы и свободные места у продавца.</p>'+r.ai.sources.map(x=>'<a rel="noopener noreferrer" target="_blank" href="'+encodeURI(x.url).replaceAll('%25','%')+'">'+esc(x.title)+' ↗</a><small>'+esc(x.text)+'</small>').join('')+'</details></div>'
  }
  const row=(t,v)=>'<div class="line routeStop"><time>'+time(t)+'</time><div>'+v+'</div></div>'
  if(r.weather)s+='<p>Прогноз на дату подбора · '+r.weather.low+'…'+r.weather.high+' °C · осадки '+r.weather.rain+'% · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo ↗</a></p>'
@@ -163,26 +161,122 @@ function show(){
  el.append(accept)
  }
  }
- if($('rebuild'))$('rebuild').onclick=()=>{$('destination').value=String(r.city);$('chat').requestSubmit()}
+ if($('rebuild'))$('rebuild').onclick=()=>{pick(r.city);$('chat').requestSubmit()}
  if($('back'))$('back').onclick=()=>{route=null;show()}
  if($('pin'))$('pin').onclick=run(async()=>{if(!id&&!await save())return;if(!requireMember())return;const next=await api('pin',{city:r.city,from:r.from,to:r.to});route=null;sync(next);invite()})
 }
 let events=[],ticketLink=null
-function guideMode(listings){
- $('placesTab').setAttribute('aria-pressed',String(!listings))
- $('eventsTab').setAttribute('aria-pressed',String(listings))
- $('events').classList.toggle('listings',listings)
+let guideKind='places',extraSeq=0,conditionsKey=''
+const chosen=()=>$('destination').value!==''
+function updateCity(){
+ $('chooseCity').textContent=chosen()?cities[view]:'На выбор Вольта'
+ $('chooseCity').disabled=false
+ $('townGuide').hidden=!chosen()
+ $('townGuide').textContent=$('returnDay').value>$('day').value?'Досуг и ночлег →':'Места и афиша →'
+ $('live').hidden=!chosen()
+ $('demo').textContent=chosen()?'Пример маршрута':'Пример · Сергиев Посад'
+ $('live').textContent=chosen()?'Маршрут · '+cities[view]:'Подобрать с Вольтом'
+ $('demo').hidden=chosen()&&view>2
+ if(!editing&&!ticketLink&&(!$('note').value.trim()||!$('place').value))$('place').value=$('destination').value
+ ideaTown()
+}
+function ideaTown(){
+ const city=$('place').value
+ $('ideaTown').textContent=cities[city]||'Город пока не выбран'
+ if(city!==''&&city!==$('destination').value&&!editing)$('cancel').hidden=false
+}
+function conditions(){
+ const city=view,day=$('day').value,key=chosen()&&day?city+'|'+day:''
+ if(key===conditionsKey)return
+ conditionsKey=key
+ const box=$('conditions')
+ box.hidden=true
+ if(!key)return
+ api('guide',{kind:'conditions',city,day}).then(({forecast:f,sun})=>{
+  if(key!==conditionsKey)return
+  const parts=[f&&f.low+'…'+f.high+' °C',f&&'Осадки '+f.rain+'%',sun&&'Закат '+time(sun.set)].filter(Boolean)
+  box.replaceChildren()
+  for(const part of parts){const span=document.createElement('span');span.textContent=part;box.append(span)}
+  box.hidden=!parts.length
+ }).catch(()=>{})
+}
+function guideMode(kind){
+ guideKind=kind
+ const seq=++extraSeq
+ for(const button of document.querySelectorAll('.guideModes button'))button.setAttribute('aria-pressed',String(button.id===kind+'Tab'))
+ const extra=!['places','events'].includes(kind)
+ $('events').hidden=extra||!chosen()
+ $('events').classList.toggle('listings',kind==='events')
+ $('extraPanel').hidden=!extra||!chosen()
+ if(extra&&chosen())renderExtra(kind,seq)
+}
+for(const button of document.querySelectorAll('.guideModes button'))button.onclick=()=>{
+ guideMode(button.id.slice(0,-3))
  window.voltReact?.('fun',true)
 }
-$('eventsTab').onclick=()=>guideMode(true)
-$('placesTab').onclick=()=>guideMode(false)
-$('guideCity').onchange=()=>pick(+$('guideCity').value)
+function freeSlot(item){
+ const {start,end}=group(),plan=route||room.pin
+ const train=plan?.city===view&&plan.day===$('day').value&&plan.route?.main?plan.route:null
+ const busy=room.ideas.filter(x=>x.city===view)
+ for(const [from,to] of item.hours??[[0,1440]]){
+  const first=Math.max(start,from,train?train.out[1]+30:0)
+  const last=Math.min(end,to,train?train.main[0]-30:1440)-item.minutes
+  const preferred=item.hours?780:720
+  const fits=t=>t>=first&&t<=last&&!busy.some(x=>x.at<t+item.minutes&&x.at+x.duration>t)
+  if(fits(preferred))return preferred
+  for(let t=Math.ceil(first/5)*5;t<=last;t+=5)if(fits(t))return t
+ }
+ return null
+}
+async function renderExtra(kind,seq){
+ const panel=$('extraPanel'),city=view,day=$('day').value,until=$('returnDay').value
+ panel.textContent='Ищу варианты…'
+ const data=await api('guide',{kind,city,day,until}).catch(()=>({unavailable:true}))
+ if(seq!==extraSeq)return
+ panel.replaceChildren()
+ const tip=document.createElement('small')
+ tip.textContent={cafe:'2ГИС · Обычные часы работы. В праздники уточни график.',sights:'Википедия · В радиусе 3 км от центра',stay:'Маршрут · '+date(day)+' — '+date(until)+' · Цены и наличие у отеля'}[kind]
+ panel.append(tip)
+ if(!data.items?.length){
+  const retry=document.createElement('button')
+  retry.textContent=data.unavailable?'Сервис недоступен · повторить':'Нет вариантов · обновить'
+  retry.onclick=()=>guideMode(kind)
+  panel.append(retry)
+  return
+ }
+ const list=document.createElement('div')
+ list.className='guideGrid'
+ for(const item of data.items){
+  const card=document.createElement('div'),title=document.createElement('h3'),meta=document.createElement('p'),actions=document.createElement('div')
+  title.textContent=item.name
+  const schedule=item.hours?.map(([a,b])=>time(a)+'–'+(b===1440?'24:00':time(b))).join(', ')
+  meta.textContent=[item.meta,kind==='cafe'?(schedule??'Уточни часы работы')||'Выходной':''].filter(Boolean).join(' · ')
+  const link=document.createElement('a')
+  link.target='_blank';link.rel='noopener noreferrer';link.href=item.url
+  link.textContent={cafe:'На карте ↗',sights:'Об истории ↗',stay:'Проверить номера ↗'}[kind]
+  actions.append(link)
+  if(item.minutes){
+   const add=document.createElement('button'),slot=freeSlot(item)
+   add.disabled=slot===null
+   add.textContent=add.disabled?'Нет окна':'+ В план · '+time(slot)
+   add.onclick=()=>fill({note:[item.name,kind==='cafe'&&item.meta].filter(Boolean).join(' · ').slice(0,100),city,at:slot,duration:item.minutes})
+   actions.append(add)
+  }
+  card.append(title,meta,actions);list.append(card)
+ }
+ panel.append(list)
+}
 async function leisure(){
  const seq=++feedSeq
+ conditions()
+ $('guidePick').hidden=chosen()
+ $('townLabel').textContent=chosen()?cities[view]+' · '+date($('day').value).slice(0,5):'Места, кафе и афиша'
+ document.querySelector('.guideModes').hidden=!chosen()
+ $('stayTab').hidden=!($('returnDay').value>$('day').value)
+ if(!chosen()){guideMode('places');events=[];$('events').replaceChildren();return}
+ if(guideKind==='stay'&&$('stayTab').hidden)guideKind='places'
  const [theme,spot,venue,url]=places[view]
  const target=$('events')
- $('guideCity').value=view
- $('eventsTab').textContent='Афиша · '+date($('day').value).slice(0,5)
  const n=room.people.filter(p=>p.vote===view).reduce((a,p)=>a+p.tickets,0)
  target.innerHTML='<details class="venueInfo"><summary>Часы работы и билеты</summary><a target="_blank" rel="noopener" href="'+url+'">'+venue+' ↗</a><p>'+(view===0?'По обычному графику экскурсии каждый час с 10:00. Уточни сеанс на выбранную дату. ':view===1?'Нужна предварительная запись. ':'')+'Свободные места проверь в кассе. Билетов со слов участников · '+n+'.</p></details><button id="suggest">+ Предложить прогулку</button><div id="sessions"></div>'
  const descriptions=['Прогуляйтесь по исторической части города и найдите детали старой архитектуры.','Здесь можно сбавить темп, пройтись вместе и сделать остановку для отдыха.',[
@@ -211,7 +305,7 @@ async function leisure(){
  $('suggest').onclick=()=>fill({note:spot,city:view,at:12*60,duration:60})
  events=[]
  target.prepend($('sessions'))
- guideMode($('eventsTab').getAttribute('aria-pressed')==='true')
+ guideMode(guideKind)
  $('sessions').textContent='Сверяю афишу и кассы…'
  const day=$('day').value,city=view
  await new Promise(done=>setTimeout(done,180))
@@ -296,6 +390,12 @@ function routeTickets(el,r,n,ideas){
 document.addEventListener('click',e=>{if(e.target.closest('a[data-seller]'))track('ticket_open')})
 function sync(v,init=false){
  if(v.id===room.id&&v.revision<room.revision)return
+ const nextCity=v.pin?.city??v.destination
+ const previousCity=room.pin?.city??room.destination
+ if(!init&&room.id===v.id&&previousCity!==nextCity&&$('destination').value===String(previousCity??'')){
+ $('destination').value=nextCity??''
+ view=nextCity??0
+ }
  if(room.id===v.id&&room.day!==v.day){
  init=true
  $('clearChat').click()
@@ -327,8 +427,8 @@ function sync(v,init=false){
  }
  $('answer').textContent='Присоединиться · '+v.people.length+' в группе'
  document.querySelector('header h1').textContent=guest?(v.people[0]?.name?.length<=10?v.people[0].name+' зовёт в поездку':'Тебя зовут в поездку'):'Наша поездка'
- document.querySelector('header small').textContent='Из Москвы · '+date(v.day)
- document.querySelector('header p').textContent=''
+ document.querySelector('header small').textContent=(cities[nextCity]||'Из Москвы')+' · '+date(v.day)
+ document.querySelector('header p').textContent='Я Вольт! Отметь свободное время и интересы, а я подберу поездку для всей компании.'
  document.querySelector('#assistant h2').textContent=guest?'Когда можешь поехать?':'Моё время и город'
  
  recent()
@@ -337,9 +437,11 @@ function sync(v,init=false){
  $('walk').value=hours(mine?.walk??v.walk)
  $('limit').value=mine?.limit&&mine.limit<43200?hours(mine.limit):''
  $('returnDay').value=new Date(Date.parse(v.day)+Math.floor((mine?.to??v.people[0]?.to??0)/1440)*86400000).toISOString().slice(0,10)
- view=v.pin?.city??mine?.vote??group().leaders[0];selected=mine?(mine.votes||[mine.vote]):[]
+ const dest=v.pin?.city??v.destination??(v.destination===undefined?mine?.vote??(group().votes.some(Boolean)?group().leaders[0]:null):null)
+ $('destination').value=dest??''
+ view=dest??0;selected=mine?(mine.votes||[mine.vote].filter(Number.isInteger)):[]
  if(mine){interests=mine.interests||[];$('nick').value=mine.name;$('from').value=time(mine.from);$('to').value=time(mine.to%1440);$('tickets').value=mine.tickets}
- $('city').value=mine?.vote??view;$('place').value=view
+ $('city').replaceChildren(new Option('',mine?.vote??view))
  }
  draw();leisure()
 }
@@ -364,7 +466,7 @@ async function save(){
  if(!$('join').reportValidity())return false
  validateTimes()
  const fresh=!id
- const v=await api(id?'join':'create',{votes:selected,test:new URLSearchParams(location.search).get('test')==='1',interests,name:$('nick').value,from:min('from'),to:deadline(),day:$('day').value,vote:selected.length?+$('city').value:null,walk:span('walk'),limit:span('limit'),tickets:+$('tickets').value})
+ const v=await api(id?'join':'create',{destination:chosen()?view:null,votes:selected,test:new URLSearchParams(location.search).get('test')==='1',interests,name:$('nick').value,from:min('from'),to:deadline(),day:$('day').value,vote:selected.length?+$('city').value:null,walk:span('walk'),limit:span('limit'),tickets:+$('tickets').value})
  if(fresh)history.replaceState(null,'','#'+v.id)
  sync(v);notice(fresh?'Поездка создана. Ссылка в адресной строке.':'Ответ сохранён','cheer')
  return true
@@ -382,16 +484,65 @@ function invite(){
  $('rotate').hidden=!room.owner
  $('expiry').textContent=(room.qa?'Тестовая ссылка · не для пилота. ':'')+'Доступ до '+new Date(room.expires).toLocaleDateString('ru-RU')
  $('url').value=location.href;$('invite').showModal()}
-$('share').onclick=run(async()=>{if(id||await save())invite()})
+$('share').onclick=run(async()=>{
+ if(!id){if(await save())invite();return}
+ if(room.owner&&!room.pin&&room.destination!==(chosen()?view:null)&&(chosen()||room.destination!=null)){
+  notice('Сохрани город для группы перед приглашением.');jump('assistant');$('saveTime').focus({preventScroll:true});return
+ }
+ invite()
+})
 $('close').onclick=()=>$('invite').close()
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);api('copied').catch(()=>{});$('invite').close();notice('Ссылка скопирована','yes')}catch{$('url').select()}}
 $('leave').onclick=run(async()=>{sync(await api('leave'));$('nick').value='';$('tickets').value=0})
 function pick(i){
- $('destination').value=String(i);view=i;$('filter').value=''
- if(!editing)$('place').value=i
+ const next=i===null?'':String(i)
+ if(next===$('destination').value)return
+ $('destination').value=next;view=i??0
  route=null;epoch++;draw();leisure()
+ $('destination').dispatchEvent(new Event('change',{bubbles:true}))
 }
-$('browse').onchange=()=>pick(+$('browse').value)
+let voting=false
+function openPicker(vote=false){
+ voting=vote
+ $('pickerTitle').textContent=vote?'За какие города ты?':'Куда поедем?'
+ $('autoPick').hidden=vote
+ $('doneVotes').hidden=!vote
+ $('filter').value=''
+ matches()
+ $('cityPicker').showModal()
+ $('filter').focus()
+}
+$('chooseCity').onclick=$('guidePick').onclick=()=>openPicker()
+$('moreCity').onclick=()=>openPicker(true)
+$('closePicker').onclick=$('doneVotes').onclick=()=>$('cityPicker').close()
+$('autoPick').onclick=()=>{$('cityPicker').close();pick(null)}
+function matches(){
+ const norm=s=>s.trim().toLowerCase().replaceAll('ё','е')
+ const query=norm($('filter').value)
+ $('autoPick').hidden=voting||!!query
+ $('matches').innerHTML=cities.map((name,i)=>norm(name).includes(query)?'<button data-match="'+i+'" aria-pressed="'+(voting?selected.includes(i):String(i)===$('destination').value)+'">'+name+'</button>':'').join('')||'Такого города пока нет'
+ $('doneVotes').textContent='Готово · '+selected.length
+}
+$('filter').oninput=matches
+$('filter').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('matches').querySelector('button')?.click()}}
+$('matches').onclick=e=>{
+ const i=e.target.dataset.match
+ if(i===undefined)return
+ if(!voting){$('cityPicker').close();pick(+i);return}
+ toggle(+i)
+ e.target.setAttribute('aria-pressed',String(selected.includes(+i)))
+ $('doneVotes').textContent='Готово · '+selected.length
+}
+function toggle(i){
+ epoch++
+ selected=selected.includes(i)?selected.filter(n=>n!==i):[...selected,i]
+ draw()
+ reactAt('dest',selected.includes(i)?'yes':'think')
+}
+$('votes').onclick=e=>{
+ const b=e.target.closest('button')
+ if(b){toggle(+b.dataset.city);$('votes').querySelector('[data-city="'+b.dataset.city+'"]')?.focus({preventScroll:true})}
+}
 $('prefs').onclick=e=>{
  const i=e.target.dataset.tag
  if(i===undefined)return
@@ -400,22 +551,15 @@ $('prefs').onclick=e=>{
 }
 const elCity=$('city')
 elCity.onchange=()=>{$('tickets').value=0;draw()}
-function matches(){
- const q=$('filter').value.trim().toLowerCase().replaceAll('ё','е')
- $('matches').innerHTML=!q?'':cities.map((c,i)=>c.toLowerCase().replaceAll('ё','е').includes(q)?'<button data-match="'+i+'">'+c+' ↗</button>':'').join('')||'Такого города пока нет'
+for(const k of ['from','to','day','returnDay','walk','limit'])$(k).onchange=()=>{
+ if(k==='day')$('returnDay').min=$('returnDay').value=$('day').value
+ epoch++;route=null;draw()
+ if(k==='day'||k==='returnDay')leisure()
+ else if(chosen()&&['cafe','sights'].includes(guideKind))guideMode(guideKind)
 }
-$('filter').oninput=matches
-$('filter').onkeydown=e=>{if(e.key==='Enter')$('matches').querySelector('button')?.click()}
-$('matches').onclick=e=>{if(e.target.dataset.match!==undefined)pick(+e.target.dataset.match)}
-function toggle(i){
- selected=selected.includes(i)?selected.filter(n=>n!==i):[...selected,i]
- draw()
-}
-$('toggleVote').onclick=()=>toggle(view)
-$('choices').onclick=e=>{if(e.target.dataset.unvote!==undefined)toggle(+e.target.dataset.unvote);else if(e.target.id==='anywhere'){selected=[];draw()}else if(e.target.id==='moreCity'){jump('dest');$('filter').focus({preventScroll:true})}}
-$('votes').onclick=e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.city)}
-for(const k of ['from','to','day','returnDay','walk','limit'])$(k).onchange=()=>{if(k==='day'){$('returnDay').min=$('returnDay').value=$('day').value;leisure()}epoch++;route=null;draw()}
 async function search(demo){
+ if(!demo&&!chosen()){jump('assistant');$('chat').requestSubmit();return}
+ if(demo&&!chosen())pick(0)
  if(!demo&&!id&&!await save())return
  if(!demo&&id&&!requireMember())return
  if(id&&room.people.some(p=>p.mine&&(p.from!==min('from')||p.to!==deadline()||(p.walk??room.walk)!==span('walk')||(p.limit??43200)!==span('limit')||JSON.stringify(p.votes||[p.vote])!==JSON.stringify(selected)||p.vote!==(selected.length?+elCity.value:null)||JSON.stringify(p.interests||[])!==JSON.stringify(interests))))return notice('Сначала сохрани новый ответ в группе.')
@@ -429,13 +573,13 @@ async function search(demo){
  try{
  const result=await api('route',args)
  if(seq!==epoch)return notice('Параметры изменились. Повтори поиск.')
- route={...args,...result}
+ route={...args,...result};if(['cafe','sights'].includes(guideKind))guideMode(guideKind)
  show();jump('result')
- }finally{$('live').disabled=false;$('live').textContent='Собрать программу'}
+ }finally{$('live').disabled=false;updateCity()}
 }
 $('live').onclick=run(()=>search(false));$('demo').onclick=run(()=>search(true))
 function fill(x){
- ticketLink=x.link||null;editing=x.id||null;$('note').value=x.note;$('place').value=x.city;$('at').value=time(x.at);$('duration').value=x.duration||''
+ ticketLink=x.link||null;editing=x.id||null;$('note').value=x.note;$('place').value=x.city;ideaTown();$('at').value=time(x.at);$('duration').value=x.duration||''
  $('submitIdea').textContent=editing?'Сохранить правку':id?'+ Добавить в план':'Создать поездку и добавить';$('cancel').hidden=false;jump('friends');$('note').focus({preventScroll:true});reactAt('friends','yes')
 }
 $('events').onclick=e=>{
@@ -454,8 +598,9 @@ $('events').onclick=e=>{
  if(item.at==null)$('at').value=''
  if(!item.length||item.at==null)notice('Проверь начало и длительность у организатора и заполни время.')
 }
-$('cancel').onclick=()=>{editing=null;ticketLink=null;$('add').reset();$('place').value=view;$('cancel').hidden=true;$('submitIdea').textContent=id?'+ Добавить в план':'Создать поездку и добавить'}
+$('cancel').onclick=()=>{editing=null;ticketLink=null;$('add').reset();$('place').value=$('destination').value;ideaTown();$('cancel').hidden=true;$('submitIdea').textContent=id?'+ Добавить в план':'Создать поездку и добавить'}
 $('add').onsubmit=run(async()=>{
+ if($('place').value===''){openPicker();return}
  const idea={link:ticketLink,idea:editing,city:+$('place').value,note:$('note').value,at:min('at'),duration:+$('duration').value}
  $('submitIdea').disabled=true
  try{
@@ -477,16 +622,13 @@ run(async()=>{
  const opts=await api('options');Object.assign($('extraDate'),{min:opts.today,max:opts.max})
  footEnabled=opts.footEnabled;cities=opts.cities;atlas=opts.atlas;tags=opts.tags
  for(let i=3;i<cities.length;i++)places.push([i===16?'Прогулка и мемориал':'Прогулка и музей',atlas[i][1],atlas[i][3],mapLink(i,atlas[i][3])])
- cities.forEach((name,i)=>$('destination').add(new Option(name,i)))
+
  $('sendQ').disabled=false
  const saturday=new Date(Date.parse(opts.today)+((6-new Date(opts.today).getUTCDay()+7)%7||7)*86400000).toISOString().slice(0,10)
  function setDay(day){$('day').value=day;$('day').dispatchEvent(new Event('change'))}
  $('tomorrow').onclick=()=>setDay(opts.day)
  $('weekend').onclick=()=>setDay(saturday)
  $('flex').onclick=()=>{$('from').value='00:00';$('to').value='23:59';$('from').dispatchEvent(new Event('change'))}
- $('destination').onchange=()=>{if($('destination').value!=='')pick(+$('destination').value);else{epoch++;route=null;draw()}}
- $('browse').add(new Option('Выбери город','',false,false));$('browse').options[0].disabled=true
- for(const k of ['city','place','browse','guideCity'])cities.forEach((name,i)=>$(k).add(new Option(name,i)))
  for(let i=0;i<13;i++)$('tickets').add(new Option(i,i))
  Object.assign($('returnDay'),{min:opts.day,max:opts.max,value:opts.day})
  Object.assign($('day'),{min:opts.today,max:opts.max,value:opts.day})
@@ -520,7 +662,7 @@ function currentSection(){
  }
  if(requested){
   const r=$(requested).getBoundingClientRect()
-  if(r.top<innerHeight*.55&&r.bottom>edge)active=requested
+  if((r.top<innerHeight*.55||scrollY+innerHeight>=document.documentElement.scrollHeight-3)&&r.bottom>edge)active=requested
   else requested=''
  }
  if(!requested&&scrollY+innerHeight>=document.documentElement.scrollHeight-4)active='fun'
@@ -541,7 +683,7 @@ bar.addEventListener('click',e=>{
  if(!btn)return
  jump(btn.dataset.jump)
 })
-$('fromGuide').onclick=()=>jump('fun')
+$('townGuide').onclick=$('fromGuide').onclick=()=>jump('fun')
 addEventListener('scroll',followScroll,{passive:true})
 addEventListener('resize',followScroll)
 currentSection()
@@ -574,12 +716,14 @@ $('chat').onsubmit=async e=>{
  const seq=conversationId
  $('question').value=''
  $('sendQ').disabled=true;$('clearChat').hidden=false
+ document.querySelector('.voltBudget').oninput=null
+ $('conversation').querySelectorAll('.voltCompare').forEach(el=>el.remove())
  $('conversation').querySelectorAll('.thinking').forEach(el=>el.remove())
  $('conversation').querySelectorAll('button').forEach(x=>x.remove())
  bubble(question,'user')
- const line=bubble('Алиса подбирает варианты…','thinking')
+ const line=bubble('Вольт подбирает варианты…','thinking')
  const auto=$('destination').value===''
- const context={auto,city:auto?view:+$('destination').value,day:$('day').value,interests,from:$('from').value,to:$('to').value,offset:Math.floor(deadline()/1440),minimum:span('walk'),maximum:span('limit')}
+ const context={auto,votes:selected,city:auto?view:+$('destination').value,day:$('day').value,interests,from:$('from').value,to:$('to').value,offset:Math.floor(deadline()/1440),minimum:span('walk'),maximum:span('limit')}
  $('sendQ').textContent='Собираю маршрут…'
  $('loadingState').textContent='Проверяю поезда и занятия на '+date(context.day)+' · '+context.from+'–'+context.to
  const tick=setTimeout(()=>{if(line.isConnected){line.classList.add('waiting');line.textContent='Сверяю электрички, афишу и время друзей…'}},5000)
@@ -596,11 +740,8 @@ $('chat').onsubmit=async e=>{
  $('from').value=time(personal.from);$('to').value=time(personal.to%1440)
  $('walk').value=hours(personal.walk);$('limit').value=personal.limit===43200?'':hours(personal.limit)
  interests=personal.interests
- view=r.city
- if(!auto)$('destination').value=String(r.city)
- draw();leisure()
  chatHistory.push(question,name+' '+date(r.day)+' · '+r.program.map(x=>x.note).join(', '))
- renderTrip(line,data,auto)
+ voltChoices(line,data,auto,question)
  }catch(err){
  clearTimeout(tick)
  if(seq!==conversationId)return
@@ -609,24 +750,25 @@ $('chat').onsubmit=async e=>{
  if(!$('question').value)$('question').value=question
  const fix=document.createElement('button')
  fix.textContent='Изменить город или время'
- fix.onclick=()=>{jump('assistant');$('destination').focus()}
+ fix.onclick=()=>{jump('assistant');$('chooseCity').focus({preventScroll:true})}
  line.append(fix)
  }
  finally{
  if(!line.classList.contains('itinerary'))line.className='bubble bot'
  $('sendQ').disabled=false;$('sendQ').textContent='Собрать маршрут →';$('loadingState').textContent=''
  if(seq===conversationId&&line.isConnected){if(!route&&!room.pin)show();if(document.body.dataset.section==='assistant')jump('conversation')}
- $('conversation').scrollTop=line.offsetTop
+ if(line.previousElementSibling?.classList.contains('voltCompare'))$('conversation').scrollTop+=line.previousElementSibling.getBoundingClientRect().top-$('conversation').getBoundingClientRect().top
+ else $('conversation').scrollTop=line.offsetTop
  }
 }
-$('calendar').onclick=()=>{
- const r=route||room.pin
+$('calendar').onclick=()=>downloadDay(route||room.pin,room.ideas)
+function downloadDay(r,ideas){
  if(!r?.route.main||r.demo)return
  const {out,main,name}=r.route
  const timestamp=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'
  const when=n=>timestamp(Date.parse(r.day)+(n-180)*60000)
  const cleanICS=s=>s.replace(/\\/g,'\\\\').replace(/\r?\n|\r/g,'\\n').replace(/[,;]/g,c=>'\\'+c)
- const events=[{at:out[0],duration:out[1]-out[0],note:'Москва → '+name+' № '+out[2]},...room.ideas.filter(x=>x.city===r.city),...(r.program||[]),{at:main[0],duration:main[1]-main[0],note:name+' → Москва № '+main[2]}]
+ const events=[{at:out[0],duration:out[1]-out[0],note:'Москва → '+name+' № '+out[2]},...ideas.filter(x=>x.city===r.city),...(r.program||[]),{at:main[0],duration:main[1]-main[0],note:name+' → Москва № '+main[2]}]
  const content=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Staya//Trips//RU']
  events.forEach((x,i)=>content.push('BEGIN:VEVENT','UID:'+id+'-'+r.city+'-'+r.day+'-'+i+'@staya','DTSTAMP:'+timestamp(Date.now()),'DTSTART:'+when(x.at),'DTEND:'+when(x.at+x.duration),'SUMMARY:'+cleanICS(x.note),'END:VEVENT'))
  content.push('END:VCALENDAR','')
@@ -718,19 +860,11 @@ for(const [section,name] of [['crew','heart'],['dest','stride'],['fun','camera']
  title.classList.add('illustrated')
  title.prepend(icon)
 }
-function votePose(){
- reactAt('dest',$('toggleVote').getAttribute('aria-pressed')==='true'?'yes':'think')
-}
-let lastVote=''
-new MutationObserver(()=>{
- const key=$('toggleVote').textContent
- if(lastVote!==key){lastVote=key;votePose()}
-}).observe($('toggleVote'),{attributes:true,attributeFilter:['aria-pressed']})
 reactAt('crew','wave')
 reactAt('friends','food')
 reactAt('fun','look')
 reactAt('result','pass')
-votePose()
+reactAt('dest','think')
 function timingInfo(x){
  let s=Number.isFinite(x.walkMinutes)?'Пешком '+x.walkMinutes+' мин + 5 мин запаса':x.estimated?'На переход заложено 15 мин · оценка':''
  if(x.backWalk!=null)s+=(s?'<br>':'')+'До вокзала пешком '+x.backWalk+' мин'
@@ -791,9 +925,125 @@ function renderTrip(line,data,auto,undo){
  route=null;sync(v,true);pin.textContent='Сохранено ✓';if(fresh)invite();else jump('result')
  }catch(err){pin.disabled=false;throw err}
  })
+ if(room.pin?.route?.main){
+ const old=room.pin
+ const notes=x=>new Set((x.program||[]).map(y=>y.note))
+ const before=notes(old),after=notes(r)
+ const removed=[...before].filter(n=>!after.has(n)),added=[...after].filter(n=>!before.has(n))
+ const changes=document.createElement('div')
+ changes.className='forecast'
+ const changesText=['Сейчас у группы — '+old.route.name+' · '+date(old.day)+' · '+time(old.route.out[0])+'–'+time(old.route.main[1]),'После сохранения — '+name+' · '+date(r.day)+' · '+time(out[0])+'–'+time(main[1])]
+ if(removed.length)changesText.push('Уйдут из программы — '+removed.join(', '))
+ if(added.length)changesText.push('Добавятся — '+added.join(', '))
+ for(const text of changesText){const p=document.createElement('p');p.textContent=text;changes.append(p)}
+ line.append(changes)
+ }
  line.append(pin)
  const redo=document.createElement('button')
  redo.textContent='Уточнить пожелания'
  redo.onclick=()=>{$('question').focus()}
- line.append(redo)
+ const cal=document.createElement('button')
+ cal.textContent='Скачать в календарь'
+ cal.onclick=()=>downloadDay(r,ideas)
+ line.append(cal,redo)
+}
+
+// Volt compares server-validated previews. Changing a reserve never writes to a room.
+function voltChoices(line,answer,auto,question){
+ const {variants=[],...first}=answer,choices=[first,...variants]
+ const panel=document.createElement('section')
+ panel.className='voltCompare'
+ line.before(panel)
+ const rub=n=>n.toLocaleString('ru-RU')+' ₽'
+ const amount=id=>Math.max(0,Math.min(1000000,Math.round(Number($(id).value)||0)))
+ let active
+ const stated=question.match(/(?:до|бюджет|лимит)\s*(\d[\d \u00a0]{1,7})\s*(?:₽|руб)/i)
+ if(stated&&!/на (?:всех|компанию|группу)/i.test(question))$('vCap').value=Number(stated[1].replace(/\s/g,''))
+ if(/дешев|бюджетн|эконом/i.test(question))$('vGoal').value='cost'
+ else if(/побыстр|меньше в дороге/i.test(question))$('vGoal').value='time'
+ function summarize(c){
+ const {draft:r,ideas,participants,selected}=c,{out,main}=r.route
+ const costs=[['Дорога',amount('vTrain')]]
+ const stops=[...ideas,...r.program],tags=new Set(stops.map(x=>x.tag))
+ const hits=selected.filter(a=>a.some(t=>tags.has(t))).length
+ const wanted=selected.filter(a=>a.length).length
+ const match=[...new Set(selected.flat())].filter(t=>tags.has(t))
+ for(const x of stops){
+ const e=x.link&&r.sessions?.find(y=>y.url===x.link)
+ const matchPrice=e?.price?.toString().replace(/[\s\u00a0]/g,'').match(/^(?:от)?(\d+)(?:[-–—]\d+)?(?:₽|руб)/i)
+ if(matchPrice)costs.push(['Афиша от',Number(matchPrice[1])])
+ else if(x.link||['Театр','События'].includes(x.tag))costs.push(['Событие',amount('vEvent')])
+ else if(x.tag==='Еда'||/обед|кафе/i.test(x.note))costs.push(['Еда',amount('vMeal')])
+ else if(x.tag==='Музеи'||/музей/i.test(x.note))costs.push(['Музей',amount('vMuseum')])
+ }
+ const cost=costs.reduce((n,x)=>n+x[1],0),cap=$('vCap').value===''?Infinity:amount('vCap')
+ return {c,out,main,cost,costs,over:Math.max(0,cost-cap),total:participants*cost,travel:out[1]-out[0]+main[1]-main[0],stay:main[0]-out[1]-60,match,hits,wanted}
+ }
+ function paint(){
+ const goal=$('vGoal').value
+ const rows=choices.map(summarize)
+ const better=(a,b)=>a.over-b.over||(goal==='cost'?a.cost-b.cost:goal==='time'?a.travel-b.travel:goal==='stay'?b.stay-a.stay:0)||b.hits-a.hits||b.match.length-a.match.length||b.c.votes-a.c.votes||a.cost-b.cost||a.travel-b.travel
+ const [best,second]=rows.slice().sort(better)
+ const key=x=>x.c.draft.route.name+' · '+time(x.out[0])+'–'+time(x.main[1])
+ const reasons=[]
+ if(best.wanted)reasons.push(best.wanted===1?'совпадения по интересам — '+(best.match.join(' и ')||'нет'):'учтены интересы '+best.hits+' из '+best.wanted+' участников с пожеланиями')
+ if(best.c.votes)reasons.push('голосов за город — '+best.c.votes)
+ if(second){
+ const diff=best.travel-second.travel,price=best.cost-second.cost
+ if(diff)reasons.push('в дороге на '+Math.abs(diff)+' мин '+(diff<0?'меньше':'больше'))
+ if(price)reasons.push('смета на '+rub(Math.abs(price))+' '+(price<0?'ниже':'выше'))
+ if(best.stay!==second.stay)reasons.push('в городе на '+Math.abs(best.stay-second.stay)+' мин '+(best.stay>second.stay?'дольше':'меньше'))
+ }
+ let title=second?'Мой выбор — '+key(best):'Нашёл один подходящий план'
+ if(best.over)title='Все варианты выше лимита. Ближе всего — '+key(best)
+ const explanation=second?'Сравниваю с «'+key(second)+'». ':''
+ panel.innerHTML='<strong>'+esc(title)+'</strong><p>'+esc(reasons.length?explanation+reasons.join(', ').replace(/^./,c=>c.toUpperCase())+'.':'В заданном окне показатели совпадают.')+'</p>'
+ const fast=rows.slice().sort((a,b)=>a.travel-b.travel)[0]
+ const cheap=rows.slice().sort((a,b)=>a.cost-b.cost)[0]
+ if(fast!==cheap&&fast.cost>cheap.cost&&fast.travel<cheap.travel){
+ const trade=document.createElement('p')
+ trade.textContent='Чтобы сэкономить '+(cheap.travel-fast.travel)+' мин в дороге, можно выбрать выезд в '+time(fast.out[0])+'. По смете это на '+rub(fast.cost-cheap.cost)+' дороже на человека.'
+ panel.append(trade)
+ }
+ const grid=document.createElement('div')
+ grid.className='voltRows'
+ for(const x of rows){
+ const {c}=x,button=document.createElement('button')
+ button.type='button'
+ button.setAttribute('aria-pressed',String(c===active))
+ button.innerHTML='<span><b>'+esc(key(x))+'</b><small>В пути '+hours(x.travel)+' · в городе '+hours(x.stay)+'</small><small>'+esc(x.match.join(' · ')||'Нет совпадений по отмеченным темам')+'</small></span><span><b>≈ '+rub(x.cost)+'</b><small>'+rub(x.total)+' за всех</small><small>'+(x.over?'Сверх лимита '+rub(x.over):c===active?'Открыт ✓':'Открыть →')+'</small></span>'
+ button.onclick=()=>select(c)
+ grid.append(button)
+ }
+ panel.append(grid)
+ const current=rows.find(x=>x.c===active)
+ const foot=document.createElement('small')
+ foot.textContent='На человека · '+current.costs.map(([k,v])=>k+' '+rub(v)).join(' + ')+'. Это оценка. Ночлег, местный транспорт и прочие расходы не включены.'
+ panel.append(foot)
+ const edit=document.createElement('button')
+ edit.type='button';edit.textContent='Изменить смету и приоритет'
+ edit.onclick=()=>{document.querySelector('.voltBudget').open=true;$('vCap').focus()}
+ panel.append(edit)
+ if(active!==best.c){
+ const pick=document.createElement('button')
+ pick.textContent='Открыть рекомендацию →'
+ pick.type='button';pick.onclick=()=>select(best.c);panel.append(pick)
+ }
+ return best.c
+ }
+ function select(c){
+ active=c
+ line.querySelector('.tripMap')?.dispose?.()
+ view=c.draft.city
+ $('destination').value=String(view)
+ draw();leisure()
+ const history=c.draft.route.name+' '+date(c.draft.day)+' · '+c.draft.program.map(x=>x.note).join(', ')
+ chatHistory[chatHistory.length-1]=history
+ renderTrip(line,c,auto)
+ paint()
+ $('conversation').scrollTop+=panel.getBoundingClientRect().top-$('conversation').getBoundingClientRect().top
+ }
+ active=first
+ select(paint())
+ document.querySelector('.voltBudget').oninput=()=>{if(panel.isConnected)paint()}
 }
