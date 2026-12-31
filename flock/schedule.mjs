@@ -1,3 +1,4 @@
+import {fillWalk,offlinePoint} from './offline-walk.mjs'
 import {matrix,locate,businesses,railway} from './travel.mjs'
 import {atlas} from './guide.mjs'
 const mins=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?Number(t.slice(0,2))*60+Number(t.slice(3)):t==='24:00'?1440:NaN
@@ -63,7 +64,7 @@ export function arrange(nodes,dist,start,end,priority,station){
  }
  if(!n.fixed&&(at+x.duration>end||x.tag==='Еда'&&!x.flexMeal&&at>900||x.tag==='Музеи'&&!n.windows&&at>960))continue
  if(!n.fixed&&fixed[j]&&at+x.duration>fixed[j].x.at)continue
- const value={...x,point:n.point,backWalk:undefined,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
+ const value={...x,localWalk:!!dist?.local?.has(prev?.index+","+n.index),point:n.point,backWalk:undefined,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
  visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?30000:0)+(x.wanted&&!n.manual?6000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
  }
  }
@@ -107,9 +108,12 @@ export async function schedule(program,ideas,route,city,day,center,priority){
  if(alt){nodes[i]={...n,...alt};used.add(alt.x.note)}
  }
  const points=[]
- for(const n of nodes)if(n.point)n.index=points.push(n.point)-1
+ for(const n of nodes){
+ if(!n.point&&!n.manual&&!n.x.chosen)n.point=offlinePoint(city,n.x.note)
+ if(n.point)n.index=points.push(n.point)-1
+ }
  const base=await rail,station=base?points.push(base)-1:null
- const dist=await matrix(points)
+ const dist=fillWalk(city,points,await matrix(points))
  const ordered=arrange(nodes,dist,route.out[1]+30,Math.min(1320,route.main[0]-30),priority,station)
  Object.defineProperty(ordered,'checks',{value:nodes.filter(n=>!n.manual).map(({x,windows,source})=>({tag:x.tag,note:x.note,duration:x.duration,windows,source:source||(city===2&&x.note===row[3]&&day.startsWith('2027-01-')?'музея':undefined)}))})
  return ordered

@@ -53,9 +53,26 @@ export function explain(d,requested,ideas=[],raw=d.program,sessions=d.sessions||
  if(theatreGap&&party>=2&&end-start>=90){
  const unavailable=sessions.filter(e=>e.available===false&&Number.isInteger(e.at)&&/театр|спектакл/i.test([e.venue,e.category].join(' '))).map(e=>hm(e.at))
  theatreGap.why='Между поездами '+hm(start)+'–'+hm(end)+'. '+(unavailable.length?'Касса не показывает мест на '+unavailable.join(', ')+'. ':'')+'Не удалось подобрать спектакль с учётом времени в пути и доступных данных о билетах.'
+ const shows=sessions.filter(e=>e.available!==false&&Number.isInteger(e.at)&&e.title&&/театр|спектакл/i.test([e.venue,e.category].join(' '))).sort((a,b)=>a.at-b.at)
+ const late=shows.find(e=>e.at>=end)
+ if(late){
+  theatreGap.why+=' «'+late.title+'» начинается в '+hm(late.at)+', поезд обратно в '+hm(route.main[0])+'. '+(late.at>=route.main[0]?'Начало уже после отправления.':'До отправления не остаётся запаса на дорогу.')+' Места на всю компанию не подтверждены.'
+ }
  theatreGap.action='Афиша Твери'
  theatreGap.url='https://afisha.yandex.ru/search?text='+encodeURIComponent('Тверь театр '+day)
  theatreGap.local={title:'Аудиоспектакль «Фабричные»',url:'https://therails.cc/morozovu',note:'Индивидуальная прогулка с актёрами в записи · 90 минут · от '+(6000+950*Math.max(0,party-5)).toLocaleString('ru-RU')+' ₽ за группу. Центр «Рельсы» рекомендует запрос за 5 дней. Время, состав группы и стоимость нужно согласовать. После подтверждения проверьте переходы.'}
+ }
+ const museumGap=city===16&&d.gaps.find(g=>g.tag==='Музеи')
+ if(museumGap?.local){
+  const slots=[]
+  let cursor=start
+  for(const x of [...stops].sort((a,b)=>a.at-b.at)){
+   if(x.at>cursor)slots.push([cursor,x.at])
+   cursor=Math.max(cursor,x.at+x.duration)
+  }
+  if(cursor<end)slots.push([cursor,end])
+  const gap=slots.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]))[0]
+  museumGap.local.note='Группа · '+party+' чел. '+(gap&&gap[1]-gap[0]>=45?'Свободный промежуток '+hm(gap[0])+'–'+hm(gap[1])+' до вычета дороги.':'Для экскурсии придётся заменить одну из остановок.')+' Уточните допуск, длительность и время экскурсии. После подтверждения добавьте её как идею с фиксированным временем.'
  }
  return d
 }

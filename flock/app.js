@@ -1059,6 +1059,11 @@ function downloadDay(r,ideas){
 }
 
 function travelInfo(el,r,items){
+ if(items.some(x=>x.localWalk)){
+  const info=document.createElement('small')
+  info.innerHTML='Резервный расчёт по улицам и тропам · 4,3 км/ч. Перекрытия и состояние троп не проверены. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>'
+  el.append(info)
+ }
  if(items.length>1){
   const legs=items.slice(1)
   const known=legs.filter(x=>Number.isFinite(x.walkMinutes))
@@ -1069,7 +1074,7 @@ function travelInfo(el,r,items){
   panel.append(title)
   legs.forEach((x,i)=>{
    const leg=document.createElement('p')
-   leg.textContent=items[i].note+' → '+x.note+' · '+(Number.isFinite(x.walkMinutes)?x.walkMinutes+' мин пешком':x.estimated?'15 мин по оценке':'проверьте время в пути')
+   leg.textContent=items[i].note+' → '+x.note+' · '+(Number.isFinite(x.walkMinutes)?x.walkMinutes+' мин пешком'+(x.localWalk?' · оценка по сети OSM':''):x.estimated?'15 мин по оценке':'проверьте время в пути')
    panel.append(leg)
   })
   el.append(panel)
@@ -1162,7 +1167,7 @@ reactAt('fun','look')
 reactAt('result','pass')
 reactAt('dest','think')
 function timingInfo(x){
- let s=Number.isFinite(x.walkMinutes)?'Пешком '+x.walkMinutes+' мин + 5 мин запаса':x.estimated?'На переход заложено 15 мин · оценка':''
+ let s=Number.isFinite(x.walkMinutes)?(x.localWalk?'По сети OSM ≈ ':'Пешком ')+x.walkMinutes+' мин + 5 мин запаса':x.estimated?'На переход заложено 15 мин · оценка':''
  if(x.backWalk!=null)s+=(s?'<br>':'')+'До вокзала пешком '+x.backWalk+' мин'
  if(x.slot)s+=(s?'<br>':'')+(x.info?'График площадки':x.holiday?'<a href="https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833" target="_blank" rel="noopener">График дворца</a>':'2ГИС · обычный график')+' '+time(x.slot[0])+'–'+time(x.slot[1])
  else if(['Музеи','Еда'].includes(x.tag))s+=(s?'<br>':'')+'Часы работы не подтверждены'
