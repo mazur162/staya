@@ -1,40 +1,33 @@
-.tripMap{background:white;color:#162b48;border:1px solid #d4dfed;border-radius:18px;padding:12px;margin:14px 0;min-width:0;line-height:1.38;white-space:normal;isolation:isolate;overflow:hidden}
-.tripMap .mapTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
-.tripMap .mapTop strong,.tripMap input{flex:1 1 110px;min-width:0;overflow-wrap:anywhere}
-.tripMap button,.tripMap input{margin:0;border-radius:11px;font:inherit;font-size:14px;min-height:40px;padding:7px 11px;width:auto;white-space:normal}
-.tripMap button{background:#eef3ff;color:#2447ac;border:0;font-weight:700}
-.tripMap button:hover,.tripMap button:focus-visible{background:#dce7ff}
-.tripMap .activePlace{margin:12px 0}
-.tripMap .activePlace button{background:#254dc7;color:white}
-.tripMap .geo{height:clamp(245px,35vh,350px);margin:10px 0 6px;border-radius:12px;background:#edf1ef;z-index:0}
-.tripMap .geo a{padding:0;margin:0;display:inline;color:#163f79;font:inherit;background:white;border:0}
-.tripMap .geo .leaflet-bar a{display:block;font-size:20px;line-height:30px}
-.tripMap .geoPin{display:grid;place-items:center;background:#193353;color:white;border:2px solid white;border-radius:50%;font:800 14px M,Arial;box-shadow:0 3px 6px #152a5040}
-.tripMap .geoPin.current{background:#264dda;outline:4px solid #2855ff45}
-.tripMap small{display:block;color:#51647e;font:500 12px/1.5 M,Arial;overflow-wrap:anywhere}
-.tripMap .geoRows button{width:100%;display:grid;grid-template-columns:20px 46px minmax(0,1fr);gap:6px;text-align:left;align-items:center;color:#203653;background:transparent;font-weight:500;overflow-wrap:anywhere}
-.tripMap .geoRows time{font:700 13px M,Arial;color:#2648a0}
-.tripMap .geoRows button[aria-pressed=true],.tripMap .geoRows button:hover{background:#edf3ff}
-.tripMap .swapPanel:not(:empty){padding:10px 0;border-block:1px solid #dae3ef}
+.tripMap{--ink:#26272b;--quiet:#606269;--edge:#e5e5e3;--rust:#a73712;color:var(--ink);font:14px/1.42 M,Arial,sans-serif;margin:18px 0;isolation:isolate;white-space:normal;min-width:0}
+.tripMap .mapTop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tripMap .mapTop strong{flex:1 1 112px;text-align:left;font-size:14px;letter-spacing:-.02em;font-weight:650;overflow-wrap:anywhere}
+.tripMap button,.tripMap input{margin:0;min-height:38px;width:auto;font:inherit;box-shadow:none;white-space:normal}
+.tripMap button,.tripMap .mapTop button{color:var(--rust);background:transparent;border:none;border-radius:6px;padding:6px 2px;font:600 13px M,Arial,sans-serif}
+.tripMap button:hover,.tripMap button:focus-visible{color:var(--ink);text-decoration:underline}
+.tripMap .geo{background:#efefed;height:clamp(248px,32vh,360px);border-radius:14px;z-index:0;margin:3px 0}
+.tripMap .leaflet-tile-pane{filter:grayscale(.92) contrast(.74) brightness(1.17);opacity:.85}
+.tripMap .geo .leaflet-control-zoom{border:0;border-radius:10px;box-shadow:0 1px 5px #2222;overflow:hidden}
+.tripMap .geo a{color:var(--quiet);margin:0;display:inline;padding:0;font:inherit;background:none;border:0}
+.tripMap .geo .leaflet-control-zoom a{display:block;background:#fff;color:#333;font:400 17px/32px Arial;width:32px;height:32px;border-radius:0}
+.tripMap .geo .leaflet-control-zoom a+a{border-top:1px solid var(--edge)}
+.tripMap .geo .leaflet-control-attribution{font:10px/1.5 Arial}
+.tripMap .geoPin{display:grid;place-items:center;color:#242424;font:750 12px M,Arial;background:transparent;border:0;isolation:isolate}
+.tripMap .geoPin:before{content:'';position:absolute;inset:3px;background:white;border:1.5px solid #343434;border-radius:50%;z-index:-1}
+.tripMap .geoPin.current{color:white}
+.tripMap .geoPin.current:before{background:var(--rust);border:2px solid white;inset:0;box-shadow:0 1px 4px #0002}
+.tripMap .geoPin.stationMark{color:white}
+.tripMap .geoPin.stationMark:before{background:#303137;border-radius:6px;border:1px solid white}
+.tripMap .activePlace{padding:8px 0;border-bottom:1px solid var(--edge)}
+.tripMap .activePlace button{padding:7px 11px;background:#fff2e9;border-radius:10px}
+.tripMap small{display:block;color:var(--quiet);font:500 12px/1.5 M,Arial;overflow-wrap:anywhere}
+.tripMap .mapStatus:empty{display:none}
+.tripMap .mapList{background:none;border:0;padding:0;margin:0}
+.tripMap .mapList summary{font:550 13px/1.4 M,Arial;color:var(--quiet);padding:12px 0;cursor:pointer}
+.tripMap .geoRows button{display:grid;align-items:center;grid-template-columns:18px 42px minmax(0,1fr);gap:7px;text-align:left;width:100%;font-weight:500;min-height:44px;color:var(--ink);overflow-wrap:anywhere}
+.tripMap .geoRows time,.tripMap .geoRows b{font:550 12px M,Arial;color:var(--quiet)}
+.tripMap .geoRows button[aria-pressed=true]{color:var(--rust);font-weight:700}
+.tripMap .mapCredit{font-size:10px}
+.tripMap .swapPanel:not(:empty){padding:10px 0;border-bottom:1px solid var(--edge)}
+.tripMap .swapPanel input{font-size:16px;flex:1;min-width:0;padding:8px}
 .tripMap .swapPanel .mapTop{margin:8px 0}
-.tripMap .swapPanel>div:last-child button{width:100%;margin:3px 0;text-align:left;overflow-wrap:anywhere}
-.tripMap{background:#fffdf9;color:#1c2135;border:1px solid #dedad3;padding:14px;border-radius:22px;box-shadow:0 6px 22px #43250b09}
-.tripMap .geo{background:#edeae1;border-radius:16px;height:clamp(280px,38vh,390px)}
-.tripMap .leaflet-tile-pane{filter:saturate(.32) contrast(.83) brightness(1.11) sepia(.12)}
-.tripMap .leaflet-control-zoom{border:0;border-radius:13px;box-shadow:0 3px 16px #2223;overflow:hidden}
-.tripMap .geo .leaflet-control-zoom a{color:#202537;width:35px;height:35px;line-height:35px}
-.tripMap .geoPin{color:white;background:#222941;border:2.5px solid white;box-shadow:0 2px 6px #25212645}
-.tripMap .geoPin.current{background:#b3370a;outline:5px solid #ff612843}
-.tripMap .geoPin.stationMark{border-radius:9px;background:#13665c}
-.tripMap .mapTop>strong{font-size:16px;letter-spacing:-.03em}
-.tripMap .mapTop button,.tripMap .swapPanel button{color:#8c300c;background:#ffecdb;border-radius:24px;padding:9px 14px}
-.tripMap .activePlace button,.tripMap .mapTop button:hover{color:white;background:#a3350c}
-.tripMap .activePlace strong{font-size:14px}
-.tripMap .geoRows{margin:0 0 10px}
-.tripMap .geoRows button{grid-template-columns:26px 42px 1fr;padding:9px 6px;font-size:13px;line-height:1.4}
-.tripMap .geoRows b{display:grid;place-items:center;background:#ece9e3;height:24px;width:24px;border-radius:50%;color:#303342}
-.tripMap .geoRows button[aria-pressed=true] b{background:#ab380e;color:white}
-.tripMap .geoRows button[aria-pressed=true],.tripMap .geoRows button:hover{background:#ffefdf;color:#48200d}
-.tripMap .geoRows time{color:#833212}
-.tripMap small{color:#60606a}
-.tripMap .swapPanel input{font-size:16px}
+.tripMap .swapPanel>div:last-child button{width:100%;padding:9px 0;text-align:left;overflow-wrap:anywhere}

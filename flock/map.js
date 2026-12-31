@@ -7,10 +7,10 @@ function mountTripMap(el,draftId,replace,undo){
  }
  const btn=(text,fn)=>{const b=make('button',text);b.type='button';b.onclick=fn;return b}
  const box=make('section',null,'tripMap')
- const header=make('div',null,'mapTop'),title=make('strong',undo?'Маршрут пересчитан':'Маршрут на карте')
+ const header=make('div',null,'mapTop'),title=make('strong',undo?'Маршрут пересчитан':'На карте')
  header.append(title)
  if(undo)header.append(btn('Отменить замену',undo))
- const status=make('small','Загружаю остановки…')
+ const status=make('small','Загружаю остановки…','mapStatus')
  status.setAttribute('role','status')
  box.append(header,status)
  const anchor=el.querySelector('.step,.line')
@@ -35,8 +35,8 @@ function mountTripMap(el,draftId,replace,undo){
  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}).addTo(map)
  tiles.once('tileerror',()=>{status.textContent='Часть карты не загрузилась. Остановки доступны в списке.'})
  if(path?.length){
- L.polyline(path,{color:'#fff',weight:8,opacity:.95}).addTo(map)
- L.polyline(path,{color:'#e85322',weight:4.5}).addTo(map)
+ L.polyline(path,{color:'#fff',weight:6,opacity:.95}).addTo(map)
+ L.polyline(path,{color:'#dd5529',weight:3.4}).addTo(map)
  bounds.push(...path)
  }
  function mark(p,label,name,fn){
@@ -79,10 +79,15 @@ function mountTripMap(el,draftId,replace,undo){
  box.dispose=()=>{observer.disconnect();map.remove()}
  }
  status.textContent=(path?.length?'Пешком · '+places.length+' остановок':points.length?'Только метки · полный путь не найден':'Координаты не найдены')+(station?' · В — вокзал':'')+(canEdit?'':' · Для изменений войди в группу и обнови план')
- box.append(status,active,panel,rows,make('small','Маршрут © OpenRouteService · Поиск 2ГИС'))
+ const list=make('details',null,'mapList')
+ const summary=make('summary','Все остановки ('+places.length+')')
+ list.append(summary,rows)
+ if(!points.length||points.length<places.length)list.open=true
+ if(path?.length&&canEdit)status.textContent=''
+ box.append(status,active,panel,list,make('small',(station?'В — вокзал · ':'')+'© OpenRouteService · 2ГИС','mapCredit'))
  if(undo)box.append(make('small','Изменения видны только тебе до сохранения.'))
  function focus(i,pan){
- if(pan)track('map_select')
+ if(pan){track('map_select');list.open=false}
  selected=i;panel.replaceChildren()
  const x=places[i]
  description.textContent=time(x.at)+'  ·  '+x.note
