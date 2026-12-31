@@ -90,7 +90,17 @@ function journey(qa){
  FROM journey WHERE qa=?`).get(qa)
  const daily=db.prepare(`SELECT date(at/1000,'unixepoch','+3 hours') day,count(distinct actor) users,
  sum(step IN ('ask_ok','route_ok')) plans,sum(step='agreed') saves FROM journey WHERE qa=? GROUP BY 1 ORDER BY 1 DESC LIMIT 7`).all(qa)
- return {participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
+ // Twelve consecutive five-minute intervals ending in the last active interval (Moscow).
+ const intervals=db.prepare(`SELECT CAST(at/300000 AS INTEGER) slot,count(*) events,
+ count(distinct actor) users,sum(step IN ('ask_start','route_start')) requests,
+ sum(step IN ('ask_ok','route_ok')) results,sum(step IN ('ask_error','route_error')) errors
+ FROM journey WHERE qa=? AND at>=(SELECT CAST(max(at)/300000 AS INTEGER)*300000-9300000 FROM journey WHERE qa=?)
+ GROUP BY 1 ORDER BY 1`).all(qa,qa)
+ const series=intervals.length?Array.from({length:12},(_,i)=>{
+  const slot=intervals.at(-1).slot-11+i
+  return {time:new Date(slot*300000+10800000).toISOString().slice(5,16).replace('T',' '),events:0,users:0,requests:0,results:0,errors:0,...intervals.find(x=>x.slot===slot)}
+ }):[]
+ return {series,participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
 }
 const stats=()=>({journey:journey(0),testJourney:journey(1),...db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned,total(edited) edited,total(preferences) preferences,total(failed) failed,total(backup) backup,total(copied) copied,min(created) since FROM funnel').get(),qa:db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned FROM checks').get()})
 const files={'/go/tickets.css':['tickets.css','text/css'],'/go/tickets.js':['tickets.js','text/javascript'],'/go/consent.css':['consent.css','text/css'],'/go/consent.js':['consent.js','text/javascript'],'/go/volt.js':['volt.js','text/javascript'],...Object.fromEntries(['unbounded-en.woff2','unbounded-ru.woff2'].map(f=>['/go/'+f,[f,'font/woff2']])),'/go/unbounded-LICENSE':['unbounded-LICENSE','text/plain'],'/go/manrope-LICENSE':['manrope-LICENSE','text/plain'],'/go/faces.webp':['faces.webp','image/webp'],'/go/walk.webp':['walk.webp','image/webp'],...Object.fromEntries(['leaflet.js','leaflet.css','map.js','map.css'].map(f=>['/go/'+f,[f,f.endsWith('.js')?'text/javascript':'text/css']])),'/go/volt.webp':['volt.webp','image/webp'],'/go/wolf.svg':['wolf.svg','image/svg+xml'],...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
