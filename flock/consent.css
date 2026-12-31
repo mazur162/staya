@@ -1,0 +1,12 @@
+#decision:not([hidden]){display:grid;grid-template-columns:1fr auto;align-items:center;margin:12px 0 18px;gap:8px 12px;background:#fff1e5;border-radius:18px;padding:16px;color:#272331}
+#decision.done{background:#e3f5ed;color:#174e42}
+#decisionTitle{font-size:17px;letter-spacing:-.025em}
+#decisionCount{font-size:14px;font-weight:700}
+#pending{color:inherit;line-height:1.5;grid-column:1/-1;overflow-wrap:anywhere}
+#confirmTrip{grid-column:1/-1;justify-self:start;min-height:44px;margin:3px 0 0}
+#reviewPlan{font-weight:700;background:#fff2e6;color:#932f0b;font-size:15px;margin:6px 0 10px;padding:12px 16px;border-radius:14px;width:100%}
+#reviewPlan:hover{background:#ffe4ce}
+#decision[hidden],#reviewPlan[hidden]{display:none}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #2265c5;outline-offset:3px}
+@media(max-width:540px){#confirmTrip{width:100%}.tabs button{white-space:nowrap}nav .tabs{overflow-x:auto}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

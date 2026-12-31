@@ -1,27 +1,27 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Стая · Поездки с друзьями</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="map.css"><link rel="icon" href="wolf.svg">
-<main><a class="skip" href="#assistant">Перейти к подбору</a><nav><a href="./"><span class="wolfmark" aria-hidden="true"></span>стая</a><button id="share"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3m3-14v8m-4-4h8"/></svg>Пригласить друзей</button></nav><div id="qa" hidden>Тестовая поездка · в пилот не попадёт. <a href="./">Начать реальную</a></div>
-<details id="recent" hidden><summary>Мои поездки на этом устройстве</summary><div id="historyList"></div></details>
-<header><button type="button" class="voltButton" aria-label="Поприветствовать Вольта" title="Привет, Вольт!"><span class="volt" data-pose="stride" aria-hidden="true"></span></button><div class="voltTools"><button id="openAlbum" aria-haspopup="dialog">Альбом ↗</button><button id="motionSwitch" aria-label="Пауза анимации Вольта">Ⅱ Пауза</button></div><div><small>Из Москвы · 18 городов</small><h1>Куда поедем<br>вместе<span>?</span></h1><p>Выберите время и позовите друзей. Алиса подберёт электрички и составит программу на день.</p></div></header>
-<section id="assistant"><div class="top"><h2>Куда и когда?</h2><button id="clearChat" hidden>Очистить чат</button></div>
+<title>Стая · Поездки с друзьями</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="map.css"><link rel="stylesheet" href="consent.css"><link rel="icon" href="wolf.svg">
+<main><a class="skip" href="#assistant">Перейти к подбору</a><nav><a href="./"><span class="wolfmark" aria-hidden="true"></span>стая</a><div class="tabs" aria-label="Разделы поездки"><button data-jump="assistant">Поездка</button><button data-jump="dest">Города</button><button data-jump="crew">Друзья</button><button data-jump="result">План</button><button data-jump="friends">Идеи</button><button data-jump="fun">Досуг</button></div><button id="share"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3m3-14v8m-4-4h8"/></svg>Пригласить</button></nav><div id="qa" hidden>Тестовый режим · <a href="./">Новая поездка</a></div>
+<details id="recent" hidden><summary>Мои поездки</summary><div id="historyList"></div></details>
+<header><svg class="trail" viewBox="0 0 280 135" aria-hidden="true" fill="none" stroke="#fa6729" stroke-width="3"><path stroke-linecap="round" stroke-dasharray="6 10" d="M8 115C82 131 188 60 128 42S118 151 245 26"/><circle cx="8" cy="115" r="6" fill="#fcfaf5"/><path fill="#ff631f" stroke-linejoin="round" d="m222 23 47-15-17 42-7-18z"/><path stroke="#fff" d="m242 31 19-17"/></svg><button type="button" class="voltButton" aria-label="Поприветствовать Вольта" title="Привет, Вольт!"><span class="volt" data-pose="stride" aria-hidden="true"></span></button><div class="voltTools"><button id="motionSwitch" aria-label="Пауза анимации Вольта">Ⅱ Пауза</button></div><div><small>Из Москвы · 18 направлений</small><h1>Куда поедем<br><span>вместе?</span></h1><p></p></div></header>
+<section id="assistant"><div class="top"><h2>Когда?</h2><button id="clearChat" hidden>Очистить чат</button></div>
 
 <div id="tripFields">
-<label class="cityOption">Куда<select id="destination"><option value="">Пусть Алиса выберет</option></select></label>
-<label>Дата выезда<input form="join" type="date" id="day" required></label>
-<label>Выезд с<input form="join" type="time" id="from" value="08:00" required></label>
-<label>Дата возвращения<input form="join" type="date" id="returnDay" required></label>
-<label>В Москве к<input form="join" type="time" id="to" value="21:00" required></label>
+<label class="cityOption">Куда<select id="destination"><option value="">На выбор Алисы</option></select></label>
+<label>Выезд<input form="join" type="date" id="day" required></label>
+<label>Не раньше<input form="join" type="time" id="from" value="08:00" required></label>
+<label>Возвращение<input form="join" type="date" id="returnDay" required></label>
+<label>В Москве до<input form="join" type="time" id="to" value="21:00" required></label>
 </div>
 <div class="quick"><button id="tomorrow">Завтра</button><button id="weekend">В субботу</button><button id="flex">Весь день</button></div>
 <details id="bounds"><summary id="lengthText">В городе от 3 часов</summary>
 <div class="pair"><label>Минимум<input form="join" id="walk" required value="3:00" maxlength="6" placeholder="Ч:ММ"></label><label>Максимум<input form="join" id="limit" maxlength="6" placeholder="Без лимита"></label></div>
 <small>Например, 2:45 — два часа 45 минут. До станции и обратно добавим ещё по 30 минут.</small></details>
 <div id="arrival" hidden><label>Как тебя зовут?<input id="quickName" maxlength="24" placeholder="Имя или ник"></label><button class="primary" id="answer">Отправить моё время</button></div>
-<div id="syncState" role="status"></div><div id="groupHint"  hidden></div><button type="submit" form="join" class="saveHere" id="saveTime" hidden>Сохранить ответ для группы</button><div id="tripError" role="alert" hidden></div>
-<div class="askPanel"><div class="aliceTitle"><span aria-hidden="true">✦</span><h2>План с Алисой</h2></div><form id="chat"><label for="question" class="sr">Вопрос Алисе</label><input id="question" type="text" maxlength="420" autocomplete="off" placeholder="Расскажи, что хочется увидеть"><button class="primary" id="sendQ" disabled>Собрать маршрут →</button></form>
-<div id="examples"><button>Подбери город у воды</button><button>Хочу музеи и обед</button><button>Гулять не дольше 3 часов</button></div>
-<small><span id="loadingState" role="status"></span>Яндекс получит запрос, время, интересы и голоса без имён. Не указывай личные данные. Чат виден только тебе.</small></div><div id="conversation" role="log" aria-live="polite"></div></section>
-<div class="tabs" aria-label="Разделы поездки"><button data-jump="assistant">Поездка</button><button data-jump="dest">Города</button><button data-jump="crew">Друзья</button><button data-jump="result">Маршрут</button><button data-jump="fun">Досуг</button><button data-jump="friends">Идеи</button></div>
+<button type="button" id="reviewPlan" hidden></button><div id="syncState" role="status"></div><div id="groupHint"  hidden></div><button type="submit" form="join" class="saveHere" id="saveTime" hidden>Сохранить ответ для группы</button><div id="tripError" role="alert" hidden></div>
+<div class="askPanel"><div class="aliceTitle"><span aria-hidden="true">✦</span><h2>Пожелания для Алисы</h2></div><form id="chat"><label for="question" class="sr">Вопрос Алисе</label><input id="question" type="text" maxlength="420" autocomplete="off" placeholder="Например, у воды, с музеем и обедом"><button class="primary" id="sendQ" disabled>Собрать маршрут →</button></form>
+
+<span id="loadingState" role="status"></span><details class="aboutAI"><summary>Что увидит Алиса?</summary>Запрос, время, интересы и голоса без имён. Не указывай личные данные. Чат виден только тебе.</details></div><div id="conversation" role="log" aria-live="polite"></div></section>
+
 <div class="layout"><aside id="crew"><section><h2>Кто едет <span id="count"></span></h2>
 <div id="people"></div><p id="common"></p>
 <details id="poll" hidden><summary>Предложить другие даты</summary><p>Отметь все подходящие дни. Когда все согласны, организатор сможет перенести поездку. Время и идеи сохранятся.</p><input type="date" id="extraDate" aria-label="Другая дата"><button id="voteDay">Добавить дату</button><div id="otherDays"></div></details><form id="join"><label>Имя или ник<input required maxlength="24" id="nick" placeholder="Имя или ник"></label>
@@ -30,23 +30,18 @@
 
 <label id="ticketLabel" hidden>Мои купленные билеты в музей<select id="tickets"></select></label>
 <button class="primary" id="save">Создать поездку</button><button type="button" hidden id="leave">Выйти из поездки</button>
-<p id="privacy">Ник, интересы, время и голос видны по ссылке 30 дней с создания. Для исследования учитываем этапы поездки без имён и текстов. Дата выезда общая. Учитываем самое раннее возвращение и пересечение длительностей.</p></form>
+<details class="sharingInfo"><summary>Ответы видны по ссылке · подробнее</summary><p id="privacy">Ник, интересы, время и голос видны по ссылке 30 дней с создания. Для исследования учитываем этапы поездки без имён и текстов. Дата выезда общая. Учитываем самое раннее возвращение и пересечение длительностей.</p></details></form>
 </section></aside>
-<article><section id="dest"><div class="top"><h2>Выбор города</h2><small id="mode">Предпросмотр</small></div>
-<label class="citySearch">Поиск по 18 городам<input id="filter" autocomplete="off" placeholder="Введи название города" type="search"></label><div id="matches"></div><label class="selectCity">Смотрим<select id="browse"></select></label><button id="toggleVote"></button><button type="submit" form="join" class="saveHere" id="saveVotes" hidden>Сохранить ответ для группы</button><div id="votes"></div><p id="why"></p><p class="explain">Здесь можно голосовать за несколько городов. Для подбора с Алисой голосовать необязательно.</p><div id="actions"><button id="live" class="primary">Собрать программу</button><button id="demo">Пример маршрута</button></div></section>
-<section id="result"><h2>План поездки</h2><div id="plan"></div><button id="calendar" hidden>Скачать для календаря ↓</button></section>
-<section id="friends"><h2>Идеи друзей</h2><p>Любой участник может дополнять и менять программу.</p><div id="ideas"></div>
+<article><section id="dest"><div class="top"><h2>Выбор города</h2><small id="mode">18 городов</small></div>
+<div class="cityControls"><label class="citySearch">Найти город<input id="filter" autocomplete="off" placeholder="Название города" type="search"></label><label class="selectCity">Смотрим<select id="browse"></select></label></div><div id="matches"></div><div id="votes"></div><button id="toggleVote"></button><button type="submit" form="join" class="saveHere" id="saveVotes" hidden>Сохранить ответ для группы</button><p id="why"></p><div id="actions"><button id="live" class="primary">Собрать программу</button><button id="demo">Пример маршрута</button></div></section>
+<section id="result"><h2>План поездки</h2><div id="decision" hidden aria-live="polite"><strong id="decisionTitle"></strong><span id="decisionCount"></span><small id="pending"></small><button type="button" id="confirmTrip"></button></div><div id="plan"></div><button id="calendar" hidden>Скачать для календаря ↓</button></section>
+<section id="friends"><h2>Идеи друзей</h2><p><button type="button" id="fromGuide">Из досуга →</button></p><div id="ideas"></div>
 <form id="add"><label>Город<select id="place"></select></label><label>Что делаем?<input id="note" maxlength="100" placeholder="Например, обед в центре" required></label>
 <div class="pair"><label>Начало<input type="time" id="at" required value="13:00"></label><label>Сколько минут<input type="number" min="1" max="720" required id="duration" value="60"></label></div>
-<button id="submitIdea">+ Добавить в план</button><button id="cancel" hidden type="button">Отмена</button></form></section>
-<section id="fun"><h2>Куда сходить</h2><div id="events"></div></section>
+<button class="primary" id="submitIdea">+ Добавить в план</button><button id="cancel" hidden type="button">Отмена</button></form></section>
+<section id="fun"><h2>Куда сходить</h2><div class="guideNav"><label>Город<select id="guideCity"></select></label><div class="guideModes" role="group" aria-label="Что показать"><button id="placesTab" aria-pressed="true">Места</button><button id="eventsTab" aria-pressed="false">Афиша</button></div></div><div id="events"></div></section>
 </article></div>
-<footer>Для подбора поездок используем Alice AI Flash и Яндекс Поиск. Передаются город, дата, временные окна и категории интересов без имён и заметок. Время московское. Расписание — Туту. Билеты покупаются отдельно.</footer>
-<dialog id="album" aria-labelledby="albumTitle">
- <button class="albumClose" aria-label="Закрыть открытку" autofocus>×</button>
- <div class="scenery"><span id="postWolf" class="volt" data-pose="camera" aria-hidden="true"></span></div>
- <div class="albumText"><div class="top"><h2 id="albumTitle">Вольт в пути</h2><button id="nextPost">Другой кадр →</button></div>
- <p id="caption" aria-live="polite">Выбери настроение Вольта</p><div id="faces" role="group" aria-label="Реакции Вольта"></div></div>
-</dialog>
+<footer><details><summary>Источники и данные</summary>Для подбора поездок используем Alice AI Flash и Яндекс Поиск. Передаются город, дата, временные окна и категории интересов без имён и заметок. Время московское. Расписание — Туту. Билеты покупаются отдельно.</details></footer>
+
 <dialog id="invite"><button id="close" aria-label="Закрыть">×</button><h2>Собери стаю</h2><p>По ссылке можно видеть ответы и менять идеи. Отправляй её только своей компании. Голосовать за город необязательно.</p><p id="expiry"></p><input readonly id="url" aria-label="Ссылка на поездку"><button id="copy" class="primary">Скопировать ссылку</button><button id="rotate" hidden>Заменить ссылку</button></dialog>
-<div id="notice" role="status" hidden></div></main><script src="leaflet.js"></script><script src="map.js"></script><script src="app.js"></script><script src="volt.js"></script></html>
+<div id="notice" role="status" hidden></div></main><script src="leaflet.js"></script><script src="map.js"></script><script src="consent.js"></script><script src="app.js"></script><script src="volt.js"></script></html>

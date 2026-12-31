@@ -1,3 +1,4 @@
+import {participation,agreement} from './participation.mjs'
 import {listings,allowedLink} from './listings.mjs'
 const verified=rows=>rows.filter(e=>e.at!=null&&e.length&&(e.available===true||e.offer)&&e.available!==false)
 import {makeGate} from './allowance.mjs'
@@ -89,10 +90,10 @@ function journey(qa){
  FROM journey WHERE qa=?`).get(qa)
  const daily=db.prepare(`SELECT date(at/1000,'unixepoch','+3 hours') day,count(distinct actor) users,
  sum(step IN ('ask_ok','route_ok')) plans,sum(step='agreed') saves FROM journey WHERE qa=? GROUP BY 1 ORDER BY 1 DESC LIMIT 7`).all(qa)
- return {...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
+ return {participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
 }
 const stats=()=>({journey:journey(0),testJourney:journey(1),...db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned,total(edited) edited,total(preferences) preferences,total(failed) failed,total(backup) backup,total(copied) copied,min(created) since FROM funnel').get(),qa:db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned FROM checks').get()})
-const files={'/go/volt.js':['volt.js','text/javascript'],...Object.fromEntries(['unbounded-en.woff2','unbounded-ru.woff2'].map(f=>['/go/'+f,[f,'font/woff2']])),'/go/unbounded-LICENSE':['unbounded-LICENSE','text/plain'],'/go/manrope-LICENSE':['manrope-LICENSE','text/plain'],'/go/faces.webp':['faces.webp','image/webp'],'/go/walk.webp':['walk.webp','image/webp'],...Object.fromEntries(['leaflet.js','leaflet.css','map.js','map.css'].map(f=>['/go/'+f,[f,f.endsWith('.js')?'text/javascript':'text/css']])),'/go/volt.webp':['volt.webp','image/webp'],'/go/wolf.svg':['wolf.svg','image/svg+xml'],...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
+const files={'/go/consent.css':['consent.css','text/css'],'/go/consent.js':['consent.js','text/javascript'],'/go/volt.js':['volt.js','text/javascript'],...Object.fromEntries(['unbounded-en.woff2','unbounded-ru.woff2'].map(f=>['/go/'+f,[f,'font/woff2']])),'/go/unbounded-LICENSE':['unbounded-LICENSE','text/plain'],'/go/manrope-LICENSE':['manrope-LICENSE','text/plain'],'/go/faces.webp':['faces.webp','image/webp'],'/go/walk.webp':['walk.webp','image/webp'],...Object.fromEntries(['leaflet.js','leaflet.css','map.js','map.css'].map(f=>['/go/'+f,[f,f.endsWith('.js')?'text/javascript':'text/css']])),'/go/volt.webp':['volt.webp','image/webp'],'/go/wolf.svg':['wolf.svg','image/svg+xml'],...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
 const waterfront=new Map([[3,2],[2,4],[17,2],[11,2],[8,2],[15,4],[0,2],[9,4],[16,2],[4,4]])
 const coordinates=[[56.31,38.13],[55.1,38.76],[56.86,35.91],[56.74,37.17],[56.39,38.72],[56.13,40.41],[56.04,35.96],[56.34,37.52],[55.73,36.86],[55.91,36.86],[54.51,36.26],[56.87,37.35],[56.33,36.73],[55.51,36.03],[54.92,37.41],[54.19,37.62],[56.29,37.48],[56.18,36.98]]
 const forecasts=new Map()
@@ -397,7 +398,29 @@ createServer(async(req,res)=>{
  const room=row?JSON.parse(row.body):{owner:me,day,people:[],walk,ideas:[],revision:0}
  if(op==='copied'&&room.people.some(p=>p.key===me)){mark(key,'copied');record('copy')}
  const before=room.people.find(p=>p.key===me)
- const response=()=>send({qa,owner:room.owner===me,expires:row?.expires??Date.now()+30*86400000,id:key,day:room.day,walk:room.walk,revision:room.revision,pin:room.pin,ideas:room.ideas,people:room.people.map(({key,...p})=>({...p,mine:key===me}))})
+ const response=()=>send({qa,planVersion:agreement(room)?.version,owner:room.owner===me,expires:row?.expires??Date.now()+30*86400000,id:key,day:room.day,walk:room.walk,revision:room.revision,pin:room.pin,ideas:room.ideas,people:room.people.map(({key,...p})=>({...p,mine:key===me,confirmed:!!agreement(room)?.keys.includes(key)}))})
+ if(op==='confirm'||op==='viewPlan'){
+ const {version,yes}=JSON.parse(raw),state=agreement(room)
+ if(!before||!state||state.version!==version)throw Error('План изменился. Открой обновлённый маршрут.')
+ if(op==='viewPlan'){
+ record('plan_viewed',key,version)
+ return send({ok:true})
+ }
+ check(typeof yes==='boolean')
+ if(state.keys.includes(me)===yes)return response()
+ room.answers={version,keys:yes?[...state.keys,me]:state.keys.filter(x=>x!==me)}
+ room.pin.version=version
+ room.pin.savedRevision=++room.revision
+ db.exec('BEGIN IMMEDIATE')
+ try{
+ const update=db.prepare('UPDATE rooms SET body=? WHERE id=? AND body=?').run(JSON.stringify(room),key,row.body)
+ if(!update.changes)throw Error('План изменился. Обнови страницу.')
+ record(yes?'confirmed':'withdrawn',key,version)
+ if(agreement(room).complete)record('unanimous',key,version)
+ db.exec('COMMIT')
+ }catch(e){db.exec('ROLLBACK');throw e}
+ return response()
+ }
  if(op==='rotate'){
  check(room.owner===me&&before&&revision===room.revision)
  const replacement=randomUUID()
@@ -490,7 +513,10 @@ createServer(async(req,res)=>{
  room.people=others
  }
  if(saved&&op==='create')room.pin={snapshot:room.ideas,...saved.draft,savedRevision:room.revision+1}
- if(saved?.ideas)record('map_saved',key)
+ if(op==='pin'||saved&&op==='create'){
+ room.pin.version=room.revision+1
+ delete room.answers
+ }
  if(saved)previews.delete(requested)
  room.revision++
  db.prepare('INSERT INTO rooms VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body').run(key,JSON.stringify(room),Date.now()+30*86400000)
@@ -504,6 +530,7 @@ createServer(async(req,res)=>{
  if(op==='pin'&&room.people.length>=2&&room.pin.program.length)db.prepare('UPDATE funnel SET pinned=1,backup=max(backup,?) WHERE k=? AND built=1').run(+!!room.pin.route.alt,key)
  }
  if(['create','join','leave','edit','remove','pin'].includes(op)){
+ if(saved?.ideas)record('map_saved',key)
  record(op,key,room.revision)
  if(op==='join'&&!before&&room.people.length===2)record('group',key,room.revision)
  if(op==='pin'&&room.people.length>=2&&room.pin.program.length)record('agreed',key,room.revision)
