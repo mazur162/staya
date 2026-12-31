@@ -1059,9 +1059,24 @@ function downloadDay(r,ideas){
 }
 
 function travelInfo(el,r,items){
+ if(items.length>1){
+  const legs=items.slice(1)
+  const known=legs.filter(x=>Number.isFinite(x.walkMinutes))
+  const total=known.reduce((sum,x)=>sum+x.walkMinutes,0)
+  const panel=document.createElement('details')
+  const title=document.createElement('summary')
+  title.textContent=known.length===legs.length?'Между остановками пешком · '+total+' мин':'Переходы · рассчитано '+known.length+' из '+legs.length
+  panel.append(title)
+  legs.forEach((x,i)=>{
+   const leg=document.createElement('p')
+   leg.textContent=items[i].note+' → '+x.note+' · '+(Number.isFinite(x.walkMinutes)?x.walkMinutes+' мин пешком':x.estimated?'15 мин по оценке':'проверьте время в пути')
+   panel.append(leg)
+  })
+  el.append(panel)
+ }
  if(items.some(x=>Number.isFinite(x.walkMinutes))){
  const note=document.createElement('small')
- note.textContent='Пешие маршруты © openrouteservice.org, OpenStreetMap contributors. Заложено ещё 5 минут на переход. Если маршрут от вокзала не найден, заложено 30 минут.'
+ note.textContent='Источники пеших маршрутов · 2ГИС, © openrouteservice.org, OpenStreetMap contributors. Заложено ещё 5 минут на переход. Если маршрут от вокзала не найден, заложено 30 минут.'
  el.append(note)
  }
  const row=atlas[r.city]

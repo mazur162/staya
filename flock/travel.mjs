@@ -1,12 +1,17 @@
+import {byDeadline} from './pace.mjs'
 import {readFileSync} from 'node:fs'
 const keys=process.env.CREDENTIALS_DIRECTORY?JSON.parse(readFileSync(process.env.CREDENTIALS_DIRECTORY+'/travel','utf8')):{ors:process.env.ORS_KEY,gis:process.env.GIS_KEY}
 const gis='https://mcp-2gis.api.2gis.com/mcp',sun='https://api.sunrise-sunset.org/mcp'
+let retryGis=0
 async function rpc(url,method,params){
+ if(url===gis&&Date.now()<retryGis)throw Error('MCP cooldown')
  const headers={'Content-Type':'application/json',Accept:'application/json, text/event-stream'}
  if(url===gis&&keys.gis)headers['X-2GIS-API-Key']=keys.gis
  const r=await fetch(url,{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(3500),redirect:'error'})
+ if(url===gis&&r.status===429)retryGis=Date.now()+60000
  if(!r.ok)throw Error('MCP')
  const raw=await r.text(),v=JSON.parse(raw.split('\n').find(x=>x.startsWith('data:'))?.slice(5)||raw).result
+ if(url===gis&&v?.isError&&/429|too many requests/i.test(v.content?.[0]?.text||''))retryGis=Date.now()+60000
  if(!v||v.isError)throw Error('tool')
  return v
 }
@@ -18,7 +23,10 @@ const cache=new Map()
 function once(k,fn){
  const hit=cache.get(k)
  if(hit?.until>Date.now())return hit.p
- const p=fn().catch(()=>null)
+ const p=fn().catch(()=>null).then(value=>{
+  if((value==null||Array.isArray(value)&&!value.length||k.startsWith('matrix:')&&value.some(row=>row.includes(null)))&&cache.get(k)?.p===p)cache.get(k).until=Date.now()+60000
+  return value
+ })
  cache.set(k,{until:Date.now()+3600000,p})
  return p
 }
@@ -46,7 +54,8 @@ export function matchPoint(place,items){
 function locate(text,[lat,lon]){
  return once(text,async()=>{
  const near=([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot((x-lon)*.55,y-lat)<.09
- const place=text.slice(text.indexOf(', ')+2)
+ const place=text==='Яхрома, Троицкий собор'?'Собор Троицы Живоначальной':
+ text==='Яхрома, Мемориал «Перемиловская высота»'?'Перемиловская высота':text.slice(text.indexOf(', ')+2)
  const words=s=>s.toLowerCase().replaceAll('ё','е').match(/[а-яa-z0-9]+/g)||[]
  const v=keys.ors?await ors('pelias/v1/search?size=5&boundary.circle.lat='+lat+'&boundary.circle.lon='+lon+'&boundary.circle.radius=9&text='+encodeURIComponent(place)).catch(()=>null):null
  const point=v?.features?.find(f=>near(f.geometry.coordinates)&&words(place).every(w=>words(f.properties.name||'').includes(w )))?.geometry.coordinates
@@ -71,9 +80,33 @@ export async function walkBetween(row,center,a,b){
 }
 export const footEnabled=Boolean(keys.ors||keys.gis)
 
-export function matrix(points){
- if(points.length<2||!keys.ors)return Promise.resolve(null)
- return once('matrix:'+JSON.stringify(points),async()=>(await ors('openrouteservice/v2/matrix/foot-walking',{locations:points})).durations)
+export function mergeWalking(points,primary,backup){
+ return points.map((p,i)=>points.map((q,j)=>{
+  const t=primary?.[i]?.[j],cell=backup?.[i]?.[j]
+  if(i===j)return 0
+  if(Number.isFinite(t)&&t>=0)return t
+  return cell?.status==='OK'&&Number.isFinite(cell.duration_seconds)&&cell.duration_seconds>=0?cell.duration_seconds:null
+ }))
+}
+export async function matrix(input){
+ const points=[...input].sort(([a,b],[c,d])=>a-c||b-d)
+ const ids=input.map(p=>points.indexOf(p))
+ const result=await sortedMatrix(points)
+ return result?ids.map(i=>ids.map(j=>result[i]?.[j]??null)):null
+}
+function sortedMatrix(points){
+ if(points.length<2||(!keys.ors&&!keys.gis))return Promise.resolve(null)
+ return once('matrix:'+JSON.stringify(points),async()=>{
+  const until=Date.now()+1450
+  const task=keys.ors?ors('openrouteservice/v2/matrix/foot-walking',{locations:points}).then(v=>v.durations).catch(()=>null):Promise.resolve(null)
+  if(!keys.gis||points.length>25||Date.now()<retryGis)return byDeadline(task,until,null)
+  const first=await byDeadline(task,until-1050,null)
+  if(first&&mergeWalking(points,first).every(row=>row.every(Number.isFinite)))return first
+  const origins=points.map(([lon,lat])=>({lon,lat}))
+  const extra=await byDeadline(call(gis,'calculate_distance_matrix',{origins,destinations:origins,route_type:'pedestrian'}).catch(()=>null),until,null)
+  const primary=first||await byDeadline(task,extra?Date.now():until,null)
+  return mergeWalking(points,primary,extra?.route_type==='pedestrian'?extra.matrix:null)
+ })
 }
 export {locate}
 export function businesses(query,[lat,lon]){
