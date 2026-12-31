@@ -52,7 +52,7 @@ async function tripData(city,day,to,demo){
 function itinerary(data,city,from,to,walk,ideas,limit){
  return {...fit(data,from,to,walk,limit,ideas.filter(x=>x.city===city)),name:cities[city]}
 }
-import {setup,enrich} from './agent.mjs'
+import {setup,enrich,consult} from './agent.mjs'
 const previews=new Map()
 const db=new DatabaseSync(process.env.FLOCK_DB||':memory:')
 setup(db)
@@ -99,6 +99,14 @@ createServer(async(req,res)=>{
  if(rates.get(ip)>140)return send({error:'Слишком много запросов. Подожди минуту.'},429)
  const today=moscow(),max=moscow(Date.now()+29*86400000)
  const validDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&d>=today&&d<=max&&new Date(d).toISOString().slice(0,10)===d
+ if(op==='ask'){
+ const {question,context,history}=JSON.parse(raw)
+ check(typeof question==='string'&&question.trim()&&question.length<=420&&context&&valid(context.city,17)&&Array.isArray(history))
+ const safe={city:context.city,destination:cities[context.city],interests:prefs(context.interests).map(i=>tags[i]),day:validDay(context.day)?context.day:today}
+ for(const k of ['from','to'])if(/^([01]\d|2[0-3]):[0-5]\d$/.test(context[k]))safe[k]=context[k]
+ for(const k of ['minimum','maximum'])if(valid(context[k],43200))safe[k]=context[k]
+ return send(await consult(db,ip,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240))))
+ }
  if(op==='options')return send({today,max,cities,atlas,tags,day:moscow(Date.now()+86400000)})
  if(op==='events')return send({events:(await agenda()).filter(e=>e.day===day)})
  if(op==='route'){

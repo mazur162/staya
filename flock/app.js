@@ -68,6 +68,7 @@ function draw(){
 }
 function show(){
  const r=route||room.pin,el=$('plan')
+ $('calendar').hidden=!r?.route?.main||r.demo||!!(r.savedRevision&&r.savedRevision!==room.revision)
  if(!r){el.innerHTML='<p>Подберу электрички под общее время и заложу по 30 минут на дорогу от станции и обратно.</p>';return}
  const {out,main,alt,name,station,url}=r.route
  const {start,end}=group()
@@ -226,7 +227,7 @@ async function search(demo){
  if(seq!==epoch)return notice('Параметры изменились. Повтори поиск.')
  route={...args,...result}
  show();$('result').scrollIntoView({block:'start'})
- }finally{$('live').disabled=false;$('live').textContent='Собрать мой день'}
+ }finally{$('live').disabled=false;$('live').textContent='Собрать программу'}
 }
 $('live').onclick=run(()=>search(false));$('demo').onclick=run(()=>search(true))
 function fill(x){
@@ -254,3 +255,102 @@ run(async()=>{
  if(id)sync(await api('read'),true);else{draw();leisure()}
  setInterval(async()=>{if(id&&!document.hidden&&!editing)try{const v=await api('read');if(v.revision>room.revision){sync(v);notice('Друзья обновили план')}}catch{}},8000)
 })()
+
+const jump=id=>$(id).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.jump)jump(e.target.dataset.jump)}
+const chatHistory=[]
+let conversationId=0
+function bubble(text,who){
+ const line=document.createElement('div')
+ line.className='bubble '+who
+ line.textContent=text
+ $('conversation').append(line)
+ $('conversation').scrollTop=$('conversation').scrollHeight
+ return line
+}
+$('clearChat').onclick=()=>{
+ $('conversation').replaceChildren()
+ chatHistory.length=0
+ conversationId++
+ $('clearChat').hidden=true
+ $('question').value=''
+}
+$('examples').onclick=e=>{
+ if(e.target.tagName==='BUTTON'){
+ $('question').value=e.target.textContent
+ $('question').focus()
+ }
+}
+$('chat').onsubmit=async e=>{
+ e.preventDefault()
+ if(!cities.length||$('sendQ').disabled)return
+ const question=$('question').value.trim()
+ if(!question)return
+ const seq=conversationId
+ $('question').value=''
+ $('sendQ').disabled=true;$('clearChat').hidden=false
+ $('conversation').querySelectorAll('button').forEach(x=>x.remove())
+ bubble(question,'user')
+ const line=bubble('Алиса подбирает варианты…','thinking')
+ const context={city:view,day:$('day').value,interests,from:$('from').value,to:$('to').value,minimum:span('walk'),maximum:span('limit')}
+ try{
+ const {answer,patch}=await api('ask',{question,context,history:chatHistory.slice(-2).map(x=>x.slice(0,220))})
+ if(seq!==conversationId)return
+ chatHistory.push(question,answer)
+ line.textContent=answer
+ const labels=[]
+ if(patch.city!==undefined)labels.push('Голос за город · '+cities[patch.city])
+ else if(!selected.length&&Object.keys(patch).length)labels.push('Голос за город · '+cities[view])
+ if(patch.interests)labels.push('Интересы · '+(patch.interests.map(i=>tags[i]).join(', ')||'без предпочтений'))
+ if(patch.from)labels.push('Выезд с '+patch.from)
+ if(patch.to)labels.push('В Москве к '+patch.to)
+ if(patch.minimum)labels.push('Минимум '+hours(patch.minimum))
+ if(patch.maximum)labels.push(patch.maximum===43200?'Без максимума':'Максимум '+hours(patch.maximum))
+ if(labels.length){
+ const summary=document.createElement('strong')
+ summary.textContent=labels.join('\n')
+ line.append(summary)
+ const apply=document.createElement('button')
+ apply.textContent='Применить к моему ответу'
+ apply.onclick=()=>{
+ const old={from:$('from').value,to:$('to').value,walk:$('walk').value,limit:$('limit').value}
+ if(patch.from)$('from').value=patch.from
+ if(patch.to)$('to').value=patch.to
+ if(patch.minimum)$('walk').value=hours(patch.minimum)
+ if(patch.maximum)$('limit').value=patch.maximum===43200?'':hours(patch.maximum)
+ try{validateTimes()}catch(err){
+ for(const [k,v] of Object.entries(old))$(k).value=v
+ notice(err.message);return
+ }
+ if(patch.interests)interests=patch.interests
+ const city=patch.city??view
+ if((patch.city!==undefined||!selected.length)&&!selected.includes(city))selected.push(city)
+ pick(city)
+ apply.remove()
+ summary.textContent='Применено в форме. Проверь и сохрани свой ответ.'
+ jump('crew')
+ }
+ line.append(apply)
+ }
+ }catch(err){line.textContent=err.message||'Не удалось получить ответ.'}
+ finally{
+ line.className='bubble bot'
+ $('sendQ').disabled=false
+ $('conversation').scrollTop=$('conversation').scrollHeight
+ }
+}
+$('calendar').onclick=()=>{
+ const r=route||room.pin
+ if(!r?.route.main||r.demo)return
+ const {out,main,name}=r.route
+ const timestamp=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'
+ const when=n=>timestamp(Date.parse(r.day)+(n-180)*60000)
+ const cleanICS=s=>s.replace(/\\/g,'\\\\').replace(/\r?\n|\r/g,'\\n').replace(/[,;]/g,c=>'\\'+c)
+ const events=[{at:out[0],duration:out[1]-out[0],note:'Москва → '+name+' № '+out[2]},...room.ideas.filter(x=>x.city===r.city),...(r.program||[]),{at:main[0],duration:main[1]-main[0],note:name+' → Москва № '+main[2]}]
+ const content=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Staya//Trips//RU']
+ events.forEach((x,i)=>content.push('BEGIN:VEVENT','UID:'+id+'-'+r.city+'-'+r.day+'-'+i+'@staya','DTSTAMP:'+timestamp(Date.now()),'DTSTART:'+when(x.at),'DTEND:'+when(x.at+x.duration),'SUMMARY:'+cleanICS(x.note),'END:VEVENT'))
+ content.push('END:VCALENDAR','')
+ const url=URL.createObjectURL(new Blob([content.join('\r\n')],{type:'text/calendar;charset=utf-8'}))
+ const link=document.createElement('a');link.href=url;link.download='Стая-'+name+'-'+r.day+'.ics';link.click()
+ setTimeout(()=>URL.revokeObjectURL(url),5000)
+}
