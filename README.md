@@ -4,6 +4,8 @@
 
 [Открыть «Стаю»](https://51-250-4-63.sslip.io/go/) · [Попробовать без участия в пилоте](https://51-250-4-63.sslip.io/go/?test=1) · [Посмотреть DataLens](https://datalens.yandex/xiyhnokywq7if) · [Архитектура и запуск](docs/architecture.md)
 
+**Хакатон · путь А**　[Презентация](docs/defense/staya.pdf) · [Видео, 2:06](https://github.com/mazur162/staya/raw/refs/heads/main/docs/defense/demo.mp4) · [Таблица честности](docs/defense/sources.md) · [Метрики и экономика](docs/defense/metrics.md) · [Срез данных](docs/defense/metrics.csv)
+
 ![Стартовый экран Стаи. Выбор направления, дат, времени и пожеланий для Вольта](docs/images/start.png)
 
 **18 направлений** · [Поездка в Коломну](#пример-из-тестовой-поездки) · [Билеты](#афиша-и-билеты) · [Инструменты MCP](docs/architecture.md#инструменты-mcp) · [Роадмап](docs/roadmap.md)
