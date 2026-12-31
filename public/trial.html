@@ -1,0 +1,70 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Поездка на день · Задание</title><link rel="stylesheet" href="/style.css">
+<style>main{max-width:950px}form{margin-top:16px}select{width:100%;display:block;margin:6px 0 14px}.grid{gap:10px}#timer{font-size:22px}#intro{margin-top:24px}.banner p{margin:0}button{margin-top:8px}#challenge article{padding:14px}#note{margin-top:16px}</style>
+<main><nav><strong>Московские электрички</strong><span class="push" id="timer"></span></nav>
+<section id="intro"><div class="eyebrow">Одно задание · до 3 минут</div><h1>Поможете проверить поиск?</h1>
+<article><p>Вам предстоит выбрать город и три поезда по расписанию на субботу. Посмотрим, удастся ли составить план на день. Попробуйте справиться без других приложений и чужих подсказок.</p>
+<label id="passline" hidden>Код из приглашения<input id="pass" autocomplete="off" spellcheck="false" maxlength="36"></label><p id="privacy">После старта сервер случайно выберет одну из двух версий. Он сохранит случайный код браузера, вариант, время и результат. Имя и контакты не нужны. Время отсчитывается с момента назначения версии. Если закрыть страницу, попытка останется в общем числе заданий.</p>
+<p>Участие добровольное. Если вы уже видели это задание или решение, не начинайте повторно.</p><button id="go" class="solid">Участвую · начать</button></article></section>
+<section id="challenge" hidden>
+<div class="banner"><h2>Суббота, 26 декабря</h2><p>Выезд из Москвы с 09:00. На прогулку нужно 6 часов, на дорогу от станции и обратно по 20 минут. Вернитесь на московский вокзал к 20:00. Найдите и запасной поезд, который уходит минимум на 15 минут позже основного и тоже успевает к 20:00.</p></div>
+<div id="hints" class="grid"></div>
+<form class="box" id="answer">
+<label>Куда едем?<select id="city" required></select></label>
+<div class="grid"><label>Туда<select id="out" required></select></label><label>Обратно<select id="main" required></select></label><label>Запасной<select id="alt" required></select></label></div>
+<small>Сначала указано отправление, затем прибытие. Все времена московские. Для каждого города вокзал не меняется.</small><div><button class="solid" id="submit">Сохранить ответ</button> <button type="button" id="giveup">Не получилось</button></div></form></section>
+<article id="finish" hidden></article><p id="note" role="status"></p>
+<footer>Учебная задача · Снимок расписания Туту от 20 декабря 2026 года. Никакие брони не создаются.</footer></main>
+<script>
+const sample=null
+const $=x=>document.getElementById(x),clock=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0'),route=x=>clock(x[0])+' → '+clock(x[1])+' · № '+x[2]
+let state,until,timer,submitting=false,person
+async function request(k,a){
+ if(sample){
+  if(k==='begin')return {...sample,left:180000}
+  const d=sample.data[a.city],o=d?.out.find(t=>t[2]===a.out),m=d?.back.find(t=>t[2]===a.main),b=d?.back.find(t=>t[2]===a.alt)
+  const expired=performance.now()>until
+  return {ended:true,expired,ok:!!(o&&m&&b&&o[0]>=540&&o[1]+400<=m[0]&&b[0]-m[0]>=15&&b[1]<=1200&&m[1]<=1200&&!expired)}
+ }
+ person=$('passline').hidden?(localStorage.studyId ||= crypto.randomUUID()):$('pass').value.trim()
+ const res=await fetch('/study/'+k,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:person,answer:a})})
+ if(!res.ok)throw Error()
+ return res.json()
+}
+if(!sample){
+ $('go').disabled=true
+ fetch('/study/config').then(r=>r.json()).then(x=>{
+  if(x.codes){
+   $('passline').hidden=false
+   $('privacy').textContent='Сервер закрепит за кодом один вариант и одну попытку. Сохраним код, время и результат. Имя и контакты не нужны.'
+  }
+  $('go').disabled=false
+ }).catch(()=>$('note').textContent='Не удалось получить условия. Обновите страницу.')
+}
+if(sample)$('privacy').textContent='Это отдельный файл для интервью. Работает без интернета, ничего не отправляет и не сохраняет. После задания можно пересказать результат самостоятельно.'
+const options=(k,arr)=>{$(k).replaceChildren(new Option('Выберите…',''));for(const [v,t]of arr)$(k).add(new Option(t,v))}
+$('city').onchange=()=>{for(const k of ['out','main','alt'])options(k,(state.data[$('city').value]?.[k==='out'?'out':'back']||[]).map(t=>[t[2],route(t)]))}
+function finish(r){
+ clearInterval(timer);$('challenge').hidden=true;$('intro').hidden=true;$('timer').textContent='';$('finish').hidden=false
+ $('finish').innerHTML='<h2>'+(r.ok?'План подходит':r.expired?'Три минуты прошли':'Задание завершено')+'</h2><p>'+(r.ok?'Оба обратных рейса укладываются в условия.':'Спасибо за попытку. Нам важно понять, где возникли сложности.')+'</p><p>Расскажите, как вы принимали решение и что было непонятно. Что изменится, если задержаться ещё на полчаса?</p>'+(sample?'<b>Сообщите интервьюеру результат и время · '+(r.ok?'получилось':'не получилось')+', '+Math.max(0,Math.min(180,Math.round(180-(until-performance.now())/1000)))+' с. Ответ никуда не отправлен.</b>':'')
+}
+async function submit(a){
+ if(submitting)return
+ submitting=true;clearInterval(timer);$('note').textContent=''
+ try{const r=await request('submit',a);if(!r.ended)throw Error();finish(r)}
+ catch{$('note').textContent='Не удалось подтвердить запись. Повторите отправку.';submitting=false}
+}
+$('go').onclick=async()=>{
+ $('go').disabled=true
+ try{
+  state=await request('begin');if(state.closed){$('note').textContent='Набор закончен. Спасибо за интерес к исследованию.';return}if(state.ended)return finish(state)
+  until=performance.now()+state.left
+  $('intro').hidden=true;$('challenge').hidden=false
+  options('city',Object.keys(state.data).map(x=>[x,x]));$('city').onchange()
+  if(state.hints)$('hints').innerHTML=state.hints.map(r=>'<article><h3>'+r.name+'</h3><small>На прогулку с резервом · '+Math.floor(r.maximum/60)+' ч '+r.maximum%60+' мин</small><br>'+(r.alt?[r.out,r.main,r.alt].map(route).join('<br>'):'Не хватает времени')+'</article>').join('')
+  const tick=()=>{const sec=Math.ceil((until-performance.now())/1000);$('timer').textContent=clock(Math.max(0,sec));if(sec<=0)submit({})}
+  tick();timer=setInterval(tick,250)
+ }catch{$('go').disabled=false;$('note').textContent=$('passline').hidden?'Не удалось начать. Проверьте соединение и разрешите хранение кода в браузере.':'Проверьте код и соединение.'}
+}
+$('answer').onsubmit=e=>{e.preventDefault();submit(Object.fromEntries(['city','out','main','alt'].map(k=>[k,$(k).value])))}
+$('giveup').onclick=()=>submit({})
+</script></html>

@@ -1,0 +1,8 @@
+*
+!public
+!public/**
+!server.mjs
+!trial.mjs
+!engine.mjs
+!example.json
+!destinations.json

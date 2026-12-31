@@ -1,0 +1,9 @@
+*.sqlite*
+*.log
+Ответы.csv
+.DS_Store
+*.mp4
+
+.env*
+*.codes
+*.bundle
