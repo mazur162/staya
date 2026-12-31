@@ -1,3 +1,4 @@
+import {explain} from './wish.mjs'
 import {atlas} from './guide.mjs'
 import {railway,pathFor,findPlaces,locate} from './travel.mjs'
 import {schedule,hours} from './schedule.mjs'
@@ -39,6 +40,7 @@ export async function mapAction({op,input,source,center,ideas,previews,me,canEdi
  if(next.length!==program.length||!old.id&&!next.some(x=>x.note===replacement.note))throw Error('Не получается успеть во все места до закрытия и обратного поезда. Выбери другой вариант.')
  const draftId=randomUUID(),stamp=Date.now()
  const draft={...d,program:next,stamp,ai:null,missing:[],waterPlace:null}
+ explain(draft,d.requested||d.missing||[],nextIdeas)
  delete draft.snapshot
  delete draft.savedRevision
  previews.set(draftId,{...source,draft,stamp,owner:me,ideas:nextIdeas})

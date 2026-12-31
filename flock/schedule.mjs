@@ -12,6 +12,7 @@ async function stop(x,row,center,day){
  if(x.chosen)return {x,point:x.point,windows:x.windows}
  const food=x.tag==='Еда',theatre=x.link?.startsWith('https://quicktickets.ru/tver-teatr-dramy/')
  const title=theatre?'Тверской академический театр драмы':x.note
+ if(row[0]==='Клин'&&title===row[3]&&new Date(day).getUTCDay()===3)return {x,windows:[],source:'музея'}
  if(!row.includes(title)&&!theatre&&!food)return {x}
  // https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833
  if(row[0]==='Тверь'&&title===row[3]&&day.startsWith('2027-01-')){
@@ -80,5 +81,7 @@ export async function schedule(program,ideas,route,city,day,center,priority){
  for(const n of nodes)if(n.point)n.index=points.push(n.point)-1
  const base=await rail,station=base?points.push(base)-1:null
  const dist=await matrix(points)
- return arrange(nodes,dist,route.out[1]+30,Math.min(1320,route.main[0]-30),priority,station)
+ const ordered=arrange(nodes,dist,route.out[1]+30,Math.min(1320,route.main[0]-30),priority,station)
+ Object.defineProperty(ordered,'checks',{value:nodes.filter(n=>!n.manual).map(({x,windows,source})=>({tag:x.tag,note:x.note,duration:x.duration,windows,source:source||(city===2&&x.note===row[3]&&day.startsWith('2027-01-')?'музея':undefined)}))})
+ return ordered
 }

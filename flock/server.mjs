@@ -1,3 +1,4 @@
+import {explain} from './wish.mjs'
 import {changeRequest,rebuild,expenses,spendingLimit,conflict} from './copilot.mjs'
 import {groupWindow,alternatives} from './group-tools.mjs'
 import {participation,agreement} from './participation.mjs'
@@ -305,7 +306,7 @@ const server=createServer(async(req,res)=>{
   const draft={...d,...plan,stamp,weather,sun,ai:null,waterPlace:null,missingFeeds:feed.failed,budget,sessions:feed.events.filter(x=>x.at==null||x.at>=d.route.out[1]&&x.at<plan.route.main[0]).slice(0,24)}
   for(const k of ['snapshot','version','savedRevision'])delete draft[k]
   const selected=people.map(x=>prefs(x.interests).map(i=>tags[i]))
-  draft.missing=[...new Set(selected.flat())].filter(t=>!draft.program.some(x=>x.tag===t))
+  explain(draft,selected.flat(),ideas,draft.program,feed.events,people.length)
   previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,ideas,personal,ballot:source?.ballot??mine?.votes??[]})
   record('replan_ready')
   return send({draft,draftId,ideas:ideas.filter(x=>x.city===city),participants:people.length,votes:voters.filter(p=>p.votes?.includes(city)).length,personal,selected,variants:[]})
@@ -516,10 +517,12 @@ const server=createServer(async(req,res)=>{
  if(ai?.why)ai.why='Порядок остановок уточнён с учётом доступных данных о дороге и часах работы.'
  if(!program.length&&!ideas.length)continue
  if(water&&auto&&!explicit&&!program.concat(ideas).some(x=>x.note===waterPlace))continue
+ const routedStops=program
  tick('walk')
  const weather=await weatherTask
  const missing=allTags.filter(i=>!program.some(x=>x.tag===tags[i])).map(i=>tags[i])
  const draft={budget,sun:await sunTask,weather,waterPlace:program.concat(ideas).some(x=>x.note===waterPlace)?waterPlace:null,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,missingFeeds,sessions:sessions.filter(x=>x.at==null||x.at>=route.out[1]+30&&x.at+(x.length||0)<=route.main[0]-30).slice(0,20)}
+ explain(draft,allTags.map(i=>tags[i]),ideas,routedStops,sessions,members.length)
  previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,personal,ballot:currentVotes})
  if(mine&&roster.length>=2&&program.length)for(const table of ['funnel','checks'])db.prepare('UPDATE '+table+' SET built=1 WHERE k=? AND joined=1').run(id)
  const primary={draft,draftId,ideas,participants:members.length,votes:votes[city],low,high,personal,guest:!!group&&!mine,selected:members.map(x=>prefs(x.interests).map(i=>tags[i]))}
@@ -530,6 +533,7 @@ const server=createServer(async(req,res)=>{
  primary.more=more.filter(Boolean).map(({r,plan})=>{
  const copy={...draft,ai:null,route:r,program:plan,missing:allTags.filter(i=>!plan.some(x=>x.tag===tags[i])).map(i=>tags[i]),sessions:sessions.filter(x=>x.at==null||x.at>=r.out[1]+30&&x.at+(x.length||0)<=r.main[0]-30).slice(0,20)}
  const key=randomUUID()
+ explain(copy,allTags.map(i=>tags[i]),ideas,plan,sessions,members.length)
  previews.set(key,{...previews.get(draftId),draft:copy})
  return {...primary,draft:copy,draftId:key}
  })

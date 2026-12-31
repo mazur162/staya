@@ -1,3 +1,8 @@
+function wishPanel(r){
+ if(!r.gaps?.length)return ''
+ const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
+ return '<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
+}
 const fromRasp=url=>typeof url==='string'&&url.startsWith('https://rasp.yandex.ru/')
 const railLabel=url=>fromRasp(url)?'Яндекс Расписания':'Туту'
 function railCredit(r){
@@ -184,7 +189,7 @@ function show(){
  s+=alt&&alt[1]<=end?row(alt[0],'Запасной поезд · в Москве в '+time(alt[1])):'<p class="warn">Запасного поезда в этом окне нет.</p>'
  if(!r.demo){
  for(const [link,title] of [[r.outUrl,railLabel(r.outUrl)+' · расписание туда'],[url,railLabel(url)+' · расписание обратно']])if(fromRasp(link)||/^https:\/\/(www\.)?tutu\.ru\//.test(link))s+='<a target="_blank" rel="noopener" href="'+encodeURI(link)+'">'+title+' ↗</a>'
- s+=railCredit(r)
+ s+=railCredit(r)+wishPanel(r)
  if(!r.stamp)s+='<br><button class="primary" id="pin">Сохранить маршрут для всех</button>'
  }
  if(route&&room.pin)s+=' <button id="back">К общему плану</button>'
@@ -1128,7 +1133,8 @@ function renderTrip(line,data,auto,undo){
  html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,railLabel(r.route.url)))
  html+=railCredit(r)
  html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
- if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
+ if(r.gaps?.length)html+=wishPanel(r)
+ else if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
  if(r.missingFeeds)html+='<small>Часть источников афиши не ответила.</small>'
  if(!r.sessions?.length)html+='<small>Касса не подтвердила доступные сеансы на эту дату. Места и часы работы проверь у площадки.</small>'
  if(r.sessions?.length){
@@ -1137,6 +1143,7 @@ function renderTrip(line,data,auto,undo){
  if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
  html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
  line.innerHTML=html
+ line.querySelectorAll('[data-wish]').forEach(el=>compare?.offerWish?.(el,r.gaps[+el.dataset.wish].tag))
  adjustTools(r,draftId,line)
  routeTickets(line,r,participants,ideas)
  travelInfo(line,r,items)
@@ -1277,6 +1284,15 @@ function voltChoices(line,answer,auto,question,baseline){
  renderTrip(line,c,auto)
  paint()
  $('conversation').scrollTop+=panel.getBoundingClientRect().top-$('conversation').getBoundingClientRect().top
+ }
+ panel.offerWish=(host,tag)=>{
+ const other=choices.find(c=>c!==active&&c.draft.program.some(x=>x.tag===tag))
+ if(!other)return
+ const b=document.createElement('button')
+ b.type='button'
+ b.textContent='Есть вариант · '+other.draft.route.name+' · '+time(other.draft.route.out[0])+'–'+time(other.draft.route.main[1])+' →'
+ b.onclick=()=>select(other)
+ host.append(b)
  }
  panel.updateDraft=next=>{
   if(!active||next.draftId===active.draftId)return
