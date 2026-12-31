@@ -1,0 +1,11 @@
+[Unit]
+After=half-hour.service
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/bin/node /opt/half-hour/deploy/metrics.mjs
+Restart=always
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+[Install]
+WantedBy=multi-user.target

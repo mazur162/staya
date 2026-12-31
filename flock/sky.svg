@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" preserveAspectRatio="none">
+<defs><g id="tree"><path fill="#174f56" d="M0 0l-13 30h6l-13 23h40L7 30h6Z"/></g><g id="car"><rect width="127" height="35" rx="5" fill="#fffdfa"/><path stroke="#2547b4" stroke-width="13" stroke-dasharray="14 5" d="M9 14H120"/><path stroke="#ff704a" stroke-width="5" d="M0 27h127"/></g></defs>
+<circle cx="612" cy="112" r="71" fill="#ffe591"/>
+<path fill="#fff" d="M133 78q14-19 50-14 43-63 85-8 39-10 50 22ZM654 103q10-17 41-17 32-50 68-7 32-5 45 24Z"/>
+<path fill="#649bc0" d="M0 300L155 191l34 9 89-58 62 33 110-55 50 22 49-25 139 57 112-50v176Z"/>
+<path fill="#3c867d" d="M0 300Q200 109 439 188T800 149v151Z"/>
+<path fill="#b9dc77" d="M0 300Q185 174 444 206T800 173v127Z"/>
+<path stroke="#204957" stroke-width="12" d="M210 256L800 210"/>
+<g transform="translate(350 207) rotate(-4.5)"><use href="#car"/><use href="#car" x="130"/><use href="#car" x="260"/><path fill="#fff" d="M390 0h32q14 0 39 28v7h-71z"/><path fill="#27459b" d="M418 6h18l13 13h-29z"/></g>
+<path fill="#68ad67" d="M0 300Q219 180 527 251Q674 273 800 207v93Z"/>
+<use href="#tree" x="265" y="182"/><use href="#tree" x="291" y="197"/><use href="#tree" x="713" y="203"/><use href="#tree" x="750" y="178"/>
+<path fill="#216264" d="M285 300Q480 252 611 266T800 223v77Z"/>
+</svg>

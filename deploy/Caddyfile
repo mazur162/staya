@@ -3,8 +3,12 @@
  header X-Frame-Options DENY
  @private path /stats /report /study/report
  respond @private 404
+ reverse_proxy /metrics/summary 127.0.0.1:4200
  request_body {
   max_size 16KB
+ }
+ reverse_proxy /go/* 127.0.0.1:4265 {
+  header_up X-Real-IP {remote_host}
  }
  reverse_proxy 127.0.0.1:4197 {
   header_up X-Real-IP {remote_host}

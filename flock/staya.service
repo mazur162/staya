@@ -1,0 +1,18 @@
+[Unit]
+Description=Staya group planner
+After=network-online.target
+[Service]
+DynamicUser=yes
+StateDirectory=staya
+WorkingDirectory=/opt/half-hour/flock
+Environment=FLOCK_DB=/var/lib/staya/trips.sqlite
+ExecStart=/usr/local/bin/node server.mjs
+Restart=always
+RestartSec=3
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+UMask=0077
+[Install]
+WantedBy=multi-user.target

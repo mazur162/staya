@@ -1,0 +1,27 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Стая · Поездки с друзьями</title><link rel="stylesheet" href="app.css"><link rel="icon" href="bird.svg">
+<main><nav><a href="./"><img src="bird.svg" alt="">стая</a><button id="share">Пригласить друзей ↗</button></nav>
+<header><img class="land" src="sky.svg" alt=""><img class="bird" src="bird.svg" alt="Чиж, ваш проводник"><div><small>Из Москвы · на один день</small><h1>Все в сборе?</h1><p>Я Чиж. Сверю ваши голоса и свободное время, подберу поезд и придумаю, чем заняться.</p></div></header>
+<div class="layout"><aside><section><h2>Кто едет <span id="count"></span></h2>
+<div id="people"></div><p id="common"></p>
+<form id="join"><label>Как тебя называть?<input required maxlength="24" id="nick" placeholder="Имя или ник"></label>
+<label>Дата поездки<input required type="date" id="day"></label>
+<div class="pair"><label>Выезд с<input type="time" required id="from" value="08:00"></label><label>Вернуться к<input type="time" required id="to" value="21:00"></label></div>
+<label>Мой голос<select id="city"></select></label>
+<label>В городе минимум<select id="walk"><option value="120">2 часа</option><option value="180" selected>3 часа</option><option value="240">4 часа</option><option value="300">5 часов</option></select></label>
+<label id="ticketLabel" hidden>Мои купленные билеты в музей<select id="tickets"></select></label>
+<button class="primary" id="save">Создать поездку</button><button type="button" hidden id="leave">Выйти из поездки</button>
+<p id="privacy">Имя, время и голос видны по ссылке 30 дней. Дата и минимум времени общие для всех.</p></form>
+</section></aside>
+<article><section><div class="top"><h2>Куда поедем?</h2><small id="mode">Предпросмотр</small></div>
+<div id="votes"></div><p id="why"></p><div id="actions"><button id="live" class="primary">Подобрать поезда</button><button id="demo">Пример маршрута</button></div></section>
+<section id="result"><h2>План дня</h2><div id="plan"></div></section>
+<section><h2>Идеи друзей</h2><p>Любой участник может дополнять и менять программу.</p><div id="ideas"></div>
+<form id="add"><label>Город<select id="place"></select></label><label>Что делаем?<input id="note" maxlength="100" placeholder="Например, обед в центре" required></label>
+<div class="pair"><label>Начало<input type="time" id="at" required value="13:00"></label><label>Сколько минут<input type="number" min="1" max="720" required id="duration" value="60"></label></div>
+<button id="submitIdea">+ Добавить в план</button><button id="cancel" hidden type="button">Отмена</button></form></section>
+<section><h2>Куда сходить</h2><div id="events"></div></section>
+</article></div>
+<footer>Чиж подбирает поездки по правилам. Время московское. Расписание — Туту. Билеты покупаются отдельно.</footer>
+<dialog id="invite"><button id="close" aria-label="Закрыть">×</button><h2>Собери стаю</h2><p>Перешли ссылку друзьям. Каждый добавит свой голос и время со своего устройства.</p><input readonly id="url" aria-label="Ссылка на поездку"><button id="copy" class="primary">Скопировать ссылку</button></dialog>
+<div id="notice" role="status" hidden></div></main><script src="app.js"></script></html>
