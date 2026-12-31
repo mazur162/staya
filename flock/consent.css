@@ -10,3 +10,25 @@
 button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #2265c5;outline-offset:3px}
 @media(max-width:540px){#confirmTrip{width:100%}.tabs button{white-space:nowrap}nav .tabs{overflow-x:auto}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+body.guest main>header small{display:block;font-size:13px;line-height:1.35;letter-spacing:0;text-transform:none;max-width:66%;overflow-wrap:anywhere}
+#decision:not([hidden]){grid-template-columns:minmax(0,1fr) auto}
+#approvalSummary .trainPair{display:grid;grid-template-columns:1fr 1fr;margin:10px 0 6px;font-size:13px;gap:8px}
+.trainPair>div{padding:9px 12px;border-radius:12px;background:#ffffffa6}
+.trainPair b{display:block;font-size:clamp(17px,4vw,20px);font-variant-numeric:tabular-nums;line-height:1.4}
+#approvalSummary .marginTime{font-size:13px}
+#approvalSummary .tight{color:#98340c;font-weight:700}
+#approvalSummary .partyCost{font-weight:750;margin:10px 0 0}
+#approvalSummary .stopList{background:none;padding:0;border:none;margin:0;overflow-wrap:anywhere}
+#approvalSummary .stopList summary{padding:12px 0;font-size:14px;color:inherit;line-height:1.45;cursor:pointer}
+.stopList>div{display:grid;grid-template-columns:5em minmax(0,1fr);font-size:14px;line-height:1.45;padding:7px 0;border-top:1px solid #19243b1c}
+#decision #pending{min-width:0}
+@media(max-width:540px){
+ body.guest main>header{min-height:105px;padding:8px 0}
+ body.guest main>header .voltHello{margin-top:4px}
+ body.guest #assistant{padding:12px 14px}
+ body.guest #assistant #arrival{gap:6px;margin:3px 0 0}
+ body.guest #assistant #timePanel .calLink{margin:8px 0 0;min-height:44px}
+ body.guest #assistant #bounds{margin:0}
+ body.guest #bounds>summary,body.guest #welcomeTopics>summary{min-height:44px;box-sizing:border-box;padding:11px 0}
+ body.guest #joinPrivacy{line-height:1.3}
+}

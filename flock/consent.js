@@ -7,7 +7,69 @@ function observePlan(){
  seenPlans.add(key)
  api('viewPlan',{version:room.planVersion}).catch(()=>seenPlans.delete(key))
 }
+function tripClock(day,minutes){
+ const clock=time(minutes%1440)
+ if(minutes<1440)return clock
+ const d=new Date(Date.parse(day)+Math.floor(minutes/1440)*86400000)
+ return clock+' ('+date(d.toISOString().slice(0,10)).slice(0,5)+')'
+}
+function invitationInfo(){
+ const header=document.querySelector('main>header')
+ if(!header||!document.body.classList.contains('guest'))return
+ const city=room.pin?.city??room.destination
+ const label=cities[city]||'Город выбираем вместе'
+ header.querySelector('small').textContent=label+' · '+date(room.day)
+ const pin=room.pin
+ const current=pin?.route?.main&&pin.savedRevision===room.revision
+ header.querySelector('p').textContent=current?
+  'Из Москвы в '+time(pin.route.out[0])+', в Москве в '+tripClock(pin.day,pin.route.main[1])+'. Укажи своё время.':
+  'Когда выезжаешь и к какому часу нужно быть в Москве?'
+}
+function tripSummary(pin,stops){
+ const box=$('approvalSummary')
+ const key=id+'/'+room.planVersion
+ const expanded=box.querySelector('details')?.open&&box.dataset.version===key
+ box.dataset.version=key
+ box.replaceChildren()
+ const add=(parent,tag,text,cls)=>{
+  const el=document.createElement(tag)
+  if(cls)el.className=cls
+  el.textContent=text
+  parent.append(el)
+  return el
+ }
+ const {out,main,name}=pin.route
+ add(box,'strong',name+' · '+date(pin.day))
+ const legs=add(box,'div','','trainPair')
+ for(const [title,minute] of [['Из Москвы',out[0]],['Вокзал в Москве',main[1]]]){
+  const leg=add(legs,'div',title)
+  add(leg,'b',tripClock(pin.day,minute))
+ }
+ const slot=room.sharedSlots?.find(([lo,hi])=>lo<=out[0]&&hi>=main[1])
+ const end=Math.min(slot?.[1]??Infinity,...room.people.map(p=>p.to))
+ const slack=end-main[1]
+ if(Number.isFinite(slack)){
+  const mins=Math.abs(slack)
+  const span=[Math.floor(mins/60)?Math.floor(mins/60)+' ч':'',mins%60?mins%60+' мин':''].filter(Boolean).join(' ')
+  const message=slack<0?'Позже нужного времени на '+span:slack===0?'Без запаса по времени':'Запас до '+tripClock(pin.day,end)+' — '+span
+  add(box,'p',message,slack<=0?'tight':'marginTime')
+ }
+ const calc=estimate(pin,pin.snapshot||room.ideas,room.people.length,pin.budget||{meal:700,museum:450,event:1500})
+ const cost=calc.costs.length?(calc.unknown.length?'Учтено ':'≈ ')+rub(calc.cost)+' / чел. · '+rub(calc.total)+' за всех':'Стоимость пока неизвестна'
+ add(box,'p',cost,'partyCost')
+ if(calc.over>0)add(box,'p','Сверх бюджета на человека: '+rub(calc.over),'tight')
+ const details=add(box,'details','','stopList')
+ details.open=!!expanded
+ add(details,'summary','Программа · поезд обратно в '+tripClock(pin.day,main[0]))
+ for(const x of stops){
+  const row=add(details,'div','')
+  add(row,'b',tripClock(pin.day,x.at))
+  add(row,'span',x.note)
+ }
+ if(calc.unknown.length)add(details,'p','Цена неизвестна · '+[...new Set(calc.unknown)].join(', '))
+}
 function agreementPanel(){
+ invitationInfo()
  const mine=room.people.find(p=>p.mine),version=room.planVersion
  const status=$('decision')
  status.hidden=true
@@ -17,6 +79,12 @@ function agreementPanel(){
  if(!mine||!room.pin||room.people.length<2)return
  open.hidden=false
  open.onclick=()=>{track('review_open');route=null;show();jump('result')}
+ if(room.alerts?.ballot){
+  const b=room.alerts.ballot
+  document.querySelector('[data-jump="result"]').textContent='План · '+b.yes+'/'+b.total
+  open.textContent=b.complete?'Все за · открыть новый вариант →':'Голосование · посмотреть новый вариант →'
+  return
+ }
  if(!version){
  open.textContent='Ответы изменились · пересобрать план →'
  open.onclick=()=>{track('rebuild_start');jump('assistant');pick(room.pin.city);$('chat').requestSubmit()}
@@ -28,21 +96,15 @@ function agreementPanel(){
  open.textContent=complete?'Все согласны · открыть план →':mine.confirmed?'Твой ответ принят · '+progress+' →':'Проверь и подтверди план →'
  document.querySelector('[data-jump="result"]').textContent=complete?'План ✓':'План · '+agreed.length+'/'+room.people.length
  if(route)return
- const pin=room.pin,{out,main,name}=pin.route
+ const pin=room.pin
  const stops=[...(pin.snapshot||room.ideas).filter(x=>x.city===pin.city),...pin.program].sort((a,b)=>a.at-b.at)
- const heading=document.createElement('strong'),times=document.createElement('p'),stopsText=document.createElement('p')
- heading.textContent=name+' · '+date(pin.day)
- times.textContent='Из Москвы в '+time(out[0])+' · обратно в '+time(main[1])
- stopsText.textContent=stops.map(x=>x.note).join(' → ')
- const cost=document.createElement('p')
- const calc=estimate(pin,pin.snapshot||room.ideas,room.people.length,pin.budget||{meal:700,museum:450,event:1500})
- cost.textContent=(calc.costs.length?'≈ '+rub(calc.cost)+' на человека':'Смета пока неизвестна')+(calc.unknown.length?' · уточнить: '+[...new Set(calc.unknown)].join(', '):'')
- $('approvalSummary').replaceChildren(heading,times,stopsText,cost)
+ tripSummary(pin,stops)
  status.hidden=false
  status.classList.toggle('done',complete)
  $('decisionTitle').textContent=complete?'Все согласны':mine.confirmed?'Твой ответ принят':'Подходит поездка?'
  $('decisionCount').textContent=progress
- $('pending').textContent=complete?'При изменении маршрута нужно будет подтвердить его заново.':'Ждём ответ · '+room.people.filter(p=>!p.confirmed).map(p=>p.name+(p.mine?' (ты)':'')).join(', ')
+ const waiting=room.people.filter(p=>!p.confirmed&&!p.mine).map(p=>p.name)
+ $('pending').textContent=complete?'Если план изменится, подтвердите его заново.':waiting.length?'Ещё не ответили: '+waiting.join(', '):'Остался только твой ответ'
  const button=$('confirmTrip')
  button.textContent=mine.confirmed?'Отозвать согласие':'Подтвердить поездку'
  button.className=mine.confirmed?'':'primary'
