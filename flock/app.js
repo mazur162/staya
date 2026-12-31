@@ -1,5 +1,5 @@
 function wishPanel(r){
- const changes=(r.program||[]).filter(x=>x.replaced).map(x=>'В часы поездки «'+x.replaced+'» недоступно. Вместо него в плане «'+x.note+'». Часы сверены с 2ГИС.')
+ const changes=(r.program||[]).filter(x=>x.replaced).map(x=>'Время поездки не совпадает с графиком «'+x.replaced+'». Замена по расписанию 2ГИС — «'+x.note+'». Уточните условия входа перед поездкой.')
  const alt=r.program?.find(x=>x.link)
  if(r.withdrawn?.length)changes.push('На всю группу нет мест на «'+r.withdrawn.join('», «')+'». '+(alt?'Включила «'+alt.note+'». Проверьте количество мест в кассе.':'Собрала день без этого сеанса. Другой подходящий сеанс не подтверждён.'))
  const summary=changes.length?'<aside style="padding:14px;background:#e8f6ef;color:#193f32;border-radius:16px;margin:12px 0"><b>Изменения в плане</b>'+changes.map(s=>'<div>'+esc(s)+'</div>').join('')+'</aside>':''
