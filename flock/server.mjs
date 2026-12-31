@@ -135,7 +135,11 @@ function connectRail(){
 }
 if(process.env.CREDENTIALS_DIRECTORY)void connectRail().catch(()=>{})
 const waiting=[]
-async function fetchTimetable(i,date){
+import {withRasp,raspEnabled} from './rasp.mjs'
+function fetchTimetable(i,date){
+ return withRasp(()=>tutuSchedule(i,date),cities[i],date,db)
+}
+async function tutuSchedule(i,date){
  if(active>=4){
   if(waiting.length>=20)throw Error('Очередь занята. Повтори через минуту.')
   await new Promise((resolve,reject)=>{
@@ -148,7 +152,7 @@ async function fetchTimetable(i,date){
   for(let attempt=0;attempt<2;attempt++){
    try{await connectRail();return await loadCity(cities[i],date)}
    catch(err){
-    if(attempt||!(/MCP (429|5\d\d)|fetch failed|timeout|aborted|отклонил запрос/i.test(err.message)))throw err
+    if(attempt||raspEnabled||!(/MCP (429|5\d\d)|fetch failed|timeout|aborted|отклонил запрос/i.test(err.message)))throw err
     await new Promise(resolve=>setTimeout(resolve,1200+Math.random()*800))
    }
   }
@@ -173,12 +177,12 @@ async function trains(i,date){
  if(!hit||Date.now()-hit.at>900000){
   hit={at:Date.now(),ready:false,data:fetchTimetable(i,date).then(data=>{
    hit.ready=true
-   try{db.prepare('INSERT OR REPLACE INTO rail_cache VALUES(?,?,?)').run(key,hit.at,JSON.stringify(data))}catch{}
+   try{if(data.provider!=='yandex')db.prepare('INSERT OR REPLACE INTO rail_cache VALUES(?,?,?)').run(key,hit.at,JSON.stringify(data))}catch{}
    return data
   })}
   cache.set(key,hit)
  }
- try{return await hit.data}catch{if(cache.get(key)===hit)cache.delete(key);throw Error('Не удалось получить расписание Туту. Попробуй позже или выбери другой город.')}
+ try{return await hit.data}catch{if(cache.get(key)===hit)cache.delete(key);throw Error('Не удалось получить расписание поездов. Попробуй позже или выбери другой город.')}
 }
 const valid=(n,m)=>Number.isInteger(n)&&n>=0&&n<=m
 const check=x=>{if(!x)throw Error('Проверь дату, имя и время поездки.')}
@@ -186,7 +190,7 @@ import {simpleIntent,failureKind} from './intent-fast.mjs'
 const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin')
- res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://spontanno.space; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://spontanno.space; frame-src https://yandex.st; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
  const started=Date.now()
  let streaming=false
  const stage=step=>{if(streaming&&!res.destroyed)res.write(JSON.stringify({step})+'\n')}
@@ -374,7 +378,7 @@ const server=createServer(async(req,res)=>{
  const near=[]
  let failed=0
  for(const city of candidates){
- if(variants.length&&(variants.length>=2||!freshRail(city,day)&&(!votes[city]||Date.now()-compareStart>11000)))break
+ if(variants.length&&(variants.length>=2||!freshRail(city,day)||Date.now()-started>3300))break
  if(!variants.length){
  const samples=[...new Set(members.flatMap(p=>p.interests||[]))].map(i=>atlas[city][({0:1,1:2,2:3,4:4})[i]]).filter(Boolean)
  if(samples.length)stage('Идеи из каталога · '+samples.slice(0,2).join(', '))
@@ -404,6 +408,10 @@ const server=createServer(async(req,res)=>{
  if(!left&&!freshRail(city,day)){failed++;continue}
  data=await Promise.race([tripData(city,day,end,false),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('rail timeout')),Math.max(100,left))})])
  }catch{failed++;continue}finally{clearTimeout(timer)}
+ if(!variants.length){
+ times.railSource=data.provider||'tutu'
+ record('rail_'+times.railSource)
+ }
  tick('rail')
  const ideas=group?.ideas.filter(x=>x.city===city)||[]
  const ordered=ideas.slice().sort((a,b)=>a.at-b.at)
@@ -456,6 +464,28 @@ const server=createServer(async(req,res)=>{
  if(!variants.length)stage('Есть поезда · '+clockLabel(route.out[0])+'–'+clockLabel(route.main[1]))
  tick('build')
  const baseProgram=structuredClone(program)
+ const waterPlace=water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null
+ // Verify alternative train pairs during generation. Publish only completed previews.
+ const moreTask=variants.length?Promise.resolve([]):(()=>{
+ const others=pairs.filter(x=>x.out[0]!==route.out[0]||x.main[1]!==route.main[1])
+ const travel=x=>x.out[1]-x.out[0]+x.main[1]-x.main[0]
+ const distinct=x=>Math.abs(x.out[0]-route.out[0])>=30||Math.abs(x.main[1]-route.main[1])>=30
+ const quick=others.slice().sort((a,b)=>Number(distinct(b))-Number(distinct(a))||travel(a)-travel(b)||a.main[1]-b.main[1])[0]
+ const late=others.filter(x=>x!==quick).sort((a,b)=>Number(distinct(b))-Number(distinct(a))||b.out[0]-a.out[0]||b.score-a.score)[0]
+ return Promise.all([quick,late].filter(Boolean).map(async pair=>{
+ const {score,...times}=pair
+ const r={...route,...times}
+ const stops=build({city,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events})
+ .filter(x=>!noTheatre||x.tag!==tags[5])
+ if(waterPlace&&!stops.concat(ideas).some(x=>x.note===waterPlace)){
+ const slot=stops.find(x=>x.tag==='Природа')||stops.find(x=>!x.link&&x.tag!=='Еда')
+ if(slot){slot.note=waterPlace;slot.tag='Природа'}
+ }
+ const plan=await schedule(stops,ideas,r,city,day,coordinates[city],waterPlace)
+ if(!plan.length||waterPlace&&!plan.concat(ideas).some(x=>x.note===waterPlace))return
+ return {r,plan}
+ }).map(p=>p.catch(()=>null)))
+ })()
  const checked=schedule(baseProgram,ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null).catch(()=>null)
  if(!variants.length&&!fallback)stage('Уточняю программу с Алисой')
  const ai=variants.length?null:fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program,sources)
@@ -463,7 +493,7 @@ const server=createServer(async(req,res)=>{
  if(ai?.program){program=ai.program;delete ai.program}
  program=program.filter(x=>!sessions.some(e=>(e.available===false||Number.isInteger(e.remaining)&&e.remaining<members.length)&&(e.url===x.link||e.at===x.at&&e.title===x.note)))
  const stamp=Date.now(),draftId=randomUUID()
- const waterPlace=water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null
+
  if(waterPlace&&!program.concat(ideas).some(x=>x.note===waterPlace)){
  const slot=program.find(x=>x.tag==='Природа')||program.find(x=>x.tag==='Фото')||program.find(x=>!x.link&&x.tag!=='Еда')
  if(slot){slot.note=waterPlace;slot.tag='Природа'}
@@ -496,29 +526,13 @@ const server=createServer(async(req,res)=>{
  variants.push(primary)
  if(variants.length===1){
  stage('Сравниваю время в пути и запасные рейсы')
- const others=pairs.filter(x=>x.out[0]!==route.out[0]||x.main[1]!==route.main[1])
- const travel=x=>x.out[1]-x.out[0]+x.main[1]-x.main[0]
- const distinct=x=>Math.abs(x.out[0]-route.out[0])>=30||Math.abs(x.main[1]-route.main[1])>=30
- const quick=others.slice().sort((a,b)=>Number(distinct(b))-Number(distinct(a))||travel(a)-travel(b)||a.main[1]-b.main[1])[0]
- const late=others.filter(x=>x!==quick).sort((a,b)=>Number(distinct(b))-Number(distinct(a))||b.out[0]-a.out[0]||b.score-a.score)[0]
- const moreTask=Promise.all([quick,late].filter(Boolean).map(async pair=>{
- const {score,...times}=pair
- const r={...route,...times}
- const stops=build({city,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events})
- .filter(x=>!noTheatre||x.tag!==tags[5])
- if(waterPlace&&!stops.concat(ideas).some(x=>x.note===waterPlace)){
- const slot=stops.find(x=>x.tag==='Природа')||stops.find(x=>!x.link&&x.tag!=='Еда')
- if(slot){slot.note=waterPlace;slot.tag='Природа'}
- }
- const plan=await schedule(stops,ideas,r,city,day,coordinates[city],waterPlace)
- if(!plan.length||waterPlace&&!plan.concat(ideas).some(x=>x.note===waterPlace))return
+ const more=await Promise.race([moreTask,new Promise(resolve=>setTimeout(()=>resolve([]),350))])
+ primary.more=more.filter(Boolean).map(({r,plan})=>{
  const copy={...draft,ai:null,route:r,program:plan,missing:allTags.filter(i=>!plan.some(x=>x.tag===tags[i])).map(i=>tags[i]),sessions:sessions.filter(x=>x.at==null||x.at>=r.out[1]+30&&x.at+(x.length||0)<=r.main[0]-30).slice(0,20)}
  const key=randomUUID()
  previews.set(key,{...previews.get(draftId),draft:copy})
  return {...primary,draft:copy,draftId:key}
- }).map(p=>p.catch(()=>null)))
- const more=await Promise.race([moreTask,new Promise(resolve=>setTimeout(()=>resolve([]),1100))])
- primary.more=more.filter(Boolean)
+ })
  }
  }catch(err){if(!variants.length)throw err;break}
  }
@@ -534,7 +548,7 @@ const server=createServer(async(req,res)=>{
  const when=day.split('-').reverse().join('.')+' с '+clock(earliest)+' до '+clock(end)
  const best=near.sort((a,b)=>a.delta-b.delta)[0]
  if(best)throw Error('На '+when+' подходящей пары нет. Ближайший вариант — '+cities[best.city]+', выезд в '+clock(best.from)+', возвращение в '+clock(best.to)+'. Проверьте, подходит ли он всем.')
- throw Error(failed===candidates.length?'Туту пока не подтвердил расписание. Повтори запрос через полминуты.':'На '+when+' не удалось собрать поездку. Проверены города — '+candidates.map(i=>cities[i]).join(', ')+'. Попробуй другую дату или «Любое время».')
+ throw Error(failed===candidates.length?'Не удалось подтвердить расписание поездов. Повтори запрос через полминуты.':'На '+when+' не удалось собрать поездку. Проверены города — '+candidates.map(i=>cities[i]).join(', ')+'. Попробуй другую дату или «Любое время».')
  }
  if(op==='options')return send({footEnabled,today,max,cities,atlas,tags,day:moscow(Date.now()+86400000)})
  if(op==='events'){

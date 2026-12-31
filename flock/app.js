@@ -1,3 +1,9 @@
+const fromRasp=url=>typeof url==='string'&&url.startsWith('https://rasp.yandex.ru/')
+const railLabel=url=>fromRasp(url)?'Яндекс Расписания':'Туту'
+function railCredit(r){
+ if(!fromRasp(r.outUrl)&&!fromRasp(r.route?.url))return ''
+ return '<div style="margin:12px 0"><iframe loading="lazy" title="Яндекс Расписания" src="https://yandex.st/rasp/media/apicc/copyright_vert_mono.html" width="240" height="130" style="max-width:100%;border:0"></iframe><br><small>Данные предоставлены сервисом <a target="_blank" rel="noopener" href="https://rasp.yandex.ru/">Яндекс.Расписания</a></small></div>'
+}
 const $=x=>document.getElementById(x),time=n=>(n>=1440?'+'+Math.floor(n/1440)+' дн. ':'')+[Math.floor(n/60)%24,n%60].map(x=>String(x).padStart(2,'0')).join(':'),min=id=>{let [h,m]=$(id).value.split(':');return +h*60 + +m},date=d=>d.split('-').reverse().join('.')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 let id=location.hash.slice(1),token=localStorage.flockToken||=crypto.randomUUID(),room={people:[],ideas:[]},cities=[],view=0,route=null,editing=null,timer,epoch=0,feedSeq=0
@@ -131,7 +137,7 @@ function show(){
  }
  const {out,main,alt,name,station,url}=r.route
  const {start,end}=group()
- let s='<h3>'+name+' · '+date(r.day)+'</h3><p>'+(r.demo?'Учебное расписание, не для поездки':r.changed?'Предпросмотр изменений':r.stamp?'Общий сохранённый план · обнови поезда перед выездом':'Расписание Туту · возможен кэш до 15 минут')+'</p>'
+ let s='<h3>'+name+' · '+date(r.day)+'</h3><p>'+(r.demo?'Учебное расписание, не для поездки':r.changed?'Предпросмотр изменений':r.stamp?'Общий сохранённый план · обнови поезда перед выездом':'Расписание поездов · возможен кэш до 15 минут')+'</p>'
  if(!main){
  const a=r.alternative
  el.innerHTML=s+'<p class="warn">Нет пары поездов в выбранное время. '+(a?'Ближайший вариант с нужной длительностью прогулки — выезд в '+time(a.start)+', возвращение в '+time(a.end)+'. Согласуйте новое время с друзьями.':'Сократи прогулку или выбери другой город.')+'</p>';return
@@ -160,7 +166,8 @@ function show(){
  s+=row(last,'Пора на станцию')+row(main[0],'В Москву · № '+esc(main[2])+'<small>Возвращение в '+time(main[1])+'</small>')
  s+=alt&&alt[1]<=end?row(alt[0],'Запасной поезд · в Москве в '+time(alt[1])):'<p class="warn">Запасного поезда в этом окне нет.</p>'
  if(!r.demo){
- for(const [link,title] of [[r.outUrl,'Туту · расписание туда'],[url,'Туту · расписание обратно']])if(/^https:\/\/(www\.)?tutu\.ru\//.test(link))s+='<a target="_blank" rel="noopener" href="'+encodeURI(link)+'">'+title+' ↗</a>'
+ for(const [link,title] of [[r.outUrl,railLabel(r.outUrl)+' · расписание туда'],[url,railLabel(url)+' · расписание обратно']])if(fromRasp(link)||/^https:\/\/(www\.)?tutu\.ru\//.test(link))s+='<a target="_blank" rel="noopener" href="'+encodeURI(link)+'">'+title+' ↗</a>'
+ s+=railCredit(r)
  if(!r.stamp)s+='<br><button class="primary" id="pin">Сохранить маршрут для всех</button>'
  }
  if(route&&room.pin)s+=' <button id="back">К общему плану</button>'
@@ -1050,14 +1057,15 @@ function renderTrip(line,data,auto,undo){
  html+='</details>'
  if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
  if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
- html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,'Расписание Туту'))
+ html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,railLabel(r.outUrl)))
  const items=[...ideas,...r.program].sort((a,b)=>a.at-b.at)
  for(const x of items){
  const e=r.sessions?.find(a=>a.url===x.link)
  html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||mapLink(r.city,x.note),x.link?'К продавцу':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
  }
  if(!items.length)html+='<p>Для занятия слишком мало времени. Можно увеличить длительность прогулки.</p>'
- html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,'Расписание Туту'))
+ html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,railLabel(r.route.url)))
+ html+=railCredit(r)
  html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
  if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
  if(r.missingFeeds)html+='<small>Часть источников афиши не ответила.</small>'
