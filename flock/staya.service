@@ -3,6 +3,8 @@ Description=Staya group planner
 After=network-online.target
 [Service]
 DynamicUser=yes
+LoadCredential=ya:/etc/staya-api-key
+Environment=YA_FOLDER=b1glgjfo1th73qp43mk4
 StateDirectory=staya
 WorkingDirectory=/opt/half-hour/flock
 Environment=FLOCK_DB=/var/lib/staya/trips.sqlite

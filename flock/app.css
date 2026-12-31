@@ -20,3 +20,46 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:13px;font-weig
 #votes button{min-width:0;overflow-wrap:anywhere}#plan .line small{line-height:1.5}#plan .line a{font-size:13px;margin:0}#votes{grid-template-columns:repeat(3,minmax(0,1fr))}
 #activities{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}#activities button{font-size:13px;padding:8px}
 @media(max-width:460px){#votes button{font-size:13px}.selectCity{font-size:12px}.selectCity select{font-size:14px}}
+
+.citySearch{margin-top:14px}.citySearch input{background:white;border:1px solid #9eacc7;padding-inline:15px}
+#matches,#choices{display:flex;flex-wrap:wrap;gap:6px}#matches button,#choices button,#toggleVote{background:#edf3ff;border-color:#cddbf7;color:#234997;padding:9px 12px;font-size:14px}
+#matches:not(:empty){margin-top:6px}#toggleVote{margin-top:10px;width:100%}#toggleVote[aria-pressed=true]{background:#d4f3e2;color:#135647;border-color:#9cdbb9}
+#activities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.activity{border:1px solid #dfe7f3;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+.activity>div+div{padding:14px;flex:1;display:flex;flex-direction:column;align-items:start}
+.activity h3{margin:5px 0;line-height:1.25}.activity p{font-size:14px;margin:4px 0 12px}.activity a{margin-top:auto;font-size:13px}
+#activities button{margin-top:10px;width:100%;color:#2245c4;background:#edf2ff}
+
+@media(max-width:500px){#activities{grid-template-columns:1fr}.activity>div+div{padding:16px}}
+
+.aiBox{background:#edf4ff;padding:16px;border-radius:18px;margin:14px 0}.aiBox summary{cursor:pointer;font-weight:750;color:#2444b4}.aiBox small{display:block;margin-bottom:12px}.explain{font-size:13px}
+
+.activity>div+div{display:flex;flex:1 1 auto;min-height:0}.activity .poster{flex:none;width:100%}#activities .activity{display:grid;grid-template-rows:auto 1fr}.aiBox small{overflow-wrap:anywhere}
+
+:root{--navy:#162f49;--action:#2256cd;--sub:#4a6480;--stroke:#d9e4ec;--soft:#edf4fa;--radius:22px}
+body{color:var(--navy);background:#eff4f7;--blue:var(--action)}
+main{max-width:1200px}
+section,dialog{border-radius:var(--radius);box-shadow:0 3px 12px #15375506;border-color:#e0e8ee}
+h1{font-size:clamp(34px,4.4vw,59px);text-wrap:balance}
+button,input,select{border-radius:12px;border-color:var(--stroke);min-height:43px}
+input,select{background:#f8fafc}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #5181e7;outline-offset:2px}
+label,legend{color:var(--sub);font-size:14px}
+.poster{display:block;background-size:408% 414%;aspect-ratio:1.36;background-repeat:no-repeat}
+.sheet0{background-image:url(city0.webp)}
+.sheet1{background-image:url(city1.webp)}
+.sheet2{background-image:url(city2.webp)}
+.sheet3{background-image:url(city3.webp)}
+.sheet4{background-image:url(city4.webp)}
+.sheet5{background-image:url(city5.webp)}
+.pic0{background-position-x:0.32%}.pic1{background-position-x:33.44%}.pic2{background-position-x:66.56%}.pic3{background-position-x:99.68%}
+.band0{background-position-y:1%}.band1{background-position-y:50%}.band2{background-position-y:99%}
+#votes button:nth-child(n){display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:0 0 12px;overflow:hidden;background:white;border:1px solid var(--stroke);text-indent:10px}
+#votes .poster{width:100%;margin-bottom:7px;aspect-ratio:1.75;background-size:408% 512%}
+#votes button:nth-child(n)[aria-pressed=true]{background:#f2f6ff;border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+#votes small,#votes b{padding:0 10px;text-indent:0}#votes b{margin-top:auto;color:var(--blue)}
+.activity .poster{aspect-ratio:1.5;background-size:409% 444%}
+.activity small{color:var(--blue)}.duration small{display:block;margin:6px 0;font-weight:500}
+.deadlines label:first-child{flex:1.38}.deadlines input{padding-inline:5px}.pair input{min-width:0}
+#plan .line{position:relative}.line time{font-size:16px}
+#prefs button,#choices button{min-height:38px}
+@media(max-width:500px){#votes button:nth-child(n){font-size:12px;text-indent:0;text-align:center}#votes small,#votes b{padding:0 3px}#votes .poster{aspect-ratio:1.2;background-size:410% 350%}.activity .poster{aspect-ratio:1.6;background-size:408% 480%}}

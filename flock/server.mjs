@@ -39,18 +39,23 @@ async function assemble(route,city,day,people,ideas){
  concurrent++
  try{
  const events=city===2&&people.some(p=>p.interests?.includes(5))?(await agenda().catch(()=>[])).filter(x=>x.day===day):[]
- return await tool('guide.mjs','build_day',{city,start:route.out[1]+30,end:route.main[0]-30,people:people.map(p=>({interests:prefs(p.interests)})),ideas:ideas.filter(x=>x.city===city),events})
+ return await tool('guide.mjs','build_day',{city,start:route.out[1]+30,end:Math.min(1320,route.main[0]-30),people:people.map(p=>({interests:prefs(p.interests)})),ideas:ideas.filter(x=>x.city===city),events})
  }finally{concurrent--}
 }
-function itinerary(data,city,from,to,walk,ideas=[]){
- const args=[cities[city],data]
- const basic=plan(args,from,to,walk,30)
- if(!basic.out)return basic
- const finish=Math.max(0,...ideas.filter(x=>x.city===city).map(x=>x.at+x.duration))
- const adjusted=plan(args,from,to,Math.max(walk,finish-basic.out[1]-30),30)
- return adjusted.main?adjusted:basic
+import {fit,shiftDay,withReturn} from './window.mjs'
+async function tripData(city,day,to,demo){
+ const delta=Math.floor(to/1440)
+ if(demo&&delta)throw Error('В примере только один день. Для другой даты выбери живой подбор.')
+ const data=demo?snapshot[cities[city]]:await trains(city,day)
+ return delta?withReturn(data,await trains(city,shiftDay(day,delta)),delta):data
 }
+function itinerary(data,city,from,to,walk,ideas,limit){
+ return {...fit(data,from,to,walk,limit,ideas.filter(x=>x.city===city)),name:cities[city]}
+}
+import {setup,enrich} from './agent.mjs'
+const previews=new Map()
 const db=new DatabaseSync(process.env.FLOCK_DB||':memory:')
+setup(db)
 db.exec('CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,body TEXT,expires INTEGER)')
 db.exec('CREATE TABLE IF NOT EXISTS funnel(k TEXT PRIMARY KEY,created INTEGER,joined INTEGER DEFAULT 0,built INTEGER DEFAULT 0,pinned INTEGER DEFAULT 0,edited INTEGER DEFAULT 0,preferences INTEGER DEFAULT 0,failed INTEGER DEFAULT 0,backup INTEGER DEFAULT 0,copied INTEGER DEFAULT 0)')
 function mark(id,step){
@@ -58,10 +63,10 @@ function mark(id,step){
 }
 db.exec('CREATE TABLE IF NOT EXISTS checks(k TEXT PRIMARY KEY,joined INTEGER DEFAULT 0,built INTEGER DEFAULT 0,pinned INTEGER DEFAULT 0)')
 const stats=()=>({...db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned,total(edited) edited,total(preferences) preferences,total(failed) failed,total(backup) backup,total(copied) copied,min(created) since FROM funnel').get(),qa:db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned FROM checks').get()})
-const files={'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
+const files={...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
 const cache=new Map(),rates=new Map()
 let active=0
-setInterval(()=>{rates.clear();db.prepare('DELETE FROM rooms WHERE expires<?').run(Date.now());for(const [k,v] of cache)if(Date.now()-v.at>900000)cache.delete(k)},60000)
+setInterval(()=>{rates.clear();for(const [k,v] of previews)if(Date.now()-v.stamp>900000)previews.delete(k);db.prepare('DELETE FROM ai_cache WHERE expires<?').run(Date.now());db.prepare('DELETE FROM rooms WHERE expires<?').run(Date.now());for(const [k,v] of cache)if(Date.now()-v.at>900000)cache.delete(k)},60000)
 async function trains(i,date){
  const key=i+date
  let hit=cache.get(key)
@@ -88,7 +93,7 @@ createServer(async(req,res)=>{
  if(req.url!=='/go/api'||req.method!=='POST'||req.headers['content-type']!=='application/json')return send({},404)
  let raw=''
  for await(const b of req){raw+=b;if(raw.length>4096)return send({},413)}
- const {op,id,token,name,vote,from,to,day,city,demo,walk,tickets,idea,revision,at,duration,note,interests,test}=JSON.parse(raw)
+ const {op,id,token,name,vote,votes,from,to,day,city,demo,walk,limit=43200,tickets,idea,revision,at,duration,note,interests,test}=JSON.parse(raw)
  const ip=req.headers['x-real-ip']||req.socket.remoteAddress
  rates.set(ip,(rates.get(ip)||0)+1)
  if(rates.get(ip)>140)return send({error:'Слишком много запросов. Подожди минуту.'},429)
@@ -97,30 +102,36 @@ createServer(async(req,res)=>{
  if(op==='options')return send({today,max,cities,atlas,tags,day:moscow(Date.now()+86400000)})
  if(op==='events')return send({events:(await agenda()).filter(e=>e.day===day)})
  if(op==='route'){
- check(valid(city,cities.length-1)&&valid(from,1439)&&valid(to,1439)&&from<to&&valid(walk,720)&&walk>=60&&(demo===true||validDay(day)))
+ check(valid(city,cities.length-1)&&valid(from,1439)&&valid(to,43199)&&from<to&&valid(walk,43200)&&walk>=1&&valid(limit,43200)&&limit>=walk&&(demo===true||validDay(shiftDay(day,Math.floor(to/1440))))&&(demo===true||validDay(day)))
  const shared=typeof id==='string'&&id.length===36?db.prepare('SELECT body FROM rooms WHERE id=? AND expires>?').get(id,Date.now()):null
  const room=shared?JSON.parse(shared.body):null
  const mine=room?.people.find(p=>p.key===createHash('sha256').update(String(token)).digest('hex'))
  const real=mine&&!demo
- if(real)check(room.day===day&&room.walk===walk&&room.people.every(p=>p.from<=from&&p.to>=to))
+ if(real)check(room.day===day&&Math.max(...room.people.map(p=>p.walk??room.walk))===walk&&Math.min(...room.people.map(p=>p.limit??43200))===limit&&Math.max(...room.people.map(p=>p.from))===from&&Math.min(...room.people.map(p=>p.to))===to)
  if(demo===true&&!snapshot[cities[city]])throw Error('Для города доступен только живой поиск.')
  try{
- const data=demo===true?snapshot[cities[city]]:await trains(city,day)
+ const data=await tripData(city,day,to,demo)
  const ideas=room?.ideas||[],people=room?.people.length?room.people:[{interests:prefs(interests)}]
- const route=itinerary(data,city,from,to,walk,ideas)
- const program=await assemble(route,city,demo?'2026-12-26':day,people,ideas)
+ const route=itinerary(data,city,from,to,walk,ideas,limit)
+ let program=await assemble(route,city,demo?'2026-12-26':day,people,ideas)
+ let ai=null
+ if(real&&route.main){
+ ai=await enrich(db,city,day,people,ideas,route,program,ip)
+ if(ai?.program){program=ai.program;delete ai.program}
+ previews.set([id,room.revision,city,from,to].join(':'),{program,ai,stamp:Date.now()})
+ }
  if(real&&room.people.length>1&&program.length)db.prepare('UPDATE funnel SET built=1 WHERE k=? AND joined=1').run(id)
  if(real&&room.people.length>1&&program.length)db.prepare('UPDATE checks SET built=1 WHERE k=? AND joined=1').run(id)
  let alternative=null
  if(!route.main){
  const pairs=[]
  for(const out of data.out)for(const back of data.back){
- if(back[0]-out[1]<walk+60)continue
+ if(back[0]-out[1]<walk+60||back[0]-out[1]>limit+60||ideas.some(x=>x.city===city&&(x.at<out[1]+30||x.at+x.duration>back[0]-30)))continue
  pairs.push({start:out[0],end:back[1],shift:Math.max(0,from-out[0])+Math.max(0,back[1]-to)})
  }
  alternative=pairs.sort((a,b)=>a.shift-b.shift)[0]||null
  }
- return send({route,alternative,program,outUrl:data.outUrl,day:demo===true?'2026-12-26':day})
+ return send({route,alternative,ai,program,outUrl:data.outUrl,day:demo===true?'2026-12-26':day})
  }catch(e){if(real)mark(id,'failed');throw e}
  }
  check(typeof token==='string'&&/^[a-f0-9-]{36}$/.test(token))
@@ -136,15 +147,17 @@ createServer(async(req,res)=>{
  if(!room.people.some(p=>p.key===me))throw Error('Сначала добавь себя в поездку.')
  if(revision!==room.revision)throw Error('План изменился. Обнови страницу перед правкой.')
  if(op==='pin'){
- check(valid(city,cities.length-1)&&valid(from,1439)&&valid(to,1439)&&from<to)
+ check(valid(city,cities.length-1)&&valid(from,1439)&&valid(to,43199)&&from<to)
  const hit=cache.get(city+room.day)
  if(!hit||Date.now()-hit.at>900000)throw Error('Сначала обнови поезда.')
- const data=await hit.data
- const route=itinerary(data,city,from,to,room.walk,room.ideas)
+ check(to===Math.min(...room.people.map(p=>p.to))&&from===Math.max(...room.people.map(p=>p.from)))
+ const data=await tripData(city,room.day,to,false)
+ const route=itinerary(data,city,from,to,Math.max(...room.people.map(p=>p.walk??room.walk)),room.ideas,Math.min(...room.people.map(p=>p.limit??43200)))
  check(route.main&&room.people.every(p=>p.from<=from&&p.to>=to))
- const program=await assemble(route,city,room.day,room.people,room.ideas)
+ const preview=previews.get([id,room.revision,city,from,to].join(':'))
+ const program=preview?.program||await assemble(route,city,room.day,room.people,room.ideas)
  if(db.prepare('SELECT body FROM rooms WHERE id=?').get(key)?.body!==row.body)throw Error('План изменился. Повтори поиск.')
- room.pin={savedRevision:room.revision+1,program,route,city,from,to,day:room.day,outUrl:data.outUrl,stamp:Date.now()}
+ room.pin={ai:preview?.ai,savedRevision:room.revision+1,program,route,city,from,to,day:room.day,outUrl:data.outUrl,stamp:Date.now()}
  }else{
  const existing=room.ideas.find(x=>x.id===idea)
  if(idea&&!existing)throw Error('Идея уже удалена.')
@@ -160,10 +173,12 @@ createServer(async(req,res)=>{
  }else{
  const others=room.people.filter(p=>p.key!==me)
  if(op!=='leave'){
- check(validDay(room.day)&&typeof name==='string'&&/^[\p{L}\d ._-]{1,24}$/u.test(name)&&name.trim()&&valid(from,1439)&&valid(to,1439)&&from<to&&valid(vote,cities.length-1)&&valid(room.walk,720)&&room.walk>=60&&valid(tickets,12))
+ check(validDay(room.day)&&typeof name==='string'&&/^[\p{L}\d ._-]{1,24}$/u.test(name)&&name.trim()&&valid(from,1439)&&valid(to,43199)&&from<to&&valid(vote,cities.length-1)&&valid(walk??room.walk,43200)&&(walk??room.walk)>=1&&valid(limit,43200)&&limit>=(walk??room.walk)&&validDay(shiftDay(room.day,Math.floor(to/1440)))&&valid(tickets,12))
  if(others.length>=12)throw Error('Все 12 мест в группе заняты.')
  if(others.some(p=>p.name.toLowerCase()===name.trim().toLowerCase()))throw Error('Это имя уже занято. Добавь инициал.')
- others.push({interests:prefs(interests),key:me,name:name.trim(),vote,from,to,tickets})
+ const selected=[...new Set(votes??[vote])]
+ check(selected.length>0&&selected.length<=cities.length&&selected.every(i=>valid(i,cities.length-1))&&selected.includes(vote))
+ others.push({walk:walk??room.walk,limit,votes:selected,interests:prefs(interests),key:me,name:name.trim(),vote,from,to,tickets})
  }
  room.people=others
  }
