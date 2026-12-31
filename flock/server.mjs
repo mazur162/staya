@@ -1,3 +1,4 @@
+import {quality,suggestions,searchCatalog} from './catalog.mjs'
 import {byDeadline,alternativesForTime} from './pace.mjs'
 import {recover} from './recover.mjs'
 import {withdrawn,rankOffers} from './replace.mjs'
@@ -107,7 +108,9 @@ function journey(qa){
   const slot=intervals.at(-1).slot-11+i
   return {time:new Date(slot*300000+10800000).toISOString().slice(5,16).replace('T',' '),events:0,users:0,requests:0,results:0,errors:0,...intervals.find(x=>x.slot===slot)}
  }):[]
- return {series,path:companyPath(db,qa),participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
+ const ratio=(a,b)=>counts[b]?Math.round(1000*(counts[a]||0)/counts[b])/10:null
+ const qualityStats={wishPercent:ratio('quality_covered','quality_requested'),walkPercent:ratio('quality_calculated','quality_legs'),localLegs:counts.quality_osm||0,catalogStops:counts.quality_catalog||0,railTimeouts:counts.rail_deadline||0}
+ return {qualityStats,series,path:companyPath(db,qa),participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
 }
 const stats=()=>({journey:journey(0),testJourney:journey(1),...db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned,total(edited) edited,total(preferences) preferences,total(failed) failed,total(backup) backup,total(copied) copied,min(created) since FROM funnel').get(),qa:db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned FROM checks').get()})
 const files={'/go/tickets.css':['tickets.css','text/css'],'/go/tickets.js':['tickets.js','text/javascript'],'/go/consent.css':['consent.css','text/css'],'/go/consent.js':['consent.js','text/javascript'],'/go/volt.js':['volt.js','text/javascript'],...Object.fromEntries(['unbounded-en.woff2','unbounded-ru.woff2'].map(f=>['/go/'+f,[f,'font/woff2']])),'/go/unbounded-LICENSE':['unbounded-LICENSE','text/plain'],'/go/manrope-LICENSE':['manrope-LICENSE','text/plain'],'/go/faces.webp':['faces.webp','image/webp'],'/go/walk.webp':['walk.webp','image/webp'],...Object.fromEntries(['leaflet.js','leaflet.css','map.js','map.css'].map(f=>['/go/'+f,[f,f.endsWith('.js')?'text/javascript':'text/css']])),'/go/volt.webp':['volt.webp','image/webp'],'/go/wolf.svg':['wolf.svg','image/svg+xml'],...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
@@ -222,6 +225,12 @@ const server=createServer(async(req,res)=>{
  const actor=createHash('sha256').update('journey:'+token).digest('hex')
  db.prepare('INSERT INTO journey VALUES(?,?,?,?,?,?,?)').run(Date.now(),typeof key==='string'?key.slice(0,36):'',actor,+qa,step,Date.now()-started,Number.isInteger(rev)?rev:null)
  }
+ if(op==='catalog'){
+  const q=JSON.parse(raw).query
+  check(valid(city,cities.length-1)&&validDay(day)&&typeof q==='string'&&q.length<=70)
+  record('catalog_search')
+  return send({places:searchCatalog(city,q,day)})
+ }
  if(op==='track'){
  const step=JSON.parse(raw).step
  check(['share_open','native_share','join_submit','compare_open','variant_pick','review_open','confirm_attempt','rebuild_start','open','invite_open','input','conflict','ticket_open','ticket_alternatives','map_ready','map_select','map_replace'].includes(step))
@@ -237,6 +246,14 @@ const server=createServer(async(req,res)=>{
  record(action+(ok?'_ok':'_error'))
  if(action==='ask'&&!ok)record('reason_'+failureKind(v.error))
  if(ok){
+ if(action==='ask'&&v.draft?.program){
+  const q=quality(v.draft)
+  record('quality_plan')
+  for(const [key,count] of Object.entries(q))for(let i=0;i<count;i++)record('quality_'+key)
+  if(q.requested&&q.covered===q.requested)record('quality_full')
+  if(v.variants?.length)record('quality_choices')
+  for(const gap of v.draft.gaps||[])record('gap_'+gap.code)
+ }
  const ai=(v.draft||v).ai
  record(action+(!ai||ai.error?'_local':ai.sources?.length?'_ai_web':'_ai'))
  }
@@ -378,7 +395,7 @@ const server=createServer(async(req,res)=>{
  const clockLabel=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
  const windowText=clockLabel(earliest)+'–'+clockLabel(end)+(end>=1440?' (+'+Math.floor(end/1440)+' дн.)':'')
 
- const compareStart=Date.now()
+
  if(candidates.length>1)trains(candidates[1],day).catch(()=>{})
  tick('intent')
  const near=[]
@@ -413,10 +430,10 @@ const server=createServer(async(req,res)=>{
  let timer
  try{
  // Continue fetching in the shared cache so a retry reuses work.
- const left=Math.max(0,14500-(Date.now()-compareStart))
+ const left=Math.max(0,3600-(Date.now()-started))
  if(!left&&!freshRail(city,day)){failed++;continue}
  data=await Promise.race([tripData(city,day,end,false),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('rail timeout')),Math.max(100,left))})])
- }catch{failed++;continue}finally{clearTimeout(timer)}
+  }catch(err){record(err.message==='rail timeout'?'rail_deadline':'rail_unavailable');failed++;continue}finally{clearTimeout(timer)}
  if(!variants.length){
  times.railSource=data.provider||'tutu'
  record('rail_'+times.railSource)
@@ -481,7 +498,7 @@ const server=createServer(async(req,res)=>{
  const travel=x=>x.out[1]-x.out[0]+x.main[1]-x.main[0]
  const distinct=x=>Math.abs(x.out[0]-route.out[0])>=30||Math.abs(x.main[1]-route.main[1])>=30
  const quick=others.slice().sort((a,b)=>Number(distinct(b))-Number(distinct(a))||travel(a)-travel(b)||a.main[1]-b.main[1])[0]
- const late=others.filter(x=>x!==quick).sort((a,b)=>Number(distinct(b))-Number(distinct(a))||b.out[0]-a.out[0]||b.score-a.score)[0]
+ const late=others.filter(x=>x!==quick).sort((a,b)=>Number(distinct(b))-Number(distinct(a))||b.covered-a.covered||b.requested-a.requested||b.out[0]-a.out[0]||b.score-a.score)[0]
  return Promise.all([quick,late].filter(Boolean).map(async pair=>{
  const {score,...times}=pair
  const r={...route,...times}
@@ -585,6 +602,13 @@ const server=createServer(async(req,res)=>{
  if(variants.length){
  const [first,...rest]=variants
  const more=first.more||[]
+ const proposals=[first,...rest,...more]
+ for(const {draft:d} of proposals){
+  for(const gap of d.gaps||[]){
+   gap.options=suggestions(d.city,gap.tag,d.day,d.route.out[1]+30,d.route.main[0]-30,45,null,2).filter(p=>!d.program.some(x=>x.poi===p.id))
+  }
+  d.quality=quality(d)
+ }
  delete first.more
  stage('Сопоставляю варианты для группы')
  tick('done')

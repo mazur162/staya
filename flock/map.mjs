@@ -1,3 +1,4 @@
+import {searchCatalog} from './catalog.mjs'
 import {explain} from './wish.mjs'
 import {atlas} from './guide.mjs'
 import {railway,pathFor,findPlaces,locate} from './travel.mjs'
@@ -20,12 +21,14 @@ export async function mapAction({op,input,source,center,ideas,previews,me,canEdi
  const old=stops[index]
  if(op==='places'){
  if(typeof q!=='string'||q.trim().length<2||q.length>70)throw Error('Введи название или категорию места.')
- const list=await findPlaces(q.trim(),center).catch(()=>null)
+ const live=await findPlaces(q.trim(),center).catch(()=>[])
+ const local=searchCatalog(city,q,day,8).filter(x=>!live.some(y=>y.note===x.name)).map(p=>({note:p.name,address:p.address||'',point:p.point,osmHours:true,slots:p.windows,poi:p.id,photoFile:p.file}))
+ const list=[...live,...local]
  if(!list)throw Error('2ГИС не ответил. Попробуй ещё раз.')
- return {list:list.filter(v=>!stops.some(x=>x.point?.join()===v.point.join())).map(({note,address,point,schedule})=>{
- const windows=hours(schedule,day),key=randomUUID()
- previews.set(key,{stamp:Date.now(),owner:me,city,day,place:{note,address,point,windows}})
- return {note,address,windows,key}
+ return {list:list.filter(v=>!stops.some(x=>x.point?.join()===v.point.join())).map(({note,address,point,schedule,osmHours,slots,poi,photoFile})=>{
+ const windows=osmHours?slots:hours(schedule,day),key=randomUUID()
+ previews.set(key,{stamp:Date.now(),owner:me,city,day,place:{note,address,point,windows,osmHours,poi,photoFile}})
+ return {note,address,windows,key,osmHours}
  })}
  }
  const candidate=previews.get(choice)

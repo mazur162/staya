@@ -6,7 +6,7 @@ function wishPanel(r){
  const summary=changes.length?'<aside style="padding:14px;background:#e8f6ef;color:#193f32;border-radius:16px;margin:12px 0"><b>Изменения в плане</b>'+changes.map(s=>'<div>'+esc(s)+'</div>').join('')+'</aside>':''
  if(!r.gaps?.length)return summary
  const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru|quicktickets\.ru|dmkray\.ru|therails\.cc)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
- return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+(g.local?'<div style="padding:10px 0;border-top:1px solid #e9cdb8"><small>В этом городе · по согласованию</small><div>'+link(g.local.url,g.local.title)+'</div><p>'+esc(g.local.note)+'</p></div>':'')+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
+ return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+(g.local?'<div style="padding:10px 0;border-top:1px solid #e9cdb8"><small>В этом городе · по согласованию</small><div>'+link(g.local.url,g.local.title)+'</div><p>'+esc(g.local.note)+'</p></div>':'')+(g.options?.length?'<details><summary>Другие места · проверьте доступность</summary>'+g.options.map(p=>'<p>'+esc(p.name)+' · '+placeLinks(p)+'<small>'+esc(p.hours||'График неизвестен')+'</small></p>').join('')+'</details>':'')+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
 }
 const fromRasp=url=>typeof url==='string'&&url.startsWith('https://rasp.yandex.ru/')
 const railLabel=url=>fromRasp(url)?'Яндекс Расписания':'Туту'
@@ -1058,7 +1058,32 @@ function downloadDay(r,ideas){
  setTimeout(()=>URL.revokeObjectURL(url),5000)
 }
 
+function placeLinks(p){
+ const id=p.poi||p.id,file=p.photoFile||p.file
+ const map=/^(node|way|relation)\/\d+$/.test(id)?'<a href="https://www.openstreetmap.org/'+id+'" target="_blank" rel="noopener">На карте ↗</a>':''
+ return map+(file?.startsWith('File:')?' · <a href="https://commons.wikimedia.org/wiki/'+encodeURIComponent(file).replace('%3A',':')+'" target="_blank" rel="noopener">Фото и автор ↗</a>':'')
+}
+function addDirectory(el,city,day){
+ const box=document.createElement('details')
+ box.className='venueInfo'
+ box.innerHTML='<summary>Каталог мест · '+esc(cities[city])+'</summary><form><input aria-label="Место или категория" maxlength="70" placeholder="Кафе, музей или название"><button type="submit">Найти</button></form><div></div><small>Обычный график может меняться в праздники. <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></small>'
+ const list=box.querySelector('div'),field=box.querySelector('input')
+ let seq=0
+ const search=async()=>{
+  const n=++seq
+  list.textContent='Ищу в каталоге…'
+  try{
+   const data=await api('catalog',{city,day,query:field.value.trim()})
+   if(n!==seq)return
+   list.innerHTML=data.places.map(p=>'<p><b>'+esc(p.name)+'</b><small>'+esc([p.address,p.hours||'Часы неизвестны'].filter(Boolean).join(' · '))+'</small>'+placeLinks(p)+'</p>').join('')||'Совпадений нет. Попробуйте другое название.'
+  }catch{if(n===seq)list.textContent='Каталог временно недоступен.'}
+ }
+ box.querySelector('form').onsubmit=e=>{e.preventDefault();search()}
+ box.ontoggle=()=>{if(box.open&&!seq)search()}
+ el.append(box)
+}
 function travelInfo(el,r,items){
+ if(!r.demo)addDirectory(el,r.city,r.day)
  if(items.some(x=>x.localWalk)){
   const info=document.createElement('small')
   info.innerHTML='Резервный расчёт по улицам и тропам · 4,3 км/ч. Перекрытия и состояние троп не проверены. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>'
@@ -1169,7 +1194,8 @@ reactAt('dest','think')
 function timingInfo(x){
  let s=Number.isFinite(x.walkMinutes)?(x.localWalk?'По сети OSM ≈ ':'Пешком ')+x.walkMinutes+' мин + 5 мин запаса':x.estimated?'На переход заложено 15 мин · оценка':''
  if(x.backWalk!=null)s+=(s?'<br>':'')+'До вокзала пешком '+x.backWalk+' мин'
- if(x.slot)s+=(s?'<br>':'')+(x.info?'График площадки':x.holiday?'<a href="https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833" target="_blank" rel="noopener">График дворца</a>':'2ГИС · обычный график')+' '+time(x.slot[0])+'–'+time(x.slot[1])
+ if(x.poi)s+=(s?'<br>':'')+placeLinks(x)
+ if(x.slot)s+=(s?'<br>':'')+(x.osmHours?'OSM · обычный график':x.info?'График площадки':x.holiday?'<a href="https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833" target="_blank" rel="noopener">График дворца</a>':'2ГИС · обычный график')+' '+time(x.slot[0])+'–'+time(x.slot[1])
  else if(['Музеи','Еда'].includes(x.tag))s+=(s?'<br>':'')+'Часы работы не подтверждены'
  return s?'<small>'+s+'</small>':''
 }
@@ -1319,7 +1345,10 @@ function voltChoices(line,answer,auto,question,baseline){
  const {c}=x,button=document.createElement('button')
  button.type='button'
  button.setAttribute('aria-pressed',String(c===active))
- button.innerHTML='<span><b>'+esc(key(x))+'</b><small>В пути '+hours(x.travel)+' · в городе '+hours(x.stay)+'</small><small>'+esc(x.match.join(' · ')||'Нет совпадений по отмеченным темам')+'</small></span><span><b>'+(x.unknown.length?'Учтено ':'≈ ')+rub(x.cost)+'</b><small>'+rub(x.total)+' за всех</small><small>'+(x.over?'Сверх лимита '+rub(x.over):c===active?'Открыт ✓':'Открыть →')+'</small></span>'
+ const missed=x.fit.filter(f=>f.miss.length).map(f=>f.who+' — '+f.miss.join(', '))
+ const extra=x.main[1]-current.main[1]
+ const summary=(c===active?'Текущий план':extra?'Возврат на '+Math.abs(extra)+' мин '+(extra>0?'позже':'раньше'):'То же время возврата')+' · '+(missed.length?'Не вошло у '+missed.join(' / '):'Все интересы учтены')
+ button.innerHTML='<span><small>'+esc(summary)+'</small><b>'+esc(key(x))+'</b><small>В пути '+hours(x.travel)+' · в городе '+hours(x.stay)+'</small><small>'+esc(x.match.join(' · ')||'Нет совпадений по отмеченным темам')+'</small></span><span><b>'+(x.unknown.length?'Учтено ':'≈ ')+rub(x.cost)+'</b><small>'+rub(x.total)+' за всех</small><small>'+(x.over?'Сверх лимита '+rub(x.over):c===active?'Открыт ✓':'Открыть →')+'</small></span>'
  button.onclick=()=>{if(c!==active)track('variant_pick');compare.open=false;select(c)}
  grid.append(button)
  }

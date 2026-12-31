@@ -1,3 +1,4 @@
+import {localStop} from './catalog.mjs'
 import {fillWalk,offlinePoint} from './offline-walk.mjs'
 import {matrix,locate,businesses,railway} from './travel.mjs'
 import {atlas} from './guide.mjs'
@@ -98,6 +99,9 @@ export async function schedule(program,ideas,route,city,day,center,priority){
  const point=x.chosen?x.point:row.slice(1).includes(x.note)?await locate(row[0]+', '+x.note,center):null
  nodes.push({x,point,windows:x.windows,manual:true,fixed:true})
  }
+ const centroid=nodes.filter(n=>n.point&&n.x.tag!=='Еда').map(n=>n.point)
+ const near=centroid.length?[0,1].map(k=>centroid.reduce((a,p)=>a+p[k],0)/centroid.length):null
+ for(let i=0;i<nodes.length;i++)nodes[i]=localStop(nodes[i],city,day,route.out[1]+30,route.main[0]-30,near)
  const used=new Set(nodes.map(n=>n.x.note))
  const start=route.out[1]+30,end=Math.min(1320,route.main[0]-30)
  for(const [i,n] of nodes.entries()){
@@ -105,6 +109,10 @@ export async function schedule(program,ideas,route,city,day,center,priority){
  if(n.fixed||!windows||!['Музеи','Еда'].includes(x.tag)||windows.some(([a,b])=>Math.max(a,start)+x.duration<=Math.min(b,end)))continue
  const places=await businesses(x.tag==='Музеи'?'музей':'кафе',center).catch(()=>[])
  const alt=substitute(n,places||[],day,start,end,used)
+ if(!alt&&x.tag==='Еда'&&!x.chosen){
+  const option=localStop({...n,x:{...x,note:'Обед в центре'},windows:null,point:null},city,day,start,end,near)
+  if(option.point&&option.windows?.length)nodes[i]={...option,x:{...option.x,replaced:x.note}}
+ }
  if(alt){nodes[i]={...n,...alt};used.add(alt.x.note)}
  }
  const points=[]

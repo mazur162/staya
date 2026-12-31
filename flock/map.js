@@ -126,7 +126,7 @@ function mountTripMap(el,draftId,replace,undo){
  panel.replaceChildren()
  track('map_replace')
  const input=make('input'),results=make('div'),form=make('div',null,'mapTop')
- input.placeholder='Кафе, музей или название';input.maxLength=70;input.setAttribute('aria-label','Поиск места в 2ГИС')
+ input.placeholder='Кафе, музей или название';input.maxLength=70;input.setAttribute('aria-label','Поиск в 2ГИС и каталоге')
  const search=btn('Найти',async()=>{
  search.disabled=true
  results.textContent='Ищу рядом…'
@@ -146,7 +146,7 @@ function mountTripMap(el,draftId,replace,undo){
  }catch(e){msg.textContent=e.message}finally{delete box.dataset.busy}
  })
  const windows=x.windows?.map(([a,b])=>time(a)+'–'+time(b)).join(', ')
- b.append(make('strong',x.note),make('small',[x.address,windows||(x.windows?'Закрыто':'Часы неизвестны')].filter(Boolean).join(' · ')))
+ b.append(make('strong',x.note),make('small',[x.osmHours?'Каталог OSM':'2ГИС',x.address,windows||(x.windows?'Закрыто':'Часы неизвестны')].filter(Boolean).join(' · ')))
  b.disabled=x.windows?.length===0
  results.append(b)
  }
@@ -154,7 +154,7 @@ function mountTripMap(el,draftId,replace,undo){
  })
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search.click()}}
  form.append(input,search)
- panel.append(make('small','2ГИС · '+(places[index].manual?'Идея друга сохранит своё время. ':'')+'Длительность останется прежней.'),form,results)
+ panel.append(make('small','2ГИС и OpenStreetMap · '+(places[index].manual?'Идея друга сохранит своё время. ':'')+'Длительность останется прежней.'),form,results)
  input.focus()
  }
  }

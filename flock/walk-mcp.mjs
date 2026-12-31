@@ -1,3 +1,4 @@
+import {searchCatalog} from './catalog.mjs'
 import {createInterface} from 'node:readline'
 import {fillWalk} from './offline-walk.mjs'
 import {atlas} from './guide.mjs'
@@ -6,7 +7,12 @@ const tool={name:'walking_matrix',description:'Оценка пеших пере�
 function run({method,params}){
  if(method==='initialize')return {protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'staya-walk',version:'1.0.0'}}
  if(method==='ping')return {}
- if(method==='tools/list')return {tools:[tool]}
+ if(method==='tools/list')return {tools:[tool,{name:'find_places',description:'Места из автономного каталога OSM. Обычные часы работы требуют проверки.',inputSchema:{type:'object',required:['city','query','day'],properties:{city:{type:'string',enum:cities},query:{type:'string',maxLength:70},day:{type:'string',format:'date'}}}}]}
+ if(method==='tools/call'&&params?.name==='find_places'){
+  const {city,query,day}=params.arguments||{},i=cities.indexOf(city)
+  if(i<0||typeof query!=='string'||query.length>70||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day)))return {isError:true,content:[{type:'text',text:'Проверьте город, запрос и дату'}]}
+  return {content:[{type:'text',text:JSON.stringify({places:searchCatalog(i,query,day),source:'© OpenStreetMap contributors https://www.openstreetmap.org/copyright'})}]}
+ }
  if(method!=='tools/call'||params?.name!==tool.name)return
  const {city,points}=params.arguments||{}
  const i=cities.indexOf(city)
