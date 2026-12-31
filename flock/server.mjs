@@ -95,7 +95,7 @@ function journey(qa){
  const intervals=db.prepare(`SELECT CAST(at/300000 AS INTEGER) slot,count(*) events,
  count(distinct actor) users,sum(step IN ('ask_start','route_start')) requests,
  sum(step IN ('ask_ok','route_ok')) results,sum(step IN ('ask_error','route_error')) errors
- FROM journey WHERE qa=? AND at>=(SELECT CAST(max(at)/300000 AS INTEGER)*300000-9300000 FROM journey WHERE qa=?)
+ FROM journey WHERE qa=? AND at>=(SELECT CAST(max(at)/300000 AS INTEGER)*300000-3300000 FROM journey WHERE qa=?)
  GROUP BY 1 ORDER BY 1`).all(qa,qa)
  const series=intervals.length?Array.from({length:12},(_,i)=>{
   const slot=intervals.at(-1).slot-11+i
@@ -145,18 +145,36 @@ async function fetchTimetable(i,date){
   }
  }finally{if(waiting.length)waiting.shift()();else active--}
 }
+// Only confirmed schedules. Keep the original 15 minute TTL across deployments.
+db.exec('CREATE TABLE IF NOT EXISTS rail_cache(k TEXT PRIMARY KEY, at INTEGER, data TEXT)')
+db.prepare('DELETE FROM rail_cache WHERE at<?').run(Date.now()-900000)
+function freshRail(i,date){
+ const key=i+date
+ const local=cache.get(key)
+ if(local&&Date.now()-local.at<=900000)return !!local.ready
+ const row=db.prepare('SELECT at,data FROM rail_cache WHERE k=? AND at>=?').get(key,Date.now()-900000)
+ if(!row)return false
+ cache.set(key,{at:row.at,data:Promise.resolve(JSON.parse(row.data)),ready:true})
+ return true
+}
 async function trains(i,date){
+ freshRail(i,date)
  const key=i+date
  let hit=cache.get(key)
  if(!hit||Date.now()-hit.at>900000){
-  hit={at:Date.now(),data:fetchTimetable(i,date)}
+  hit={at:Date.now(),ready:false,data:fetchTimetable(i,date).then(data=>{
+   hit.ready=true
+   try{db.prepare('INSERT OR REPLACE INTO rail_cache VALUES(?,?,?)').run(key,hit.at,JSON.stringify(data))}catch{}
+   return data
+  })}
   cache.set(key,hit)
  }
- try{return await hit.data}catch{cache.delete(key);throw Error('Не удалось получить расписание Туту. Попробуй позже или выбери другой город.')}
+ try{return await hit.data}catch{if(cache.get(key)===hit)cache.delete(key);throw Error('Не удалось получить расписание Туту. Попробуй позже или выбери другой город.')}
 }
 const valid=(n,m)=>Number.isInteger(n)&&n>=0&&n<=m
 const check=x=>{if(!x)throw Error('Проверь дату, имя и время поездки.')}
-createServer(async(req,res)=>{
+import {simpleIntent,failureKind} from './intent-fast.mjs'
+const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin')
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://spontanno.space; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
@@ -197,6 +215,7 @@ createServer(async(req,res)=>{
  observe=(v,status)=>{try{
  const ok=status===200&&(action==='ask'?v.draft:v.route?.main)
  record(action+(ok?'_ok':'_error'))
+ if(action==='ask'&&!ok)record('reason_'+failureKind(v.error))
  if(ok){
  const ai=(v.draft||v).ai
  record(action+(!ai||ai.error?'_local':ai.sources?.length?'_ai_web':'_ai'))
@@ -224,8 +243,13 @@ createServer(async(req,res)=>{
  const roster=group?.people||[],mine=roster.find(p=>p.key===me)
  safe.friends=roster.map(p=>({votes:(p.votes||[p.vote]).map(i=>cities[i]),interests:prefs(p.interests).map(i=>tags[i]),from:p.from,to:p.to}))
  let fallback=''
- if(context.auto===false&&validDay(safe.day))trains(safe.city,safe.day).catch(()=>{})
- const {patch,explicit}=await consult(db,me,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240))).catch(e=>{
+ const simple=simpleIntent(question,safe,history)
+ const hint=simple||interpret(question,safe)
+ if(!simple&&(hint.explicit||context.auto===false)&&!/[0-9][.\/]|январ|феврал/i.test(question)){
+ const date=hint.patch.day||safe.day
+ if(validDay(date))trains(hint.explicit?hint.patch.city:safe.city,date).catch(()=>{})
+ }
+ const {patch,explicit}=simple||await consult(db,me,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240))).catch(e=>{
  fallback=(e.message.includes('месяц')?'Месячный бюджет ИИ исчерпан.':'Алиса не ответила.')+' План собран по расписанию и простым правилам. Проверь условия.'
  const result=interpret(question,safe)
  const literal=question.toLowerCase().match(/(?:^|\s)(\d{1,2})\s*(янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек)/)
@@ -247,6 +271,7 @@ createServer(async(req,res)=>{
  to:minutes(patch.to||safe.to||'21:00')+1440*(valid(context.offset,29)?context.offset:0),
  walk:patch.minimum||safe.minimum||180,limit:patch.maximum||safe.maximum||43200,
  interests:prefs(patch.interests??context.interests)}
+ for(const i of simple?.ids||[])if(!personal.interests.includes(i))personal.interests.push(i)
  const noTheatre=/без (?:театр|спектакл)|не хочу (?:в )?(?:театр|спектакл)/i.test(question)
  if(noTheatre)personal.interests=personal.interests.filter(i=>i!==5)
  check(personal.from<personal.to&&personal.walk>0&&personal.limit>=personal.walk&&personal.to<=43199)
@@ -256,7 +281,7 @@ createServer(async(req,res)=>{
  if(/музе/i.test(question)&&!/без музе/i.test(question)&&!personal.interests.includes(2))personal.interests.push(2)
  if(/афиш|концерт|мероприят|событи|экскурси/i.test(question)&&!personal.interests.includes(6))personal.interests.push(6)
  const {start,end,low,high,possible}=groupWindow({people:members.map(p=>({from:p.from,to:p.to,walk:p.walk??group?.walk,limit:p.limit??43200}))})
- if(!possible)throw Error('Не хватает общего времени. Сверьте время возврата и длительность прогулки в разделе «Друзья».')
+ if(!possible)throw Error('Не хватает общего времени. '+(low>high?'Минимум в городе больше максимума.':start>=end?'Окна участников не пересекаются.':'Доступно '+(end-start)+' мин. Нужно '+low+' мин в городе, 60 мин запаса и время в поездах.')+' Расширьте интервал или сократите прогулку.')
  if(!validDay(shiftDay(day,Math.floor(end/1440))))throw Error('Дата возвращения выходит за период расписания.')
  const current=new Date(Date.now()+10800000)
  const earliest=day===today?Math.max(start,current.getUTCHours()*60+current.getUTCMinutes()+10):start
@@ -267,23 +292,21 @@ createServer(async(req,res)=>{
  const ranking=cities.map((_,i)=>i).sort((a,b)=>votes[b]-votes[a]||Number(b===suggested)-Number(a===suggested)||Number(b===safe.city)-Number(a===safe.city))
  const waterRank=[...waterfront.keys()].sort((a,b)=>votes[b]-votes[a]||Number(b===suggested&&patch.city!==undefined)-Number(a===suggested&&patch.city!==undefined))
  const candidates=explicit||!auto?[suggested]:water?waterRank.slice(0,4):[...new Set([...ranking.filter(i=>votes[i]),suggested,...ranking])].slice(0,4)
+ // Tie-break only unranked waterfront suggestions within the original shortlist.
+ if(auto&&water&&!explicit&&patch.city===undefined){
+ const warm=new Set(candidates.filter(i=>freshRail(i,day)))
+ candidates.sort((a,b)=>votes[b]-votes[a]||Number(warm.has(b))-Number(warm.has(a)))
+ }
  const near=[]
  let failed=0
  for(const city of candidates){
- const listingTask=listings(city,day,agenda)
+ const listingTask=listings(city,day,agenda).catch(()=>({events:[],failed:true}))
  const weatherTask=forecast(city,day),sunTask=daylight(coordinates[city],day)
  let data
  try{data=await tripData(city,day,end,false)}catch{failed++;continue}
  const ideas=group?.ideas.filter(x=>x.city===city)||[]
  const ordered=ideas.slice().sort((a,b)=>a.at-b.at)
  if(ordered.some((x,i)=>i&&ordered[i-1].at+ordered[i-1].duration>x.at))throw Error('Идеи друзей в городе '+cities[city]+' пересекаются. Разнесите их по времени.')
- const {events:sessions,failed:missingFeeds}=await listingTask
- const sold=sessions.find(x=>(x.available===false||Number.isInteger(x.remaining)&&x.remaining<members.length)&&ideas.some(y=>y.link===x.url))
- if(sold){
- const args={events:sessions,excludedUrl:sold.url,n:members.length,start:earliest,end,day,busy:ideas.filter(y=>y.link!==sold.url).map(({at,duration})=>({at,duration}))}
- const choices=earliest>=end?[]:await tool('guide.mjs','session_alternatives',args).catch(()=>alternatives(args))
- throw Error('Касса не подтверждает места для всей группы на «'+sold.title+'». '+(choices.length?'Проверь другие сеансы в афише: '+choices.map(x=>String(Math.floor(x.at/60)).padStart(2,'0')+':'+String(x.at%60).padStart(2,'0')+' '+x.title).join(', ')+'. ':'')+'Замени идею и пересчитай поездку.')
- }
  let route=itinerary(data,city,earliest,end,low,ideas,high)
  if(!route.main){
  for(const a of data.out)for(const b of data.back){
@@ -293,6 +316,13 @@ createServer(async(req,res)=>{
  near.push({city,from:a[0],to:b[1],delta:Math.max(0,earliest-a[0])+Math.max(0,b[1]-end)})
  }
  continue
+ }
+ const {events:sessions,failed:missingFeeds}=await listingTask
+ const sold=sessions.find(x=>(x.available===false||Number.isInteger(x.remaining)&&x.remaining<members.length)&&ideas.some(y=>y.link===x.url))
+ if(sold){
+ const args={events:sessions,excludedUrl:sold.url,n:members.length,start:earliest,end,day,busy:ideas.filter(y=>y.link!==sold.url).map(({at,duration})=>({at,duration}))}
+ const choices=earliest>=end?[]:await tool('guide.mjs','session_alternatives',args).catch(()=>alternatives(args))
+ throw Error('Касса не подтверждает места для всей группы на «'+sold.title+'». '+(choices.length?'Проверь другие сеансы в афише: '+choices.map(x=>String(Math.floor(x.at/60)).padStart(2,'0')+':'+String(x.at%60).padStart(2,'0')+' '+x.title).join(', ')+'. ':'')+'Замени идею и пересчитай поездку.')
  }
  const events=verified(sessions).filter(e=>!noTheatre||!/(театр|спектакл)/i.test([e.venue,e.category].join(' ')))
  let best=-Infinity
@@ -312,6 +342,8 @@ createServer(async(req,res)=>{
  }
  }
  let program=await assemble(route,city,day,members,ideas,events)
+ const baseProgram=structuredClone(program)
+ const checked=schedule(baseProgram,ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null).catch(()=>null)
  const ai=fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program)
  if(ai?.program){program=ai.program;delete ai.program}
  program=program.filter(x=>!sessions.some(e=>e.available===false&&(e.url===x.link||e.at===x.at&&e.title===x.note)))
@@ -324,7 +356,13 @@ createServer(async(req,res)=>{
  }
  if(noTheatre)program=program.filter(x=>x.tag!==tags[5]&&!x.link?.includes('teatr'))
  if(!program.length&&!ideas.length)continue
- program=await schedule(program,ideas,route,city,day,coordinates[city],waterPlace)
+ const ready=await checked
+ const same=JSON.stringify(program)===JSON.stringify(baseProgram)
+ program=same&&ready?ready:await schedule(program,ideas,route,city,day,coordinates[city],waterPlace)
+ if(!program.length&&ready?.length&&!water&&!noTheatre&&!sessions.some(e=>e.available===false)){
+ program=ready
+ record('schedule_recovered')
+ }
  if(ai?.why)ai.why='Порядок остановок уточнён с учётом доступных данных о дороге и часах работы.'
  if(!program.length&&!ideas.length)continue
  if(water&&auto&&!explicit&&!program.concat(ideas).some(x=>x.note===waterPlace))continue
@@ -553,3 +591,6 @@ createServer(async(req,res)=>{
  response()
  }catch(e){send({error:/^[А-ЯЁ]/.test(e.message)?e.message:'Не получилось сохранить. Проверь поля.'},400)}
 }).listen(Number(process.env.STAYA_PORT)||4265,'127.0.0.1')
+
+// Drain HTTP requests during deployment instead of dropping active searches.
+process.once('SIGTERM',()=>server.close(()=>process.exit(0)))
