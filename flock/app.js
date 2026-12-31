@@ -36,6 +36,10 @@ function group(){
 }
 function draw(){
  const {start,end,votes,leaders,low,high}=group()
+ $('lengthText').textContent='В городе от '+$('walk').value+($('limit').value?' до '+$('limit').value:' · без максимума')+' · изменить'
+ $('groupHint').hidden=!room.people.length
+ $('groupHint').textContent='Сохранённые ответы · '+room.people.length+' чел. · '+time(start)+'–'+time(end)+' · '+(low<=high?'от '+hours(low)+(high<43200?' до '+hours(high):''):'длительности не совпадают')+'. Для изменения своего ответа сохрани его в «Друзьях».'
+ $('tomorrow').hidden=$('weekend').hidden=!!id
  $('count').textContent=room.people.length||''
  $('mode').textContent=id?date(room.day):'Предпросмотр'
  $('people').innerHTML=room.people.map(p=>'<div class="line"><div><b>'+esc(p.name)+(p.mine?' · ты':'')+'</b><small>'+(p.votes||[p.vote]).map(i=>cities[i]).join(', ')+' · '+(p.interests||[]).map(i=>tags[i]).join(', ')+'</small></div>'+time(p.from)+'–'+time(p.to)+'</div>').join('')
@@ -86,6 +90,7 @@ function show(){
  s+='<div class="aiBox"><strong>Чиж · Alice AI Flash</strong><p>'+esc(r.ai.why)+'</p><details><summary>Источники по городу · '+r.ai.sources.length+'</summary><p>Поиск от '+new Date(r.ai.stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Сверь дату, часы работы, сеансы и свободные места у продавца.</p>'+r.ai.sources.map(x=>'<a rel="noopener noreferrer" target="_blank" href="'+encodeURI(x.url).replaceAll('%25','%')+'">'+esc(x.title)+' ↗</a><small>'+esc(x.text)+'</small>').join('')+'</details></div>'
  }
  const row=(t,v)=>'<div class="line"><time>'+time(t)+'</time><div>'+v+'</div></div>'
+ if(r.weather)s+='<p>Прогноз на дату подбора · '+r.weather.low+'…'+r.weather.high+' °C · осадки '+r.weather.rain+'% · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo ↗</a></p>'
  const first=out[1]+30,last=main[0]-30
  s+=row(out[0],station+' вокзал · № '+esc(out[2])+'<small>Прибытие в '+time(out[1])+'</small>')
  let cursor=first
@@ -183,7 +188,7 @@ $('close').onclick=()=>$('invite').close()
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);api('copied').catch(()=>{});$('invite').close();notice('Ссылка скопирована')}catch{$('url').select()}}
 $('leave').onclick=run(async()=>{sync(await api('leave'));$('nick').value='';$('tickets').value=0})
 function pick(i){
- view=i;$('filter').value=''
+ $('destination').value=String(i);view=i;$('filter').value=''
  if(!editing)$('place').value=i
  route=null;epoch++;draw();leisure()
 }
@@ -247,6 +252,14 @@ run(async()=>{
  const opts=await api('options')
  cities=opts.cities;atlas=opts.atlas;tags=opts.tags
  for(let i=3;i<cities.length;i++)places.push([i===16?'Прогулка и мемориал':'Прогулка и музей',atlas[i][1],atlas[i][3],mapLink(i,atlas[i][3])])
+ cities.forEach((name,i)=>$('destination').add(new Option(name,i)))
+ $('sendQ').disabled=false
+ const saturday=new Date(Date.parse(opts.today)+((6-new Date(opts.today).getUTCDay()+7)%7||7)*86400000).toISOString().slice(0,10)
+ function setDay(day){$('day').value=day;$('day').dispatchEvent(new Event('change'))}
+ $('tomorrow').onclick=()=>setDay(opts.day)
+ $('weekend').onclick=()=>setDay(saturday)
+ $('flex').onclick=()=>{$('from').value='00:00';$('to').value='23:59';$('from').dispatchEvent(new Event('change'))}
+ $('destination').onchange=()=>{if($('destination').value!=='')pick(+$('destination').value);else{epoch++;route=null;draw()}}
  $('browse').add(new Option('Выбери город','',false,false));$('browse').options[0].disabled=true
  for(const k of ['city','place','browse'])cities.forEach((name,i)=>$(k).add(new Option(name,i)))
  for(let i=0;i<13;i++)$('tickets').add(new Option(i,i))
@@ -259,7 +272,7 @@ run(async()=>{
 const jump=id=>$(id).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.jump)jump(e.target.dataset.jump)}
 const chatHistory=[]
-let conversationId=0,previousDraft=null
+let conversationId=0
 function bubble(text,who){
  const line=document.createElement('div')
  line.className='bubble '+who
@@ -270,7 +283,7 @@ function bubble(text,who){
 }
 $('clearChat').onclick=()=>{
  $('conversation').replaceChildren()
- chatHistory.length=0;previousDraft=null
+ chatHistory.length=0
  conversationId++
  $('clearChat').hidden=true
  $('question').value=''
@@ -284,30 +297,38 @@ $('examples').onclick=e=>{
 $('chat').onsubmit=async e=>{
  e.preventDefault()
  if(!cities.length||$('sendQ').disabled)return
- const question=$('question').value.trim()
- if(!question)return
+ const question=$('question').value.trim()||'Собери план поездки для всей компании'
+ $('tripError').hidden=true
+ try{validateTimes();if(!$('day').checkValidity()||!$('returnDay').checkValidity())throw Error('Проверь даты поездки.')}catch(err){$('tripError').textContent=err.message;$('tripError').hidden=false;$('bounds').open=true;return}
+ const snapshot=epoch
  const seq=conversationId
  $('question').value=''
  $('sendQ').disabled=true;$('clearChat').hidden=false
+ $('conversation').querySelectorAll('.thinking').forEach(el=>el.remove())
  $('conversation').querySelectorAll('button').forEach(x=>x.remove())
  bubble(question,'user')
  const line=bubble('Алиса подбирает варианты…','thinking')
- const base=previousDraft?.context
- const context=base||{city:view,day:$('day').value,interests,from:$('from').value,to:$('to').value,offset:Math.floor(deadline()/1440),minimum:span('walk'),maximum:span('limit')}
+ const auto=$('destination').value===''
+ const context={auto,city:auto?view:+$('destination').value,day:$('day').value,interests,from:$('from').value,to:$('to').value,offset:Math.floor(deadline()/1440),minimum:span('walk'),maximum:span('limit')}
+ $('sendQ').textContent='Собираю маршрут…'
+ $('loadingState').textContent='Проверяю поезда и занятия на '+date(context.day)+' · '+context.from+'–'+context.to
  const tick=setTimeout(()=>{if(line.isConnected)line.textContent='Сверяю электрички, афишу и время друзей…'},5000)
  try{
  const data=await api('ask',{question,context,history:chatHistory.slice(-2).map(x=>x.slice(0,220))})
  clearTimeout(tick)
  if(seq!==conversationId)return
+ if(epoch!==snapshot)throw Error('Условия изменились во время поиска. Повтори запрос с новыми параметрами.')
  const {draft:r,draftId,ideas,participants,votes,personal,guest}=data
  const {out,main,alt,name,station}=r.route
- previousDraft={context:{city:r.city,day:r.day,from:time(personal.from),to:time(personal.to%1440),offset:Math.floor(personal.to/1440),minimum:personal.walk,maximum:personal.limit,interests:personal.interests}}
+
  chatHistory.push(question,name+' '+date(r.day)+' · '+r.program.map(x=>x.note).join(', '))
  const link=(url,label)=>typeof url==='string'&&/^https:\/\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
  const item=(t,title,info)=>'<div class="step"><time>'+time(t)+'</time><div><b>'+esc(title)+'</b><small>'+info+'</small></div></div>'
  const status=e=>e.available===false?'Мест нет':e.available===true?'Касса показывает свободные места. Проверь количество на группу.':'Остаток мест неизвестен'
  const categories=[...new Set(data.selected.flat())]
  let html='<div class="tripCover poster sheet'+Math.floor(r.city/3)+' band'+r.city%3+' pic0"></div><h3>'+esc(name)+' · '+date(r.day)+'</h3><p>Участников · '+participants+' <br>Голосов за город · '+votes+' · В городе '+hours(main[0]-out[1]-60)+'</p>'
+ if(auto)html+='<p>Автоподбор · '+esc(r.waterPlace||name)+' · выезд с '+time(r.from)+', в Москве до '+time(r.to)+'</p>'
+ if(r.weather)html+='<p class="forecast">'+r.weather.low+'…'+r.weather.high+' °C · вероятность осадков '+r.weather.rain+'% · '+link('https://open-meteo.com/','Open-Meteo')+'</p>'
  if(categories.length)html+='<p>Интересы группы · '+esc(categories.join(', '))+'</p>'
  if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
  if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
@@ -338,6 +359,7 @@ $('chat').onsubmit=async e=>{
  const fresh=!id
  const v=await api('accept',{draftId,test:new URLSearchParams(location.search).get('test')==='1'})
  if(fresh)history.replaceState(null,'','#'+v.id)
+ $('destination').value=String(r.city)
  route=null;sync(v,true);pin.textContent='Сохранено ✓';invite()
  }catch(err){pin.disabled=false;throw err}
  })
@@ -346,10 +368,20 @@ $('chat').onsubmit=async e=>{
  redo.textContent='Уточнить пожелания'
  redo.onclick=()=>{$('question').focus()}
  line.append(redo)
- }catch(err){clearTimeout(tick);line.textContent=err.message||'Не удалось получить ответ.'}
+ }catch(err){
+ clearTimeout(tick)
+ if(seq!==conversationId)return
+ line.textContent=err.message||'Не удалось получить ответ.'
+ if(!$('question').value)$('question').value=question
+ const fix=document.createElement('button')
+ fix.textContent='Изменить город или время'
+ fix.onclick=()=>{$('destination').focus();jump('assistant')}
+ line.append(fix)
+ }
  finally{
  if(!line.classList.contains('itinerary'))line.className='bubble bot'
- $('sendQ').disabled=false
+ $('sendQ').disabled=false;$('sendQ').textContent='Собрать с Алисой';$('loadingState').textContent=''
+ if(seq===conversationId&&line.isConnected)jump('conversation')
  $('conversation').scrollTop=line.offsetTop
  }
 }

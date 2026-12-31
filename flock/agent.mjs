@@ -67,7 +67,7 @@ export async function enrich(db,city,day,people,ideas,route,program,ip){
  return await cached(db,digest(['plan4',args]),900000,async()=>{
  const per=digest([ip,Math.floor(Date.now()/3600000)])
  const n=Number(db.prepare('SELECT data FROM ai_cache WHERE id=?').get(per)?.data||0)
- if(n>=10)throw Error('limit')
+ if(n>=10)throw Error('hour')
  db.prepare('INSERT OR REPLACE INTO ai_cache VALUES(?,?,?)').run(per,String(n+1),Date.now()+3600000)
  const topic=group.flat().includes('Театр')?'спектакли':'события выставки концерты'
  const venue=group.flat().includes('Еда')&&!group.flat().includes('Музеи')?'кафе в центре':atlas[city][3]
@@ -103,7 +103,7 @@ export async function enrich(db,city,day,people,ideas,route,program,ip){
  }
  return {program:arranged,sources:list,why:typeof data.why==='string'?data.why.slice(0,230):'',stamp:Math.min(...sources.map(x=>x.stamp))}
  })
- }catch(e){console.warn('planner',/^(limit|api\d+|empty|length)$/.test(e.message)?e.message:e.name);return {error:e.message==='limit'?'Лимит ИИ исчерпан. Показываю локальную программу.':'Онлайн-подбор недоступен. Показываю локальную программу.'}}
+ }catch(e){console.warn('planner',/^(limit|api\d+|empty|length)$/.test(e.message)?e.message:e.name);return {error:e.message==='hour'?'Достигнут часовой лимит веб-подбора. Поезда и программа доступны без дополнительного поиска.':e.message==='limit'?'Израсходован месячный резерв ИИ. Показываю локальную программу.':'Онлайн-подбор недоступен. Показываю локальную программу.'}}
 }
 
 export async function consult(db,ip,q,context,history){
@@ -145,6 +145,6 @@ export async function consult(db,ip,q,context,history){
  const relative=/послезавтра/.test(text)?2:/завтра/.test(text)?1:/сегодня/.test(text)?0:null
  if(relative!==null)patch.day=new Date(Date.parse(context.today)+relative*86400000).toISOString().slice(0,10)
  else if(typeof v.day==='string'&&/\d+\s*(янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек|[.\/-]\d)/.test(text))patch.day=v.day
- return {answer:v.answer.slice(0,550),patch,explicit:explicit>=0||v.explicitCity===true}
+ return {answer:v.answer.slice(0,550),patch,explicit:explicit>=0}
  }catch(e){throw Error(e.message==='limit'?'Бюджет ИИ на месяц исчерпан. Доступен обычный подбор.':'Алиса не ответила. Попробуй ещё раз или используй форму.')}
 }

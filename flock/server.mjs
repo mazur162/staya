@@ -64,6 +64,23 @@ function mark(id,step){
 db.exec('CREATE TABLE IF NOT EXISTS checks(k TEXT PRIMARY KEY,joined INTEGER DEFAULT 0,built INTEGER DEFAULT 0,pinned INTEGER DEFAULT 0)')
 const stats=()=>({...db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned,total(edited) edited,total(preferences) preferences,total(failed) failed,total(backup) backup,total(copied) copied,min(created) since FROM funnel').get(),qa:db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned FROM checks').get()})
 const files={...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
+const waterfront=new Map([[3,2],[2,4],[17,2],[11,2],[8,2],[15,4],[0,2],[9,4],[16,2],[4,4]])
+const coordinates=[[56.31,38.13],[55.1,38.76],[56.86,35.91],[56.74,37.17],[56.39,38.72],[56.13,40.41],[56.04,35.96],[56.34,37.52],[55.73,36.86],[55.91,36.86],[54.51,36.26],[56.87,37.35],[56.33,36.73],[55.51,36.03],[54.92,37.41],[54.19,37.62],[56.29,37.48],[56.18,36.98]]
+const forecasts=new Map()
+async function forecast(i,day){
+ let hit=forecasts.get(i)
+ if(!hit||Date.now()-hit.at>3600000){
+ const [latitude,longitude]=coordinates[i]
+ hit={at:Date.now(),data:fetch('https://api.open-meteo.com/v1/forecast?latitude='+latitude+'&longitude='+longitude+'&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max&timezone=Europe%2FMoscow&forecast_days=16',{signal:AbortSignal.timeout(3800)}).then(r=>r.json()).then(v=>v.daily).catch(()=>null)}
+ forecasts.set(i,hit)
+ }
+ const d=await hit.data,j=d?.time?.indexOf(day)??-1
+ if(j<0)return null
+ const values=[d.temperature_2m_min?.[j],d.temperature_2m_max?.[j],d.precipitation_probability_max?.[j]]
+ if(!values.every(Number.isFinite))return null
+ const [low,high,rain]=values.map(Math.round)
+ return {low,high,rain}
+}
 const cache=new Map(),rates=new Map()
 let active=0
 setInterval(()=>{rates.clear();for(const [k,v] of previews)if(Date.now()-v.stamp>900000)previews.delete(k);db.prepare('DELETE FROM ai_cache WHERE expires<?').run(Date.now());db.prepare('DELETE FROM rooms WHERE expires<?').run(Date.now());for(const [k,v] of cache)if(Date.now()-v.at>900000)cache.delete(k)},60000)
@@ -113,7 +130,13 @@ createServer(async(req,res)=>{
  if(group&&revision!==group.revision)throw Error('Друзья изменили план. Повтори запрос после обновления.')
  const roster=group?.people||[],mine=roster.find(p=>p.key===me)
  safe.friends=roster.map(p=>({votes:(p.votes||[p.vote]).map(i=>cities[i]),interests:prefs(p.interests).map(i=>tags[i]),from:p.from,to:p.to}))
- const {patch,explicit}=await consult(db,ip,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240)))
+ let fallback=''
+ const {patch,explicit}=await consult(db,ip,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240))).catch(e=>{
+ fallback=e.message.startsWith('Лимит диалога')?'Часовой лимит диалога достигнут. Использую параметры выше.':'Алиса недоступна. Использую параметры выше.'
+ const target=cities.findIndex(name=>question.toLowerCase().includes(name.toLowerCase().replace(/[аья]$/,'')))
+ if(/\d|сегодня|завтра|понедельник|вторник|среду|четверг|пятниц|суббот|воскресен/i.test(question))throw Error(fallback+' Проверь дату и время и нажми «Собрать с Алисой» без текста.')
+ return {patch:target<0?{}:{city:target},explicit:target>=0}
+ })
  if(group&&patch.day&&patch.day!==group.day)throw Error('У группы уже выбрана дата '+group.day+'. Для другой даты открой новую поездку.')
  const day=group?.day||patch.day||safe.day
  if(!validDay(day))throw Error('Нужна дата в ближайшие 30 дней.')
@@ -140,9 +163,14 @@ createServer(async(req,res)=>{
  if(!validDay(shiftDay(day,Math.floor(end/1440))))throw Error('Дата возвращения выходит за период расписания.')
  const current=new Date(Date.now()+10800000)
  const earliest=day===today?Math.max(start,current.getUTCHours()*60+current.getUTCMinutes()+10):start
- const suggested=patch.city??safe.city
+ const water=/у вод|к вод|озер|озёр|набережн|рек[аеуи]|волг[еуа]|пляж/i.test(question)
+ const auto=context.auto!==false
+ const suggested=explicit?patch.city:!auto?safe.city:patch.city??safe.city
+ if(water&&!personal.interests.includes(1))personal.interests.push(1)
  const ranking=cities.map((_,i)=>i).sort((a,b)=>votes[b]-votes[a]||Number(b===suggested)-Number(a===suggested)||Number(b===safe.city)-Number(a===safe.city))
- const candidates=explicit?[suggested]:[...new Set([...(roster.length?ranking.filter(i=>votes[i]):[]),suggested,safe.city,0])].slice(0,3)
+ const waterRank=[...waterfront.keys()].sort((a,b)=>votes[b]-votes[a]||Number(b===suggested&&patch.city!==undefined)-Number(a===suggested&&patch.city!==undefined))
+ const candidates=explicit||!auto?[suggested]:water?waterRank.slice(0,4):[...new Set([...ranking.filter(i=>votes[i]),suggested,...ranking])].slice(0,4)
+ const near=[]
  let failed=0
  for(const city of candidates){
  let data
@@ -153,7 +181,16 @@ createServer(async(req,res)=>{
  const sessions=city===2?(await agenda().catch(()=>[])).filter(x=>x.day===day):[]
  if(sessions.some(x=>x.available===false&&ideas.some(y=>y.link===x.url)))throw Error('В программе есть распроданный сеанс. Проверьте уже купленные билеты или замените его в идеях.')
  let route=itinerary(data,city,earliest,end,low,ideas,high)
- if(!route.main)continue
+ if(!route.main){
+ for(const a of data.out)for(const b of data.back){
+ const minutes=b[0]-a[1]-60
+ if(minutes<low||minutes>high||ordered.some(x=>x.at<a[1]+30||x.at+x.duration>b[0]-30))continue
+ if(day===today&&a[0]<=current.getUTCHours()*60+current.getUTCMinutes()+10)continue
+ near.push({city,from:a[0],to:b[1],delta:Math.max(0,earliest-a[0])+Math.max(0,b[1]-end)})
+ }
+ continue
+ }
+ const weatherTask=forecast(city,day)
  const events=sessions.filter(e=>e.available===true)
  let best=-Infinity
  const allTags=[...new Set(members.flatMap(m=>prefs(m.interests)))]
@@ -172,17 +209,28 @@ createServer(async(req,res)=>{
  }
  }
  let program=await assemble(route,city,day,members,ideas)
- const ai=await enrich(db,city,day,members,ideas,route,program,ip)
+ const ai=fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program,ip)
  if(ai?.program){program=ai.program;delete ai.program}
  program=program.filter(x=>!sessions.some(e=>e.available===false&&(e.url===x.link||e.at===x.at&&e.title===x.note)))
  const stamp=Date.now(),draftId=randomUUID()
+ const waterPlace=water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null
+ if(waterPlace&&!program.concat(ideas).some(x=>x.note===waterPlace)){
+ const slot=program.find(x=>x.tag==='Природа')||program.find(x=>x.tag==='Фото')||program.find(x=>!x.link&&x.tag!=='Еда')
+ if(slot){slot.note=waterPlace;slot.tag='Природа'}
+ else if(!explicit&&auto)continue
+ }
+ const weather=await weatherTask
  const missing=allTags.filter(i=>!program.some(x=>x.tag===tags[i])).map(i=>tags[i])
- const draft={missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,sessions:sessions.slice(0,10)}
+ const draft={weather,waterPlace,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,sessions:sessions.slice(0,10)}
  previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,personal})
  if(mine&&roster.length>=2&&program.length)for(const table of ['funnel','checks'])db.prepare('UPDATE '+table+' SET built=1 WHERE k=? AND joined=1').run(id)
  return send({draft,draftId,ideas,participants:members.length,votes:votes[city],low,high,personal,guest:!!group&&!mine,selected:members.map(x=>prefs(x.interests).map(i=>tags[i]))})
  }
- throw Error(failed===candidates.length?'Туту не вернул расписание. Попробуй ещё раз.':'Не нашлось пары поездов для '+candidates.map(i=>cities[i]).join(', ')+'. Уточни другой город или расширь общее окно.')
+ const clock=t=>String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
+ const when=day.split('-').reverse().join('.')+' с '+clock(earliest)+' до '+clock(end)
+ const best=near.sort((a,b)=>a.delta-b.delta)[0]
+ if(best)throw Error('На '+when+' подходящей пары нет. Ближайший вариант — '+cities[best.city]+', выезд в '+clock(best.from)+', возвращение в '+clock(best.to)+'. Проверьте, подходит ли он всем.')
+ throw Error(failed===candidates.length?'Туту не вернул расписание. Повтори запрос позже.':'На '+when+' не удалось собрать поездку. Проверены города — '+candidates.map(i=>cities[i]).join(', ')+'. Попробуй другую дату или «Любое время».')
  }
  if(op==='options')return send({today,max,cities,atlas,tags,day:moscow(Date.now()+86400000)})
  if(op==='events')return send({events:(await agenda()).filter(e=>e.day===day)})

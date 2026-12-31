@@ -106,3 +106,30 @@ header{padding-bottom:118px}.land{height:121px}.bird{width:92px;bottom:26px}
 .itinerary summary{cursor:pointer;font-weight:750;color:var(--purple);padding:7px 0}
 .itinerary button:first-of-type{background:var(--purple);color:white}.itinerary button{display:inline-block;margin-right:8px}
 @media(max-width:520px){.step{grid-template-columns:55px 1fr}.itinerary h3{font-size:17px}.tripCover{width:72px}.itinerary button{width:100%}}
+
+.skip{position:absolute;left:-9999px}.skip:focus{left:15px;top:12px;z-index:9;background:white;padding:15px}
+header{min-height:168px;padding-block:20px}.bird{width:13%;bottom:25%}header h1{font-size:clamp(32px,4vw,48px)}header p{font-size:15px}header small{display:none}
+#assistant{background:white;padding:22px 26px}#tripFields{display:grid;grid-template-columns:1.42fr 1.12fr .86fr 1.12fr .86fr;gap:12px;margin:16px 0 9px}
+#tripFields input,#tripFields select{min-height:49px;color:var(--navy);font-weight:650;background:#f7f9fd}
+#tripFields .cityOption select{color:#503392;background:#f6f3ff;border-color:#d6c9f6}
+.quick{display:flex;flex-wrap:wrap;gap:7px}.quick button{border:0;min-height:36px;padding:6px 12px;font-size:13px;background:#f0f5fb;color:#315380}
+#bounds summary{cursor:pointer;color:#364e74;font-weight:700;padding:10px 0;font-size:14px}
+#bounds[open]{max-width:540px;padding-bottom:10px}
+#groupHint,#tripError{padding:10px;border-radius:12px;background:#f0f7ff;font-size:14px}
+#tripError{background:#fff0e9;color:#8a351c}
+#chat{margin:5px 0 10px;gap:10px}#question{padding:13px 15px;border-radius:14px;min-height:52px}
+#sendQ{position:static;flex:none;border-radius:14px;width:auto;font-size:16px;height:52px;padding:0 20px}
+#assistant #conversation{scroll-margin-top:76px;max-height:74vh}#assistant #conversation:not(:empty){border-top:1px solid var(--stroke);padding-top:12px}
+#conversation .itinerary{width:100%;max-width:840px}
+#examples{flex-wrap:wrap;gap:6px}#examples button{white-space:normal}#loadingState:not(:empty){display:block;color:var(--purple);font-size:14px}
+@media(max-width:960px){#tripFields{grid-template-columns:1.25fr 1fr 1.25fr 1fr}.cityOption{grid-column:1/-1}}
+@media(max-width:760px){
+header{min-height:0;padding:17px 18px 16px}header div{max-width:63%}header p{font-size:13px}header h1{font-size:25px;margin:0 0 6px}.land{width:43%;height:83%;right:-5%}.bird{right:6%;bottom:28%;width:22%}
+#assistant{padding:15px}#tripFields{grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:9px;margin-top:10px}
+#tripFields label{font-size:13px}#tripFields input{padding-inline:6px}#chat{display:grid;grid-template-columns:1fr;gap:8px}
+#sendQ{width:100%;height:46px}#question{min-height:46px}#examples button,.quick button{font-size:12px;padding:6px 9px}
+}
+@media(max-width:380px){header p{display:none}header{min-height:78px}header h1{font-size:22px}.bird{bottom:14%}#tripFields input{font-size:14px}#assistant{padding:12px}.quick{gap:3px}.quick button{padding:5px 6px}}
+
+@media(min-width:761px){header .bird{width:min(11%,122px);bottom:23%}header{overflow:hidden}}
+#assistant .forecast{background:#ecf6fb;border-radius:12px;padding:10px 12px;color:#204964}

@@ -1,30 +1,37 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Стая · Поездки с друзьями</title><link rel="stylesheet" href="app.css"><link rel="icon" href="bird.svg">
-<main><nav><a href="./"><img src="bird.svg" alt="">стая</a><button id="share">Пригласить друзей ↗</button></nav>
-<header><img class="land" src="sky.svg" alt=""><img class="bird" src="bird.svg" alt="Чиж, ваш проводник"><div><small>Из Москвы · 18 направлений</small><h1>Куда на выходные?</h1><p>Позови друзей, а мы с Алисой подберём места и поезда под ваше расписание.</p></div></header>
-<section id="assistant"><div class="top"><h2><span class="spark">✦</span> Алиса, собери маршрут</h2><button id="clearChat" hidden>Очистить</button></div>
-<div id="conversation" role="log" aria-live="polite"></div>
-<form id="chat"><label for="question" class="sr">Вопрос Алисе</label><input id="question" type="text" maxlength="420" required autocomplete="off" placeholder="Хочется к воде, а к 19:00 уже домой"><button class="primary" id="sendQ" aria-label="Спросить Алису">↑</button></form>
-<div id="examples"><button>Составь план для всей компании</button><button>Хочу музеи и обед</button><button>Гулять не дольше 3 часов</button></div>
-<small>Яндекс получит вопрос, контекст, голоса, интересы и время участников без имён. Не пиши личные данные. Друзьям переписка не видна.</small></section>
+<main><a class="skip" href="#assistant">Перейти к подбору</a><nav><a href="./"><img src="bird.svg" alt="">стая</a><button id="share">Пригласить друзей ↗</button></nav>
+<header><img class="land" src="sky.svg" alt=""><img class="bird" src="bird.svg" alt="Чиж, ваш проводник"><div><small>Из Москвы · 18 направлений</small><h1>Куда на выходные?</h1><p>Выбери дату и время, а направление и план дня доверь Алисе.</p></div></header>
+<section id="assistant"><div class="top"><h2><span class="spark">✦</span> Поездка из Москвы</h2><button id="clearChat" hidden>Очистить</button></div>
+
+<div id="tripFields">
+<label class="cityOption">Куда<select id="destination"><option value="">Пусть Алиса выберет</option></select></label>
+<label>Дата выезда<input form="join" type="date" id="day" required></label>
+<label>Выезд с<input form="join" type="time" id="from" value="08:00" required></label>
+<label>Дата возврата<input form="join" type="date" id="returnDay" required></label>
+<label>В Москве к<input form="join" type="time" id="to" value="21:00" required></label>
+</div>
+<div class="quick"><button id="tomorrow">Завтра</button><button id="weekend">В субботу</button><button id="flex">Любое время</button></div>
+<details id="bounds"><summary id="lengthText">В городе от 3 часов</summary>
+<div class="pair"><label>Минимум<input form="join" id="walk" required value="3:00" maxlength="6" placeholder="Ч:ММ"></label><label>Максимум<input form="join" id="limit" maxlength="6" placeholder="Без лимита"></label></div>
+<small>Например, 2:45 — два часа 45 минут. До станции и обратно добавим ещё по 30 минут.</small></details>
+<div id="groupHint" hidden></div><div id="tripError" role="alert" hidden></div>
+<form id="chat"><label for="question" class="sr">Вопрос Алисе</label><input id="question" type="text" maxlength="420" autocomplete="off" placeholder="Что хочется увидеть? Например, озеро и старый город…"><button class="primary" id="sendQ" disabled>Собрать с Алисой</button></form>
+<div id="examples"><button>Подбери город у воды</button><button>Хочу музеи и обед</button><button>Гулять не дольше 3 часов</button></div>
+<small><span id="loadingState" role="status"></span>Яндекс получит вопрос, контекст, голоса, интересы и время участников без имён. Не пиши личные данные. Друзьям переписка не видна.</small><div id="conversation" role="log" aria-live="polite"></div></section>
 <div class="tabs" aria-label="Разделы поездки"><button data-jump="assistant">✦ Алиса</button><button data-jump="dest">Города</button><button data-jump="crew">Друзья</button><button data-jump="result">Маршрут</button><button data-jump="fun">Досуг</button><button data-jump="friends">Идеи</button></div>
 <div class="layout"><aside id="crew"><section><h2>Кто едет <span id="count"></span></h2>
 <div id="people"></div><p id="common"></p>
 <form id="join"><label>Имя или ник<input required maxlength="24" id="nick" placeholder="Имя или ник"></label>
-<label>Дата выезда<input required type="date" id="day"></label>
-<label>Выехать не раньше<input type="time" required id="from" value="08:00"></label>
-<div class="pair deadlines"><label>Дата возврата<input type="date" required id="returnDay"></label><label>В Москве к<input type="time" required id="to" value="21:00"></label></div>
 <fieldset><legend>Мои голоса · можно несколько</legend><div id="choices"></div></fieldset><label id="ticketCity">Город для отметки билетов<select id="city"></select></label>
 <fieldset><legend>Что тебе интересно?</legend><div id="prefs"></div></fieldset>
-<fieldset class="duration"><legend>Сколько времени в городе?</legend>
-<div class="pair"><label>Минимум<input id="walk" required value="3:00" maxlength="6" placeholder="Ч:ММ"></label><label>Максимум<input id="limit" maxlength="6" placeholder="Без лимита"></label></div>
-<small>Часы и минуты, например 2:45. Дорога до станции и обратно учитывается отдельно.</small></fieldset>
+
 <label id="ticketLabel" hidden>Мои купленные билеты в музей<select id="tickets"></select></label>
 <button class="primary" id="save">Создать поездку</button><button type="button" hidden id="leave">Выйти из поездки</button>
 <p id="privacy">Ник, интересы, время и голос видны по ссылке 30 дней с последнего изменения. Для исследования учитываем этапы поездки без имён и текстов. Дата выезда общая. Учитываем самое раннее возвращение и пересечение длительностей.</p></form>
 </section></aside>
-<article><section id="dest"><div class="top"><h2>Куда поедем?</h2><small id="mode">Предпросмотр</small></div>
-<label class="citySearch">Поиск по 18 городам<input id="filter" autocomplete="off" placeholder="Введи название города" type="search"></label><div id="matches"></div><label class="selectCity">Смотрим<select id="browse"></select></label><button id="toggleVote"></button><div id="votes"></div><p id="why"></p><p class="explain">Для ИИ-подбора выбери город, отметь голос и введи ник. Яндекс получит дату, город, интервалы и интересы без имён и заметок.</p><div id="actions"><button id="live" class="primary">Собрать программу</button><button id="demo">Пример маршрута</button></div></section>
+<article><section id="dest"><div class="top"><h2>Голосование за города</h2><small id="mode">Предпросмотр</small></div>
+<label class="citySearch">Поиск по 18 городам<input id="filter" autocomplete="off" placeholder="Введи название города" type="search"></label><div id="matches"></div><label class="selectCity">Смотрим<select id="browse"></select></label><button id="toggleVote"></button><div id="votes"></div><p id="why"></p><p class="explain">Здесь можно голосовать за несколько городов. Для подбора с Алисой голосовать необязательно.</p><div id="actions"><button id="live" class="primary">Собрать программу</button><button id="demo">Пример маршрута</button></div></section>
 <section id="result"><h2>План поездки</h2><div id="plan"></div><button id="calendar" hidden>Скачать для календаря ↓</button></section>
 <section id="friends"><h2>Идеи друзей</h2><p>Любой участник может дополнять и менять программу.</p><div id="ideas"></div>
 <form id="add"><label>Город<select id="place"></select></label><label>Что делаем?<input id="note" maxlength="100" placeholder="Например, обед в центре" required></label>
