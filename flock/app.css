@@ -96,3 +96,13 @@ label,legend{color:var(--sub);font-size:14px}
 header{padding-bottom:118px}.land{height:121px}.bird{width:92px;bottom:26px}
 }
 @media(max-width:480px){#question::placeholder{font-size:13px}.bubble{max-width:96%;font-size:14px}#assistant .top h2{font-size:17px}}
+
+#conversation{position:relative;max-height:min(67vh,670px)}
+#conversation .itinerary{background:white;border:1px solid #d8dbed;width:min(100%,660px);max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.tripCover{float:right;width:105px;border-radius:14px;margin:0 0 10px 10px}
+.itinerary h3{font-size:22px;letter-spacing:-.6px}.itinerary p{font-size:14px;margin:6px 0 12px}
+.step{display:grid;grid-template-columns:85px 1fr;gap:9px;clear:both;padding:11px 0;border-top:1px solid var(--stroke)}
+#assistant .step small{margin:3px 0 0;font-size:13px}.step time{font-weight:800;color:#284bc5}
+.itinerary summary{cursor:pointer;font-weight:750;color:var(--purple);padding:7px 0}
+.itinerary button:first-of-type{background:var(--purple);color:white}.itinerary button{display:inline-block;margin-right:8px}
+@media(max-width:520px){.step{grid-template-columns:55px 1fr}.itinerary h3{font-size:17px}.tripCover{width:72px}.itinerary button{width:100%}}

@@ -2,11 +2,11 @@
 <title>Стая · Поездки с друзьями</title><link rel="stylesheet" href="app.css"><link rel="icon" href="bird.svg">
 <main><nav><a href="./"><img src="bird.svg" alt="">стая</a><button id="share">Пригласить друзей ↗</button></nav>
 <header><img class="land" src="sky.svg" alt=""><img class="bird" src="bird.svg" alt="Чиж, ваш проводник"><div><small>Из Москвы · 18 направлений</small><h1>Куда на выходные?</h1><p>Позови друзей, а мы с Алисой подберём места и поезда под ваше расписание.</p></div></header>
-<section id="assistant"><div class="top"><h2><span class="spark">✦</span> Алиса, придумай поездку</h2><button id="clearChat" hidden>Очистить</button></div>
+<section id="assistant"><div class="top"><h2><span class="spark">✦</span> Алиса, собери маршрут</h2><button id="clearChat" hidden>Очистить</button></div>
 <div id="conversation" role="log" aria-live="polite"></div>
 <form id="chat"><label for="question" class="sr">Вопрос Алисе</label><input id="question" type="text" maxlength="420" required autocomplete="off" placeholder="Хочется к воде, а к 19:00 уже домой"><button class="primary" id="sendQ" aria-label="Спросить Алису">↑</button></form>
-<div id="examples"><button>Подбери город у воды</button><button>Хочу музеи и обед</button><button>Гулять не дольше 3 часов</button></div>
-<small>Вопрос и контекст диалога получит Яндекс. Не пиши личные данные. Друзьям переписка не видна.</small></section>
+<div id="examples"><button>Составь план для всей компании</button><button>Хочу музеи и обед</button><button>Гулять не дольше 3 часов</button></div>
+<small>Яндекс получит вопрос, контекст, голоса, интересы и время участников без имён. Не пиши личные данные. Друзьям переписка не видна.</small></section>
 <div class="tabs" aria-label="Разделы поездки"><button data-jump="assistant">✦ Алиса</button><button data-jump="dest">Города</button><button data-jump="crew">Друзья</button><button data-jump="result">Маршрут</button><button data-jump="fun">Досуг</button><button data-jump="friends">Идеи</button></div>
 <div class="layout"><aside id="crew"><section><h2>Кто едет <span id="count"></span></h2>
 <div id="people"></div><p id="common"></p>

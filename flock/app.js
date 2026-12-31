@@ -10,7 +10,7 @@ const places=[
 
 function notice(s){$('notice').hidden=false;$('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,4800)}
 async function api(op,data={}){
- const res=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,id,token,revision:room.revision,...data}),signal:AbortSignal.timeout(80000)})
+ const res=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,id,token,revision:room.revision,...data}),signal:AbortSignal.timeout(op==="ask"?130000:80000)})
  const v=await res.json();if(v.error)throw Error(v.error);return v
 }
 const run=fn=>async e=>{e?.preventDefault();try{await fn(e)}catch(err){notice(err.message)}}
@@ -145,7 +145,7 @@ async function leisure(){
  const v=await api('events',{day:$('day').value})
  if(seq!==feedSeq)return
  events=v.events
- $('sessions').innerHTML=events.map((e,i)=>'<div class="line"><div>'+time(e.at)+' · '+esc(e.title)+'<small>'+(e.length?e.length+' мин':'Уточни длительность')+'</small><a href="'+e.url+'" target="_blank" rel="noopener">Выбор мест ↗</a></div><button data-session="'+i+'">В план</button></div>').join('')||'На выбранную дату сеансов с билетной ссылкой не найдено.'
+ $('sessions').innerHTML=events.map((e,i)=>'<div class="line"><div>'+time(e.at)+' · '+esc(e.title)+'<small>'+(e.available===false?'Нет мест · ':e.available===true?'Есть места · ':'Наличие неизвестно · ')+(e.length?e.length+' мин':'Уточни длительность')+'</small><a href="'+e.url+'" target="_blank" rel="noopener">Выбор мест ↗</a></div><button data-session="'+i+'">В план</button></div>').join('')||'На выбранную дату сеансов с билетной ссылкой не найдено.'
  }catch{if(seq===feedSeq)$('sessions').textContent='Афиша не ответила. Проверь время на сайте театра.'}
 }
 function sync(v,init=false){
@@ -259,7 +259,7 @@ run(async()=>{
 const jump=id=>$(id).scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
 document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.jump)jump(e.target.dataset.jump)}
 const chatHistory=[]
-let conversationId=0
+let conversationId=0,previousDraft=null
 function bubble(text,who){
  const line=document.createElement('div')
  line.className='bubble '+who
@@ -270,7 +270,7 @@ function bubble(text,who){
 }
 $('clearChat').onclick=()=>{
  $('conversation').replaceChildren()
- chatHistory.length=0
+ chatHistory.length=0;previousDraft=null
  conversationId++
  $('clearChat').hidden=true
  $('question').value=''
@@ -292,51 +292,65 @@ $('chat').onsubmit=async e=>{
  $('conversation').querySelectorAll('button').forEach(x=>x.remove())
  bubble(question,'user')
  const line=bubble('Алиса подбирает варианты…','thinking')
- const context={city:view,day:$('day').value,interests,from:$('from').value,to:$('to').value,minimum:span('walk'),maximum:span('limit')}
+ const base=previousDraft?.context
+ const context=base||{city:view,day:$('day').value,interests,from:$('from').value,to:$('to').value,offset:Math.floor(deadline()/1440),minimum:span('walk'),maximum:span('limit')}
+ const tick=setTimeout(()=>{if(line.isConnected)line.textContent='Сверяю электрички, афишу и время друзей…'},5000)
  try{
- const {answer,patch}=await api('ask',{question,context,history:chatHistory.slice(-2).map(x=>x.slice(0,220))})
+ const data=await api('ask',{question,context,history:chatHistory.slice(-2).map(x=>x.slice(0,220))})
+ clearTimeout(tick)
  if(seq!==conversationId)return
- chatHistory.push(question,answer)
- line.textContent=answer
- const labels=[]
- if(patch.city!==undefined)labels.push('Голос за город · '+cities[patch.city])
- else if(!selected.length&&Object.keys(patch).length)labels.push('Голос за город · '+cities[view])
- if(patch.interests)labels.push('Интересы · '+(patch.interests.map(i=>tags[i]).join(', ')||'без предпочтений'))
- if(patch.from)labels.push('Выезд с '+patch.from)
- if(patch.to)labels.push('В Москве к '+patch.to)
- if(patch.minimum)labels.push('Минимум '+hours(patch.minimum))
- if(patch.maximum)labels.push(patch.maximum===43200?'Без максимума':'Максимум '+hours(patch.maximum))
- if(labels.length){
- const summary=document.createElement('strong')
- summary.textContent=labels.join('\n')
- line.append(summary)
- const apply=document.createElement('button')
- apply.textContent='Применить к моему ответу'
- apply.onclick=()=>{
- const old={from:$('from').value,to:$('to').value,walk:$('walk').value,limit:$('limit').value}
- if(patch.from)$('from').value=patch.from
- if(patch.to)$('to').value=patch.to
- if(patch.minimum)$('walk').value=hours(patch.minimum)
- if(patch.maximum)$('limit').value=patch.maximum===43200?'':hours(patch.maximum)
- try{validateTimes()}catch(err){
- for(const [k,v] of Object.entries(old))$(k).value=v
- notice(err.message);return
+ const {draft:r,draftId,ideas,participants,votes,personal,guest}=data
+ const {out,main,alt,name,station}=r.route
+ previousDraft={context:{city:r.city,day:r.day,from:time(personal.from),to:time(personal.to%1440),offset:Math.floor(personal.to/1440),minimum:personal.walk,maximum:personal.limit,interests:personal.interests}}
+ chatHistory.push(question,name+' '+date(r.day)+' · '+r.program.map(x=>x.note).join(', '))
+ const link=(url,label)=>typeof url==='string'&&/^https:\/\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
+ const item=(t,title,info)=>'<div class="step"><time>'+time(t)+'</time><div><b>'+esc(title)+'</b><small>'+info+'</small></div></div>'
+ const status=e=>e.available===false?'Мест нет':e.available===true?'Касса показывает свободные места. Проверь количество на группу.':'Остаток мест неизвестен'
+ const categories=[...new Set(data.selected.flat())]
+ let html='<div class="tripCover poster sheet'+Math.floor(r.city/3)+' band'+r.city%3+' pic0"></div><h3>'+esc(name)+' · '+date(r.day)+'</h3><p>Участников · '+participants+' <br>Голосов за город · '+votes+' · В городе '+hours(main[0]-out[1]-60)+'</p>'
+ if(categories.length)html+='<p>Интересы группы · '+esc(categories.join(', '))+'</p>'
+ if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
+ if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
+ html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,'Туту'))
+ const items=[...ideas,...r.program].sort((a,b)=>a.at-b.at)
+ for(const x of items){
+ const e=r.sessions.find(a=>a.url===x.link)
+ html+=item(x.at,x.note,'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||mapLink(r.city,x.note),x.link?'Касса':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
  }
- if(patch.interests)interests=patch.interests
- const city=patch.city??view
- if((patch.city!==undefined||!selected.length)&&!selected.includes(city))selected.push(city)
- pick(city)
- apply.remove()
- summary.textContent='Применено в форме. Проверь и сохрани свой ответ.'
- jump('crew')
+ if(!items.length)html+='<p>Для занятия слишком мало времени. Можно увеличить длительность прогулки.</p>'
+ html+=item(main[0]-30,'Выход к станции','30 минут на дорогу')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,'Туту'))
+ html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
+ if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
+ if(!r.sessions.length)html+='<small>Касса не подтвердила доступные сеансы на эту дату. Места и часы работы проверь у площадки.</small>'
+ if(r.sessions.length){
+ html+='<details><summary>Афиша и билеты · '+r.sessions.length+'</summary>'+r.sessions.map(x=>'<p>'+time(x.at)+' · '+link(x.url,x.title)+'<br>'+status(x)+(x.checked?' · '+new Date(x.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}):'')+'</p>').join('')+'</details>'
  }
- line.append(apply)
- }
- }catch(err){line.textContent=err.message||'Не удалось получить ответ.'}
+ if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
+ html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
+ line.innerHTML=html
+ line.className='bubble itinerary'
+ const pin=document.createElement('button')
+ pin.textContent=guest?'Добавить себя в группу':id?'Сохранить для всех':'Сохранить и пригласить друзей'
+ pin.onclick=run(async()=>{
+ if(guest){jump('crew');return}
+ pin.disabled=true
+ try{
+ const fresh=!id
+ const v=await api('accept',{draftId,test:new URLSearchParams(location.search).get('test')==='1'})
+ if(fresh)history.replaceState(null,'','#'+v.id)
+ route=null;sync(v,true);pin.textContent='Сохранено ✓';invite()
+ }catch(err){pin.disabled=false;throw err}
+ })
+ line.append(pin)
+ const redo=document.createElement('button')
+ redo.textContent='Уточнить пожелания'
+ redo.onclick=()=>{$('question').focus()}
+ line.append(redo)
+ }catch(err){clearTimeout(tick);line.textContent=err.message||'Не удалось получить ответ.'}
  finally{
- line.className='bubble bot'
+ if(!line.classList.contains('itinerary'))line.className='bubble bot'
  $('sendQ').disabled=false
- $('conversation').scrollTop=$('conversation').scrollHeight
+ $('conversation').scrollTop=line.offsetTop
  }
 }
 $('calendar').onclick=()=>{
