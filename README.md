@@ -138,3 +138,5 @@ node flock/server.mjs
 cd flock
 for file in *.test.mjs; do node "$file" || exit 1; done
 ```
+
+[Как Стая выдержала 10 одновременных запросов к Вольту](docs/performance.md)

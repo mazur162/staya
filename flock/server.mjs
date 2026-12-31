@@ -49,14 +49,10 @@ const read=f=>readFileSync(new URL(f,import.meta.url))
 const snapshot={...JSON.parse(read('../example.json')),...JSON.parse(read('../destinations.json')).data}
 const cities=atlas.map(x=>x[0])
 const prefs=x=>Array.isArray(x)?[...new Set(x.filter(i=>Number.isInteger(i)&&i>=0&&i<tags.length))]:[]
-let concurrent=0
-async function assemble(route,city,day,people,ideas,events=[]){
+// guide.mjs exposes the same builder via MCP. No child process per HTTP request.
+function assemble(route,city,day,people,ideas,events=[]){
  if(!route.main)return []
- if(concurrent>=5)throw Error('Сервис занят, повтори через минуту.')
- concurrent++
- try{
- return await tool('guide.mjs','build_day',{city,day,start:route.out[1]+30,end:Math.min(1320,route.main[0]-30),people:people.map(p=>({interests:prefs(p.interests)})),ideas:ideas.filter(x=>x.city===city),events})
- }finally{concurrent--}
+ return build({city,day,start:route.out[1]+30,end:Math.min(1320,route.main[0]-30),people:people.map(p=>({interests:prefs(p.interests)})),ideas:ideas.filter(x=>x.city===city),events})
 }
 import {fit,shiftDay,withReturn} from './window.mjs'
 async function tripData(city,day,to,demo){
@@ -424,7 +420,10 @@ const server=createServer(async(req,res)=>{
  for(const [tag,index] of [[0,1],[1,2],[2,3],[4,4]])if(wants.has(tag)&&row[index])tasks.push(locate(row[0]+', '+row[index],center))
  void Promise.allSettled(tasks)
  }
- const listingTask=listings(city,day,agenda,group?.ideas.some(x=>x.city===city&&x.link)?undefined:started+2950).catch(()=>({events:[],failed:true}))
+ const ticketPlan=group?.ideas.some(x=>x.city===city&&x.link)
+ const wantsShows=members.some(p=>p.interests.includes(6)||(!noTheatre&&p.interests.includes(5)))||/сеанс|билет|афиш|концерт|фестивал|экскурс/i.test(question)
+ const feedTime=ticketPlan?undefined:started+(wantsShows?2950:850)
+ const listingTask=listings(city,day,agenda,feedTime).catch(()=>({events:[],failed:true}))
  const weatherTask=forecast(city,day),sunTask=daylight(coordinates[city],day)
  let data
  let timer
@@ -439,7 +438,10 @@ const server=createServer(async(req,res)=>{
  record('rail_'+times.railSource)
  }
  tick('rail')
- const {events:sessions,failed:missingFeeds}=await listingTask
+ let feeds=await listingTask
+ // If trains took longer than the optional feed, collect any completed cached results.
+ if(feeds.failed&&feedTime&&Date.now()>feedTime+50)feeds=await listings(city,day,agenda,Date.now()+10).catch(()=>feeds)
+ const {events:sessions,failed:missingFeeds}=feeds
  tick('feeds')
  const partySize=team.length
  const original=group?.ideas.filter(x=>x.city===city)||[]
@@ -464,7 +466,7 @@ const server=createServer(async(req,res)=>{
  const events=verified(sessions).filter(e=>!globalThis.StayaTickets.short(e,members.length)).filter(e=>!noTheatre||!/(театр|спектакл)/i.test([e.venue,e.category].join(' ')))
  rankOffers(events,removed,members)
  const pairs=[]
- let best=-Infinity
+ let best=-Infinity,winningProgram
  const allTags=[...new Set(members.flatMap(m=>prefs(m.interests)))]
  // Reserve time for walking between requested activities before tie-breaking on trip length.
  const desired=allTags.filter(t=>t<=4||t===6)
@@ -477,17 +479,17 @@ const server=createServer(async(req,res)=>{
  const stop=Math.min(main[0]-30,1320)
  const trial=build({city,day,start:out[1]+30,end:stop,people:members,ideas,events})
  const alt=backs.filter(x=>x[0]>=main[0]+15&&x[2]!==main[2]).at(-1)||null
- const included=new Set(trial.map(x=>tags.indexOf(x.tag)))
+ const included=new Set(trial.concat(ideas).map(x=>tags.indexOf(x.tag)))
  const covered=members.filter(p=>p.interests?.some(t=>included.has(t))).length
  const requested=allTags.filter(t=>included.has(t)).length
  const shortfall=Math.max(0,targetStay-(stop-out[1]-30))
  const score=covered*100+requested*15-Math.min(9,shortfall*.22)+(alt?6:0)+(included.has(5)?10:0)-(main[0]-out[1]-60-low)/1200-out[1]/5000
- pairs.push({out,main,alt,score,stay:main[0]-out[1]-60})
- if(score>best){best=score;route={...route,out,main,alt,stay:main[0]-out[1]-60}}
+ pairs.push({out,main,alt,score,covered,requested,stay:main[0]-out[1]-60})
+ if(score>best){best=score;winningProgram=trial;route={...route,out,main,alt,stay:main[0]-out[1]-60}}
  }
  }
  stage('Собираю день по интересам друзей')
- let program=await assemble(route,city,day,members,ideas,events)
+ let program=winningProgram??assemble(route,city,day,members,ideas,events)
  if(!variants.length)stage('Есть поезда · '+clockLabel(route.out[0])+'–'+clockLabel(route.main[1]))
  tick('build')
  const baseProgram=structuredClone(program)
@@ -497,10 +499,11 @@ const server=createServer(async(req,res)=>{
  const others=pairs.filter(x=>x.out[0]!==route.out[0]||x.main[1]!==route.main[1])
  const travel=x=>x.out[1]-x.out[0]+x.main[1]-x.main[0]
  const distinct=x=>Math.abs(x.out[0]-route.out[0])>=30||Math.abs(x.main[1]-route.main[1])>=30
- const quick=others.slice().sort((a,b)=>Number(distinct(b))-Number(distinct(a))||travel(a)-travel(b)||a.main[1]-b.main[1])[0]
+ // Keep friends' requested stops ahead of marginal train-time savings.
+ const quick=others.slice().sort((a,b)=>Number(distinct(b))-Number(distinct(a))||b.covered-a.covered||b.requested-a.requested||travel(a)-travel(b)||a.main[1]-b.main[1])[0]
  const late=others.filter(x=>x!==quick).sort((a,b)=>Number(distinct(b))-Number(distinct(a))||b.covered-a.covered||b.requested-a.requested||b.out[0]-a.out[0]||b.score-a.score)[0]
  return Promise.all([quick,late].filter(Boolean).map(async pair=>{
- const {score,...times}=pair
+ const {score,covered,requested,...times}=pair
  const r={...route,...times}
  const stops=build({city,day,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events})
  .filter(x=>!noTheatre||x.tag!==tags[5])
@@ -508,13 +511,13 @@ const server=createServer(async(req,res)=>{
  const slot=stops.find(x=>x.tag==='Природа')||stops.find(x=>!x.link&&x.tag!=='Еда')
  if(slot){slot.note=waterPlace;slot.tag='Природа'}
  }
- const plan=await schedule(stops.map(x=>({...x,wanted:allTags.includes(tags.indexOf(x.tag))})),ideas,r,city,day,coordinates[city],waterPlace)
+ const plan=await schedule(stops.map(x=>({...x,wanted:allTags.includes(tags.indexOf(x.tag))})),ideas,r,city,day,coordinates[city],waterPlace,members)
  if(!plan.length||waterPlace&&!plan.concat(ideas).some(x=>x.note===waterPlace))return
  return {r,plan}
  }).map(p=>p.catch(()=>null)))
  })()
  const prefer=plan=>plan.map(x=>({...x,wanted:allTags.includes(tags.indexOf(x.tag))}))
- const checked=schedule(prefer(baseProgram),ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null).catch(()=>null)
+ const checked=schedule(prefer(baseProgram),ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null,members).catch(()=>null)
  if(!variants.length&&!fallback)stage('Вольт уточняет программу')
  const aiJob=variants.length||fallback?null:enrich(db,city,day,members,ideas,route,program,sources)
  const ready=await checked
@@ -527,7 +530,9 @@ const server=createServer(async(req,res)=>{
  res.write(JSON.stringify({preview:{name:cities[city],day,out:route.out,back:route.main,items:stops.concat(ideas).sort((a,b)=>a.at-b.at).map(x=>({at:x.at,note:x.note,duration:x.duration}))}})+'\n')
  }
  if(ready?.length&&ready.every(x=>x.at>=route.out[1]&&x.at+x.duration<=route.main[0]))announce(ready)
- const ai=fallback?{error:fallback}:aiJob?await byDeadline(aiJob,started+4020,{error:'ИИ не успел уточнить программу. Маршрут рассчитан по расписанию и интересам друзей.'}):null
+ const sharedAI=fallback?{error:fallback}:aiJob?await byDeadline(aiJob,started+4020,{error:'ИИ не успел уточнить программу. Маршрут рассчитан по расписанию и интересам друзей.'}):null
+ // Multiple requests may share a pending model result. Mutate only this copy.
+ const ai=sharedAI?structuredClone(sharedAI):null
  tick('ai')
  if(ai?.program){
  if(!ready?.length||Date.now()-started<3200)program=ai.program
@@ -546,11 +551,11 @@ const server=createServer(async(req,res)=>{
  stage('Проверяю переходы и часы работы')
  const same=JSON.stringify(program)===JSON.stringify(baseProgram)
  const coverage=plan=>{
- const interests=new Set(plan.map(x=>tags.indexOf(x.tag)))
+ const interests=new Set(plan.concat(ideas).map(x=>tags.indexOf(x.tag)))
  return members.filter(p=>p.interests?.some(t=>interests.has(t))).length*100+allTags.filter(t=>interests.has(t)).length
  }
  try{
- program=same&&ready?ready:await schedule(prefer(program),ideas,route,city,day,coordinates[city],waterPlace)
+ program=same&&ready?ready:await schedule(prefer(program),ideas,route,city,day,coordinates[city],waterPlace,members)
  }catch(error){
  if(error.code!=='FIXED_CONFLICT')throw error
  if(ready?.length&&(!waterPlace||ready.some(x=>x.note===waterPlace)))program=ready
@@ -558,7 +563,7 @@ const server=createServer(async(req,res)=>{
  stage('Перепроверяю дорогу до сеанса и другие поезда')
  const retry=await recover({route,pairs,events,ideas,program,
  build:(r,offers)=>build({city,day,start:r.out[1]+30,end:Math.min(1320,r.main[0]-30),people:members,ideas,events:offers}),
- check:(p,locked,r)=>schedule(prefer(p),locked,r,city,day,coordinates[city],waterPlace)})
+ check:(p,locked,r)=>schedule(prefer(p),locked,r,city,day,coordinates[city],waterPlace,members)})
  if(!retry)throw error
  route=retry.route
  program=retry.program
@@ -568,13 +573,25 @@ const server=createServer(async(req,res)=>{
  program=ready
  record('schedule_recovered')
  }
- if(ai?.why)ai.why='Порядок остановок уточнён с учётом доступных данных о дороге и часах работы.'
  if(!program.length&&!ideas.length)continue
  if(water&&auto&&!explicit&&!program.concat(ideas).some(x=>x.note===waterPlace))continue
  const routedStops=program
  tick('walk')
  announce(program); const weather=await byDeadline(weatherTask,started+4250,null)
- const missing=allTags.filter(i=>!program.some(x=>x.tag===tags[i])).map(i=>tags[i])
+ const actualTags=new Set([...program,...ideas].map(x=>x.tag))
+ const missing=allTags.filter(i=>!actualTags.has(tags[i])).map(i=>tags[i])
+ if(ai&&!ai.error){
+  const asked=members.filter(p=>p.interests.length)
+  const served=asked.filter(p=>p.interests.some(i=>actualTags.has(tags[i]))).length
+  const matched=allTags.map(i=>tags[i]).filter(t=>actualTags.has(t))
+  const why=[]
+  if(asked.length>1)why.push('Есть занятие по интересам для '+served+' из '+asked.length+' участников с пожеланиями.')
+  if(matched.length)why.push('В плане: '+matched.join(', ').toLowerCase()+'.')
+  const until=Math.min(end,windows.find(([a,b])=>a<=route.out[0]&&b>=route.main[1])?.[1]??end)
+  const margin=until-route.main[1]
+  why.push(margin>0?'До ограничения по возврату остаётся '+margin+' мин.':'Возвращение без запаса по времени.')
+  ai.why=why.join(' ')
+ }
  const draft={withdrawn:removed.map(x=>x.note),budget,sun:await byDeadline(sunTask,started+4320,null),weather,waterPlace:program.concat(ideas).some(x=>x.note===waterPlace)?waterPlace:null,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,missingFeeds,sessions:sessions.filter(x=>x.at==null||x.at>=route.out[1]+30&&x.at+(x.length||0)<=route.main[0]-30).slice(0,20)}
  if(city===2&&allTags.includes(5)&&missing.includes('Театр')){
  const options=await byDeadline(agenda().catch(()=>[]),started+4170,[])

@@ -27,6 +27,14 @@ try{
  assert.ok(draft.program.every(x=>x.at>=draft.route.out[1]&&x.at+x.duration<=draft.route.main[0]))
  }
  assert.equal(result.draft.route.main[1],1140)
+ // Independent browsers on the same network, same trains and simultaneous arrival.
+ const batch=await Promise.all(Array.from({length:10},()=>call({...request,token:randomUUID()})))
+ assert.equal(new Set(batch.map(x=>x.draftId)).size,10)
+ for(const result of batch){
+  assert.ok(result.draft?.program.length,result.error)
+  assert.ok(result.draft.route.main[1]<=1260)
+  assert.ok(result.draft.program.every(x=>x.tag!=='Театр'))
+ }
  const impossible=await call({...request,question:'Тверь, выезд в 18:00, вернуться до 19:00'})
  assert.match(impossible.error,/Доступно 60 мин/)
  assert.equal(db.prepare("select count(*) n from journey where qa=1 and step='reason_constraints'").get().n,1)

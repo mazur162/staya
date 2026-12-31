@@ -1,7 +1,7 @@
 import {localStop} from './catalog.mjs'
 import {fillWalk,offlinePoint} from './offline-walk.mjs'
 import {matrix,locate,businesses,railway} from './travel.mjs'
-import {atlas} from './guide.mjs'
+import {atlas,tags} from './guide.mjs'
 const mins=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?Number(t.slice(0,2))*60+Number(t.slice(3)):t==='24:00'?1440:NaN
 export function hours(schedule,day){
  if(!schedule)return null
@@ -36,14 +36,19 @@ async function stop(x,row,center,day){
  }
  return {x,point:food?null:await locate(row[0]+', '+title,center)}
 }
-export function arrange(nodes,dist,start,end,priority,station){
+export function arrange(nodes,dist,start,end,priority,station,people=[]){
  let best=-Infinity,answer=[]
  const fixed=nodes.filter(n=>n.fixed).sort((a,b)=>a.x.at-b.x.at)
  const free=nodes.filter(n=>!n.fixed).slice(0,6)
  function visit(left,j,prev,t,score,path){
  const back=dist?.[prev?.index]?.[station]
  const backWalk=Number.isFinite(back)?Math.ceil(back/60):null
- const total=score-(backWalk??0)
+ // Prefer covering each friend once before adding another stop for the same person.
+ let reach=0
+ if(people.length>1&&j===fixed.length){
+  for(const p of people)if(path.some(n=>p.interests?.includes(tags.indexOf(n.value.tag))))reach++
+ }
+ const total=score-(backWalk??0)+reach*50000
  if(j===fixed.length&&total>best&&(!path.length||t<=end+30-Math.max(30,(backWalk??0)+10))){
  best=total;answer=path.slice()
  if(path.length&&backWalk!==null){
@@ -66,7 +71,7 @@ export function arrange(nodes,dist,start,end,priority,station){
  if(!n.fixed&&(at+x.duration>end||x.tag==='Еда'&&!x.flexMeal&&at>900||x.tag==='Музеи'&&!n.windows&&at>960))continue
  if(!n.fixed&&fixed[j]&&at+x.duration>fixed[j].x.at)continue
  const value={...x,localWalk:!!dist?.local?.has(prev?.index+","+n.index),point:n.point,backWalk:undefined,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
- visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?30000:0)+(x.wanted&&!n.manual?6000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
+ visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?50000*(people.length+1):0)+(x.wanted&&!n.manual?6000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
  }
  }
  visit(free,0,station==null?null:{index:station},start,0,[])
@@ -91,14 +96,15 @@ export function substitute(n,places,day,start,end,used){
  }
  return options[0]
 }
-export async function schedule(program,ideas,route,city,day,center,priority){
+export async function schedule(program,ideas,route,city,day,center,priority,people=[]){
  const row=atlas[city]
  const rail=railway(row[0],center)
  const nodes=await Promise.all(program.map(async x=>({...await stop(x,row,center,day),fixed:!!x.link})))
- for(const x of ideas.filter(x=>x.city===city)){
+ const fixedNodes=await Promise.all(ideas.filter(x=>x.city===city).map(async x=>{
  const point=x.chosen?x.point:row.slice(1).includes(x.note)?await locate(row[0]+', '+x.note,center):null
- nodes.push({x,point,windows:x.windows,manual:true,fixed:true})
- }
+ return {x,point,windows:x.windows,manual:true,fixed:true}
+ }))
+ nodes.push(...fixedNodes)
  const centroid=nodes.filter(n=>n.point&&n.x.tag!=='Еда').map(n=>n.point)
  const near=centroid.length?[0,1].map(k=>centroid.reduce((a,p)=>a+p[k],0)/centroid.length):null
  for(let i=0;i<nodes.length;i++)nodes[i]=localStop(nodes[i],city,day,route.out[1]+30,route.main[0]-30,near)
@@ -122,7 +128,7 @@ export async function schedule(program,ideas,route,city,day,center,priority){
  }
  const base=await rail,station=base?points.push(base)-1:null
  const dist=fillWalk(city,points,await matrix(points))
- const ordered=arrange(nodes,dist,route.out[1]+30,Math.min(1320,route.main[0]-30),priority,station)
+ const ordered=arrange(nodes,dist,route.out[1]+30,Math.min(1320,route.main[0]-30),priority,station,people)
  Object.defineProperty(ordered,'checks',{value:nodes.filter(n=>!n.manual).map(({x,windows,source})=>({tag:x.tag,note:x.note,duration:x.duration,windows,source:source||(city===2&&x.note===row[3]&&day.startsWith('2027-01-')?'музея':undefined)}))})
  return ordered
 }

@@ -22,3 +22,9 @@ assert.match(gap.why,/18:30.*15:32/)
 const museum=explain({...base,city:16},['Музеи'],[],[],[],3).gaps[0]
 assert.equal(museum.code,'catalog')
 assert.match(museum.local.note,/11:57–15:02/)
+// A repeated route must never reuse an online override, even with reversed inputs.
+const second=fillWalk(16,p,null)
+const reverse=fillWalk(16,[...p].reverse(),null)
+for(let i=0;i<3;i++)for(let j=0;j<3;j++)assert.equal(second[i][j],reverse[2-i][2-j])
+assert.equal(fillWalk(16,p,[[0,7]])[0][1],7)
+assert.equal(fillWalk(16,p,null)[0][1],second[0][1])
