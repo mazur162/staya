@@ -1,6 +1,6 @@
 const seenPlans=new Set()
 function observePlan(){
- const bounds=$('plan').getBoundingClientRect()
+ const bounds=($('decision').hidden?$('plan'):$('decision')).getBoundingClientRect()
  if(bounds.top>innerHeight-45||bounds.bottom<document.querySelector('main>nav').offsetHeight+45||!bounds.height)return
  const key=id+'/'+room.planVersion
  if(!id||!room.planVersion||route||!room.people.some(p=>p.mine)||document.hidden||$('result').hidden||$('result').closest('[hidden]')||seenPlans.has(key))return
@@ -16,10 +16,10 @@ function agreementPanel(){
  document.querySelector('[data-jump="result"]').textContent='План'
  if(!mine||!room.pin||room.people.length<2)return
  open.hidden=false
- open.onclick=()=>{route=null;show();jump('result')}
+ open.onclick=()=>{track('review_open');route=null;show();jump('result')}
  if(!version){
  open.textContent='Ответы изменились · пересобрать план →'
- open.onclick=()=>{jump('assistant');pick(room.pin.city);$('chat').requestSubmit()}
+ open.onclick=()=>{track('rebuild_start');jump('assistant');pick(room.pin.city);$('chat').requestSubmit()}
  return
  }
  const agreed=room.people.filter(p=>p.confirmed)
@@ -49,6 +49,7 @@ function agreementPanel(){
  button.onclick=run(async()=>{
  button.disabled=true
  try{
+ if(!mine.confirmed)track('confirm_attempt')
  const next=await api('confirm',{version,yes:!mine.confirmed})
  sync(next)
  $('notice').hidden=true
@@ -61,5 +62,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.addEventListener('visibilitychange',observePlan)
 
 // Inline plans count only when their contents enter the viewport.
-new IntersectionObserver(observePlan,{rootMargin:'-105px 0px -45px 0px'}).observe(document.getElementById('plan'))
+const observer=new IntersectionObserver(observePlan,{rootMargin:'-105px 0px -45px 0px'})
+ for(const key of ['plan','decision'])observer.observe(document.getElementById(key))
 },{once:true})

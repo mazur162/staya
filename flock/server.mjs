@@ -1,7 +1,7 @@
 import {explain} from './wish.mjs'
 import {changeRequest,rebuild,expenses,spendingLimit,conflict} from './copilot.mjs'
 import {groupWindow,alternatives} from './group-tools.mjs'
-import {participation,agreement} from './participation.mjs'
+import {companyPath,participation,agreement} from './participation.mjs'
 import {listings,allowedLink} from './listings.mjs'
 const verified=rows=>rows.filter(e=>e.at!=null&&e.length&&(e.available===true||e.offer)&&e.available!==false)
 import {makeGate} from './allowance.mjs'
@@ -104,7 +104,7 @@ function journey(qa){
   const slot=intervals.at(-1).slot-11+i
   return {time:new Date(slot*300000+10800000).toISOString().slice(5,16).replace('T',' '),events:0,users:0,requests:0,results:0,errors:0,...intervals.find(x=>x.slot===slot)}
  }):[]
- return {series,participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
+ return {series,path:companyPath(db,qa),participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
 }
 const stats=()=>({journey:journey(0),testJourney:journey(1),...db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned,total(edited) edited,total(preferences) preferences,total(failed) failed,total(backup) backup,total(copied) copied,min(created) since FROM funnel').get(),qa:db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned FROM checks').get()})
 const files={'/go/tickets.css':['tickets.css','text/css'],'/go/tickets.js':['tickets.js','text/javascript'],'/go/consent.css':['consent.css','text/css'],'/go/consent.js':['consent.js','text/javascript'],'/go/volt.js':['volt.js','text/javascript'],...Object.fromEntries(['unbounded-en.woff2','unbounded-ru.woff2'].map(f=>['/go/'+f,[f,'font/woff2']])),'/go/unbounded-LICENSE':['unbounded-LICENSE','text/plain'],'/go/manrope-LICENSE':['manrope-LICENSE','text/plain'],'/go/faces.webp':['faces.webp','image/webp'],'/go/walk.webp':['walk.webp','image/webp'],...Object.fromEntries(['leaflet.js','leaflet.css','map.js','map.css'].map(f=>['/go/'+f,[f,f.endsWith('.js')?'text/javascript':'text/css']])),'/go/volt.webp':['volt.webp','image/webp'],'/go/wolf.svg':['wolf.svg','image/svg+xml'],...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
@@ -220,7 +220,7 @@ const server=createServer(async(req,res)=>{
  }
  if(op==='track'){
  const step=JSON.parse(raw).step
- check(['open','invite_open','input','conflict','ticket_open','ticket_alternatives','map_ready','map_select','map_replace'].includes(step))
+ check(['share_open','native_share','join_submit','compare_open','variant_pick','review_open','confirm_attempt','rebuild_start','open','invite_open','input','conflict','ticket_open','ticket_alternatives','map_ready','map_select','map_replace'].includes(step))
  record(step);return send({ok:true})
  }
  if(['ask','route'].includes(op)&&!demo){
@@ -319,7 +319,7 @@ const server=createServer(async(req,res)=>{
  const date=hint.patch.day||safe.day
  if(validDay(date))trains(hint.explicit?hint.patch.city:safe.city,date).catch(()=>{})
  }
- stage(simple?'Разбираю город и пожелания':'Передаю пожелания Алисе')
+ stage(simple?'Разбираю город и пожелания':'Вольт разбирает пожелания')
  const {patch,explicit}=simple||await consult(db,me,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240))).catch(e=>{
  fallback=(e.message.includes('месяц')?'Месячный бюджет ИИ исчерпан.':'Вольт не ответил.')+' План собран по расписанию и простым правилам. Проверь условия.'
  const result=interpret(question,safe)
@@ -488,7 +488,7 @@ const server=createServer(async(req,res)=>{
  }).map(p=>p.catch(()=>null)))
  })()
  const checked=schedule(baseProgram,ideas,route,city,day,coordinates[city],water&&waterfront.has(city)?atlas[city][waterfront.get(city)]:null).catch(()=>null)
- if(!variants.length&&!fallback)stage('Уточняю программу с Алисой')
+ if(!variants.length&&!fallback)stage('Вольт уточняет программу')
  const ai=variants.length?null:fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program,sources)
  tick('ai')
  if(ai?.program){program=ai.program;delete ai.program}
@@ -778,6 +778,11 @@ const server=createServer(async(req,res)=>{
  if(['create','join','leave','edit','remove','pin'].includes(op)){
  if(saved?.draft.adjustment)record('replan_accepted',key)
  else if(saved?.ideas)record('map_saved',key)
+ if(op==='join'){
+  const member=room.people.find(p=>p.key===me)
+  if(member&&(!before||member.from!==before.from||member.to!==before.to))record('answer_time',key,room.revision)
+  if(member?.interests?.length&&JSON.stringify(member.interests)!==JSON.stringify(before?.interests))record('answer_prefs',key,room.revision)
+ }
  record(op,key,room.revision)
  if(op==='join'&&!before&&room.people.length===2)record('group',key,room.revision)
  if(op==='pin'&&room.people.length>=2&&room.pin.program.length)record('agreed',key,room.revision)

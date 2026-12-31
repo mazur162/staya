@@ -170,7 +170,7 @@ function show(){
  if((!r.savedRevision||r.savedRevision===room.revision)&&(out[0]<start||main[1]>end))s+='<p class="warn">Поезда не укладываются в новое общее время. Обнови подбор.</p>'
  if(r.ai?.error)s+='<p class="warn">'+esc(r.ai.error)+'</p>'
  else if(r.ai?.sources){
- s+='<div class="aiBox"><strong>Вольт · Alice AI Flash</strong><p>'+esc(r.ai.why)+'</p><details><summary>Источники по городу · '+r.ai.sources.length+'</summary><p>Поиск от '+new Date(r.ai.stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Сверь дату, часы работы, сеансы и свободные места у продавца.</p>'+r.ai.sources.map(x=>'<a rel="noopener noreferrer" target="_blank" href="'+encodeURI(x.url).replaceAll('%25','%')+'">'+esc(x.title)+' ↗</a><small>'+esc(x.text)+'</small>').join('')+'</details></div>'
+ s+='<div class="aiBox"><strong>Вольт</strong><p>'+esc(r.ai.why)+'</p><details><summary>Источники по городу · '+r.ai.sources.length+'</summary><p>Поиск от '+new Date(r.ai.stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Сверь дату, часы работы, сеансы и свободные места у продавца.</p>'+r.ai.sources.map(x=>'<a rel="noopener noreferrer" target="_blank" href="'+encodeURI(x.url).replaceAll('%25','%')+'">'+esc(x.title)+' ↗</a><small>'+esc(x.text)+'</small>').join('')+'</details></div>'
  }
  const row=(t,v)=>'<div class="line routeStop"><time>'+time(t)+'</time><div>'+v+'</div></div>'
  if(r.weather)s+='<p>Прогноз на дату подбора · '+r.weather.low+'…'+r.weather.high+' °C · осадки '+r.weather.rain+'% · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo ↗</a></p>'
@@ -214,7 +214,7 @@ function show(){
  el.append(accept)
  }
  }
- if($('rebuild'))$('rebuild').onclick=()=>{jump('assistant');pick(r.city);$('chat').requestSubmit()}
+ if($('rebuild'))$('rebuild').onclick=()=>{track('rebuild_start');jump('assistant');pick(r.city);$('chat').requestSubmit()}
  if($('back'))$('back').onclick=()=>{route=null;show()}
  if($('pin'))$('pin').onclick=run(async()=>{if(!id&&!await save())return;if(!requireMember())return;const next=await api('pin',{city:r.city,from:r.from,to:r.to});route=null;sync(next);invite()})
 }
@@ -509,6 +509,7 @@ $('quickName').oninput=()=>$('nick').value=$('quickName').value
 $('nick').oninput=()=>$('quickName').value=$('nick').value
 $('answer').onclick=run(async()=>{
  if(!$('quickName').value.trim()){$('quickName').focus();return notice('Укажи имя или ник')}
+ track('join_submit')
  $('answer').disabled=true
  try{
  if(await save()){
@@ -547,10 +548,12 @@ $('nativeInvite').hidden=typeof navigator.share!=='function'
 $('nativeInvite').onclick=run(async()=>{
  try{
  await navigator.share({title:'Поездка со Стаей',text:'Поехали вместе? Укажи, когда тебе удобно.',url:location.href})
+ track('native_share')
  $('invite').close()
  }catch(e){if(e.name!=='AbortError')notice('Скопируй ссылку и отправь её друзьям')}
 })
 function invite(){
+ track('share_open')
  $('rotate').hidden=!room.owner
  $('expiry').textContent=(room.qa?'Тестовая ссылка · не для пилота. ':'')+'Доступ до '+new Date(room.expires).toLocaleDateString('ru-RU')
  $('url').value=location.href;$('invite').showModal()}
@@ -1119,7 +1122,7 @@ function renderTrip(line,data,auto,undo){
  html+='<details class="tripInfo"><summary>Погода и условия подбора</summary>'
  if(auto)html+='<p>Автоподбор · '+esc(r.waterPlace||name)+' · выезд с '+time(r.from)+', в Москве до '+time(r.to)+'</p>'
  if(r.weather)html+='<p class="forecast">'+r.weather.low+'…'+r.weather.high+' °C · вероятность осадков '+r.weather.rain+'% · '+link('https://open-meteo.com/','Open-Meteo')+'</p>'
- if(r.ai&&!r.ai.error)html+='<p class="tag">Alice AI Flash · '+(r.ai.sources?.length?'с источниками Яндекса':'по данным маршрута')+'</p>'
+ if(r.ai&&!r.ai.error)html+='<p class="tag">Вольт · '+(r.ai.sources?.length?'с источниками Яндекса':'по данным маршрута')+'</p>'
  html+='</details>'
  if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
  if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
@@ -1241,6 +1244,7 @@ function voltChoices(line,answer,auto,question,baseline){
  }
  const compare=document.createElement('details')
  compare.className='allOptions'
+ compare.addEventListener('toggle',()=>{if(compare.open&&compare.isConnected&&!opened.includes('allOptions'))track('compare_open')})
  compare.innerHTML='<summary>Сравнить варианты · '+rows.length+'</summary>'
  const grid=document.createElement('div')
  grid.className='voltRows'
@@ -1249,7 +1253,7 @@ function voltChoices(line,answer,auto,question,baseline){
  button.type='button'
  button.setAttribute('aria-pressed',String(c===active))
  button.innerHTML='<span><b>'+esc(key(x))+'</b><small>В пути '+hours(x.travel)+' · в городе '+hours(x.stay)+'</small><small>'+esc(x.match.join(' · ')||'Нет совпадений по отмеченным темам')+'</small></span><span><b>'+(x.unknown.length?'Учтено ':'≈ ')+rub(x.cost)+'</b><small>'+rub(x.total)+' за всех</small><small>'+(x.over?'Сверх лимита '+rub(x.over):c===active?'Открыт ✓':'Открыть →')+'</small></span>'
- button.onclick=()=>{compare.open=false;select(c)}
+ button.onclick=()=>{if(c!==active)track('variant_pick');compare.open=false;select(c)}
  grid.append(button)
  }
  compare.append(grid)
