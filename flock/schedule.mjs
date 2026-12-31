@@ -69,6 +69,20 @@ export function arrange(nodes,dist,start,end,priority,station){
  if(best<0)throw Error('Между фиксированными планами мало времени на дорогу. Измените время одной из идей.')
  return answer.filter(n=>!n.manual).map(n=>n.value)
 }
+export function substitute(n,places,day,start,end,used){
+ const {x}=n
+ const museum=x.tag==='Музеи'
+ const options=[]
+ for(const v of places){
+ if(!v.point||used.has(v.name)||museum&&!/музе|галере|выставоч/i.test(v.name))continue
+ if(/чайковск/i.test(x.note)&&/чайковск/i.test(v.name))continue
+ const windows=hours(v.schedule,day)
+ if(!windows?.some(([a,b])=>Math.max(a,start,museum?0:690)+x.duration<=Math.min(b,end)))continue
+ const note=[v.name,v.address_name].filter(Boolean).join(', ')
+ options.push({x:{...x,note,replaced:x.note,chosen:true,windows,point:[v.point.lon,v.point.lat]},windows,point:[v.point.lon,v.point.lat],source:'2ГИС',fixed:false})
+ }
+ return options[0]
+}
 export async function schedule(program,ideas,route,city,day,center,priority){
  const row=atlas[city]
  const rail=railway(row[0],center)
@@ -76,6 +90,15 @@ export async function schedule(program,ideas,route,city,day,center,priority){
  for(const x of ideas.filter(x=>x.city===city)){
  const point=x.chosen?x.point:row.slice(1).includes(x.note)?await locate(row[0]+', '+x.note,center):null
  nodes.push({x,point,windows:x.windows,manual:true,fixed:true})
+ }
+ const used=new Set(nodes.map(n=>n.x.note))
+ const start=route.out[1]+30,end=Math.min(1320,route.main[0]-30)
+ for(const [i,n] of nodes.entries()){
+ const {x,windows}=n
+ if(n.fixed||!windows||!['Музеи','Еда'].includes(x.tag)||windows.some(([a,b])=>Math.max(a,start)+x.duration<=Math.min(b,end)))continue
+ const places=await businesses(x.tag==='Музеи'?'музей':'кафе',center).catch(()=>[])
+ const alt=substitute(n,places||[],day,start,end,used)
+ if(alt){nodes[i]={...n,...alt};used.add(alt.x.note)}
  }
  const points=[]
  for(const n of nodes)if(n.point)n.index=points.push(n.point)-1

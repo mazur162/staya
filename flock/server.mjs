@@ -1,3 +1,4 @@
+import {withdrawn,rankOffers} from './replace.mjs'
 import {explain} from './wish.mjs'
 import {changeRequest,rebuild,expenses,spendingLimit,conflict} from './copilot.mjs'
 import {groupWindow,alternatives} from './group-tools.mjs'
@@ -346,7 +347,8 @@ const server=createServer(async(req,res)=>{
  const noTheatre=/без (?:театр|спектакл)|не хочу (?:в )?(?:театр|спектакл)/i.test(question)
  if(noTheatre)personal.interests=personal.interests.filter(i=>i!==5)
  check(personal.from<personal.to&&personal.walk>0&&personal.limit>=personal.walk&&personal.to<=43199)
- const members=[...roster.filter(p=>p.key!==me),personal]
+ const team=[...roster.filter(p=>p.key!==me),personal]
+ const members=team
  if(!noTheatre&&/театр|спектакл/i.test(question)&&!/без театра|не хочу театр/i.test(question)&&!personal.interests.includes(5))personal.interests.push(5)
  if(/обед|поесть/i.test(question)&&!/без обеда/i.test(question)&&!personal.interests.includes(3))personal.interests.push(3)
  if(/музе/i.test(question)&&!/без музе/i.test(question)&&!personal.interests.includes(2))personal.interests.push(2)
@@ -388,6 +390,7 @@ const server=createServer(async(req,res)=>{
  try{
 
  // Only speculate on the first requested destination, never every city in the shortlist.
+ const members=team.map(({windows,...p})=>({...p,interests:[...(p.interests||[])]}))
  const first=city===candidates[0]
  const sources=first&&!fallback?searchSources(db,city,day,members).catch(()=>[]):null
  if(first){
@@ -414,7 +417,16 @@ const server=createServer(async(req,res)=>{
  record('rail_'+times.railSource)
  }
  tick('rail')
- const ideas=group?.ideas.filter(x=>x.city===city)||[]
+ const {events:sessions,failed:missingFeeds}=await listingTask
+ tick('feeds')
+ const partySize=team.length
+ const original=group?.ideas.filter(x=>x.city===city)||[]
+ const removed=withdrawn(original,sessions,partySize)
+ const ideas=original.filter(x=>!removed.includes(x))
+ const savedIdeas=removed.length?group.ideas.filter(x=>!removed.includes(x)):undefined
+ if(removed.length)stage('Ищу замену сеансу без мест')
+
+ if(removed.length&&!members.some(m=>m.interests.some(i=>i===5||i===6)))members[0].interests.push(6)
  const ordered=ideas.slice().sort((a,b)=>a.at-b.at)
  if(ordered.some((x,i)=>i&&ordered[i-1].at+ordered[i-1].duration>x.at))throw Error('Идеи друзей в городе '+cities[city]+' пересекаются. Разнесите их по времени.')
  let route=itinerary(data,city,earliest,end,low,ideas,high)
@@ -427,16 +439,8 @@ const server=createServer(async(req,res)=>{
  }
  continue
  }
- const {events:sessions,failed:missingFeeds}=await listingTask
- tick('feeds')
- stage('Проверяю сеансы для компании · '+cities[city])
- const sold=sessions.find(x=>(x.available===false||Number.isInteger(x.remaining)&&x.remaining<members.length)&&ideas.some(y=>y.link===x.url))
- if(sold){
- const args={events:sessions,excludedUrl:sold.url,n:members.length,start:earliest,end,day,busy:ideas.filter(y=>y.link!==sold.url).map(({at,duration})=>({at,duration}))}
- const choices=earliest>=end?[]:await tool('guide.mjs','session_alternatives',args).catch(()=>alternatives(args))
- throw Error('Касса не подтверждает места для всей группы на «'+sold.title+'». '+(choices.length?'Проверь другие сеансы в афише: '+choices.map(x=>String(Math.floor(x.at/60)).padStart(2,'0')+':'+String(x.at%60).padStart(2,'0')+' '+x.title).join(', ')+'. ':'')+'Замени идею и пересчитай поездку.')
- }
  const events=verified(sessions).filter(e=>!Number.isInteger(e.remaining)||e.remaining>=members.length).filter(e=>!noTheatre||!/(театр|спектакл)/i.test([e.venue,e.category].join(' ')))
+ rankOffers(events,removed,members)
  const pairs=[]
  let best=-Infinity
  const allTags=[...new Set(members.flatMap(m=>prefs(m.interests)))]
@@ -521,9 +525,9 @@ const server=createServer(async(req,res)=>{
  tick('walk')
  const weather=await weatherTask
  const missing=allTags.filter(i=>!program.some(x=>x.tag===tags[i])).map(i=>tags[i])
- const draft={budget,sun:await sunTask,weather,waterPlace:program.concat(ideas).some(x=>x.note===waterPlace)?waterPlace:null,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,missingFeeds,sessions:sessions.filter(x=>x.at==null||x.at>=route.out[1]+30&&x.at+(x.length||0)<=route.main[0]-30).slice(0,20)}
+ const draft={withdrawn:removed.map(x=>x.note),budget,sun:await sunTask,weather,waterPlace:program.concat(ideas).some(x=>x.note===waterPlace)?waterPlace:null,missing,city,day,from:earliest,to:end,route,program,ai,outUrl:data.outUrl,stamp,missingFeeds,sessions:sessions.filter(x=>x.at==null||x.at>=route.out[1]+30&&x.at+(x.length||0)<=route.main[0]-30).slice(0,20)}
  explain(draft,allTags.map(i=>tags[i]),ideas,routedStops,sessions,members.length)
- previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,personal,ballot:currentVotes})
+ previews.set(draftId,{stamp,owner:me,id:id||'',revision:group?.revision,draft,ideas:savedIdeas,personal,ballot:currentVotes})
  if(mine&&roster.length>=2&&program.length)for(const table of ['funnel','checks'])db.prepare('UPDATE '+table+' SET built=1 WHERE k=? AND joined=1').run(id)
  const primary={draft,draftId,ideas,participants:members.length,votes:votes[city],low,high,personal,guest:!!group&&!mine,selected:members.map(x=>prefs(x.interests).map(i=>tags[i]))}
  variants.push(primary)

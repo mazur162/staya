@@ -1,7 +1,11 @@
 function wishPanel(r){
- if(!r.gaps?.length)return ''
+ const changes=(r.program||[]).filter(x=>x.replaced).map(x=>'В часы поездки «'+x.replaced+'» недоступно. Вместо него в плане «'+x.note+'». Часы сверены с 2ГИС.')
+ const alt=r.program?.find(x=>x.link)
+ if(r.withdrawn?.length)changes.push('На всю группу нет мест на «'+r.withdrawn.join('», «')+'». '+(alt?'Включила «'+alt.note+'». Проверьте количество мест в кассе.':'Собрала день без этого сеанса. Другой подходящий сеанс не подтверждён.'))
+ const summary=changes.length?'<aside style="padding:14px;background:#e8f6ef;color:#193f32;border-radius:16px;margin:12px 0"><b>Изменения в плане</b>'+changes.map(s=>'<div>'+esc(s)+'</div>').join('')+'</aside>':''
+ if(!r.gaps?.length)return summary
  const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
- return '<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
+ return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
 }
 const fromRasp=url=>typeof url==='string'&&url.startsWith('https://rasp.yandex.ru/')
 const railLabel=url=>fromRasp(url)?'Яндекс Расписания':'Туту'
@@ -1136,7 +1140,7 @@ function renderTrip(line,data,auto,undo){
  html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,railLabel(r.route.url)))
  html+=railCredit(r)
  html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
- if(r.gaps?.length)html+=wishPanel(r)
+ if(r.gaps?.length||r.withdrawn?.length||r.program?.some(x=>x.replaced))html+=wishPanel(r)
  else if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
  if(r.missingFeeds)html+='<small>Часть источников афиши не ответила.</small>'
  if(!r.sessions?.length)html+='<small>Касса не подтвердила доступные сеансы на эту дату. Места и часы работы проверь у площадки.</small>'

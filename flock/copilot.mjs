@@ -1,3 +1,4 @@
+import {rankOffers} from './replace.mjs'
 import {atlas,tags} from './guide.mjs'
 import {schedule} from './schedule.mjs'
 
@@ -65,7 +66,8 @@ export async function rebuild({previous,change,now,fromAt,data,feed,people,ideas
  }
  if(change.rain&&city!==16)add(row[3],'Музеи',60)
  const replace=removed.length||upcoming.some(blocked)
- const choices=feed.filter(e=>available(e,people.length)&&e.at>=resume&&!used.some(x=>x.link===e.url)&&!locked.some(x=>x.at<e.at+e.length+15&&e.at<x.at+x.duration+15))
+ const choices=feed.filter(e=>!(change.sold&&ticket?.link===e.url)&&available(e,people.length)&&e.at>=resume&&!used.some(x=>x.link===e.url)&&!locked.some(x=>x.at<e.at+e.length+15&&e.at<x.at+x.duration+15))
+ rankOffers(choices,removed.concat(upcoming.filter(blocked)),people)
  if(replace||change.rain){
   const alt=choices.find(e=>e.at+e.length<=route.main[0]-30&&(!change.rain||/театр|музей|кинозал/i.test(e.venue||'')))
   if(alt)keep.push({city,tag:'События',note:alt.title,at:alt.at,duration:alt.length,link:alt.url})

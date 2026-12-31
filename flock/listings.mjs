@@ -1,11 +1,11 @@
 import {atlas} from './guide.mjs'
 const halls=[
  'sergiev-posad-teatralnyj-kovcheg','kolomna-dk-teplovozostroitel kolomna-veronika-novikova kolomna-dk',
- 'tver-teatr-dramy tver-filarmoniya tver-tuz tver-teatr-kukol tver-dk-himvolokno','',
- 'aleksandrov-dramteatr','vladimir-dk vladimir-vystavochnyj-kompleks vladimir-teatr-razgulyaj vladimir-dk-molodyozhi vladimir-ansambl-vishenka',
+ 'tver-teatr-dramy tver-filarmoniya tver-tuz tver-teatr-kukol tver-dk-himvolokno tver-csk-relsy tver-kamernyj-teatr tver-koncertnoe-agentstvo-mkm tver-studiya-tropikana','',
+ 'aleksandrov-dramteatr','vladimir-dk vladimir-vystavochnyj-kompleks vladimir-teatr-razgulyaj vladimir-dk-molodyozhi vladimir-ansambl-vishenka vladimir-cki-na-sobornoj vladimir-ddyut vladimir-galereya-4-6 vladimir-masterskaya-francuzova vladimir-muzej-staraya-apteka',
  'volokolamsk-ckit-rodniki','dmitrov-cdk-sozvezdie','','',
- 'teatrkaluga kaluga-tyuz kaluga-ikc kaluga-teatr-kukol kaluga-dom-muzyki','kimry-teatr','klin-cks','mozhajsk-kdc',
- 'serpuhov-teatr-chereschur serpuhov-dk-lenina','tula-filarmoniya tula-tyuz tula-teatr-kukol tula-teatralno-koncertnyj-centr tulskiy-kamernyy-dramaticheskiy-teatr',
+ 'teatrkaluga kaluga-tyuz kaluga-ikc kaluga-teatr-kukol kaluga-dom-muzyki kaluga-dom-masterov kaluga-gdc kaluga-knh','kimry-teatr','klin-cks','mozhajsk-kdc',
+ 'serpuhov-teatr-chereschur serpuhov-dk-lenina','tula-filarmoniya tula-tyuz tula-teatr-kukol tula-teatralno-koncertnyj-centr tulskiy-kamernyy-dramaticheskiy-teatr tula-dds tula-istoriko-arhitekturnyj-muzej tula-kds tula-kreml tula-ocrk',
  '', 'solnechnogorsk-teatr-galateya solnechnogorsk-lepse'
 ].map(x=>x.split(' ').filter(Boolean))
 const pool=new Map()
@@ -78,7 +78,7 @@ async function catalog(city,day){
  const data=await rpc('search_events',{city:name,date_from:day,date_to:day,limit:20})
  if(data.city?.name!==name||!Array.isArray(data.events))throw Error('unknown city')
  const entries=data.events.slice(0,20)
- const extra=await Promise.allSettled(entries.slice(0,3).map(x=>reuse('event:'+x.id,120000,async()=>({...((await rpc('get_event',{event:x.id})).event),checked:Date.now()}))))
+ const extra=await Promise.allSettled(entries.slice(0,6).map(x=>reuse('event:'+x.id,120000,async()=>({...((await rpc('get_event',{event:x.id})).event),checked:Date.now()}))))
  return entries.flatMap((x,i)=>listing(x,city,day,extra[i]?.value))
 }
 export async function listings(city,day,classic){
