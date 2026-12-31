@@ -1,3 +1,6 @@
+import {makeGate} from './allowance.mjs'
+const aiGate=makeGate()
+import {mapAction} from './map.mjs'
 import {schedule} from './schedule.mjs'
 import {footEnabled,daylight,walkBetween,discovery} from './travel.mjs'
 void discovery()
@@ -38,7 +41,7 @@ const prefs=x=>Array.isArray(x)?[...new Set(x.filter(i=>Number.isInteger(i)&&i>=
 let concurrent=0
 async function assemble(route,city,day,people,ideas){
  if(!route.main)return []
- if(concurrent>=5)throw Error('Чиж занят, повтори через минуту.')
+ if(concurrent>=5)throw Error('Сервис занят, повтори через минуту.')
  concurrent++
  try{
  const events=city===2&&people.some(p=>p.interests?.includes(5))?(await agenda().catch(()=>[])).filter(x=>x.day===day&&x.available===true):[]
@@ -75,7 +78,7 @@ function journey(qa){
  return {...counts,...cohort,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
 }
 const stats=()=>({journey:journey(0),testJourney:journey(1),...db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned,total(edited) edited,total(preferences) preferences,total(failed) failed,total(backup) backup,total(copied) copied,min(created) since FROM funnel').get(),qa:db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned FROM checks').get()})
-const files={...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
+const files={'/go/faces.webp':['faces.webp','image/webp'],'/go/walk.webp':['walk.webp','image/webp'],...Object.fromEntries(['leaflet.js','leaflet.css','map.js','map.css'].map(f=>['/go/'+f,[f,f.endsWith('.js')?'text/javascript':'text/css']])),'/go/volt.webp':['volt.webp','image/webp'],'/go/wolf.svg':['wolf.svg','image/svg+xml'],...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
 const waterfront=new Map([[3,2],[2,4],[17,2],[11,2],[8,2],[15,4],[0,2],[9,4],[16,2],[4,4]])
 const coordinates=[[56.31,38.13],[55.1,38.76],[56.86,35.91],[56.74,37.17],[56.39,38.72],[56.13,40.41],[56.04,35.96],[56.34,37.52],[55.73,36.86],[55.91,36.86],[54.51,36.26],[56.87,37.35],[56.33,36.73],[55.51,36.03],[54.92,37.41],[54.19,37.62],[56.29,37.48],[56.18,36.98]]
 const forecasts=new Map()
@@ -96,13 +99,31 @@ async function forecast(i,day){
 const cache=new Map(),rates=new Map()
 let active=0
 setInterval(()=>{rates.clear();for(const [k,v] of previews)if(Date.now()-v.stamp>900000)previews.delete(k);db.prepare('DELETE FROM ai_cache WHERE expires<?').run(Date.now());db.prepare('DELETE FROM rooms WHERE expires<?').run(Date.now());for(const [k,v] of cache)if(Date.now()-v.at>900000)cache.delete(k)},60000)
+const waiting=[]
+async function fetchTimetable(i,date){
+ if(active>=4){
+  if(waiting.length>=20)throw Error('Очередь занята. Повтори через минуту.')
+  await new Promise((resolve,reject)=>{
+   const wake=()=>{clearTimeout(timeout);resolve()}
+   const timeout=setTimeout(()=>{waiting.splice(waiting.indexOf(wake),1);reject(Error('Очередь занята. Повтори через минуту.'))},25000)
+   waiting.push(wake)
+  })
+ }else active++
+ try{
+  for(let attempt=0;attempt<2;attempt++){
+   try{await initialize();return await loadCity(cities[i],date)}
+   catch(err){
+    if(attempt||!(/MCP (429|5\d\d)|fetch failed|timeout|aborted|отклонил запрос/i.test(err.message)))throw err
+    await new Promise(resolve=>setTimeout(resolve,1200+Math.random()*800))
+   }
+  }
+ }finally{if(waiting.length)waiting.shift()();else active--}
+}
 async function trains(i,date){
  const key=i+date
  let hit=cache.get(key)
  if(!hit||Date.now()-hit.at>900000){
-  if(active>=4)throw Error('Очередь занята. Повтори через минуту.')
-  active++
-  hit={at:Date.now(),data:initialize().then(()=>loadCity(cities[i],date)).finally(()=>active--)}
+  hit={at:Date.now(),data:fetchTimetable(i,date)}
   cache.set(key,hit)
  }
  try{return await hit.data}catch{cache.delete(key);throw Error('Не удалось получить расписание Туту. Попробуй позже или выбери другой город.')}
@@ -111,8 +132,8 @@ const valid=(n,m)=>Number.isInteger(n)&&n>=0&&n<=m
 const check=x=>{if(!x)throw Error('Проверь дату, имя и время поездки.')}
 createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
- res.setHeader('Referrer-Policy','no-referrer')
- res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+ res.setHeader('Referrer-Policy','strict-origin-when-cross-origin')
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
  const started=Date.now()
  let observe=()=>{}
  const send=(v,s=200)=>{observe(v,s);res.writeHead(s,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
@@ -126,8 +147,9 @@ createServer(async(req,res)=>{
  for await(const b of req){raw+=b;if(raw.length>4096)return send({},413)}
  let {op,id,token,name,vote,votes,from,to,day,city,demo,walk,limit=43200,tickets,idea,revision,at,duration,note,interests,test}=JSON.parse(raw)
  const ip=req.headers['x-real-ip']||req.socket.remoteAddress
- rates.set(ip,(rates.get(ip)||0)+1)
- if(rates.get(ip)>140)return send({error:'Слишком много запросов. Подожди минуту.'},429)
+ const profile=typeof token==='string'&&/^[a-f0-9-]{36}$/.test(token)?token:ip
+ rates.set(profile,(rates.get(profile)||0)+1)
+ if(rates.get(profile)>140)return send({error:'Слишком много запросов. Подожди минуту.'},429)
  const today=moscow(),max=moscow(Date.now()+29*86400000)
  const validDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&d>=today&&d<=max&&new Date(d).toISOString().slice(0,10)===d
  const qa=id&&op!=='create'?!!db.prepare('SELECT 1 FROM checks WHERE k=?').get(String(id)):test===true
@@ -143,10 +165,16 @@ createServer(async(req,res)=>{
  }
  if(['ask','route'].includes(op)&&!demo){
  const action=op
+ const wait=aiGate(profile)
+ if(wait){record('paced');return send({error:'Подожди '+wait+' с и повтори запрос. Пожелания сохранены.'},429)}
  record(action+'_start')
  observe=(v,status)=>{try{
  const ok=status===200&&(action==='ask'?v.draft:v.route?.main)
  record(action+(ok?'_ok':'_error'))
+ if(ok){
+ const ai=(v.draft||v).ai
+ record(action+(!ai||ai.error?'_local':ai.sources?.length?'_ai_web':'_ai'))
+ }
  if(!ok&&id&&!qa)mark(id,'failed')
  }catch{}}
  }
@@ -170,8 +198,8 @@ createServer(async(req,res)=>{
  const roster=group?.people||[],mine=roster.find(p=>p.key===me)
  safe.friends=roster.map(p=>({votes:(p.votes||[p.vote]).map(i=>cities[i]),interests:prefs(p.interests).map(i=>tags[i]),from:p.from,to:p.to}))
  let fallback=''
- const {patch,explicit}=await consult(db,ip,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240))).catch(e=>{
- fallback=e.message.startsWith('Лимит диалога')?'Часовой лимит диалога достигнут. План собран по расписанию и простым правилам. Проверь условия.':'Алиса недоступна. План собран по расписанию и простым правилам. Проверь условия.'
+ const {patch,explicit}=await consult(db,me,question,safe,history.filter(x=>typeof x==='string').slice(-2).map(x=>x.slice(0,240))).catch(e=>{
+ fallback=(e.message.includes('месяц')?'Месячный бюджет ИИ исчерпан.':'Алиса не ответила.')+' План собран по расписанию и простым правилам. Проверь условия.'
  const result=interpret(question,safe)
  const literal=question.toLowerCase().match(/(?:^|\s)(\d{1,2})\s*(янв|фев|мар|апр|мая|июн|июл|авг|сен|окт|ноя|дек)/)
  if(literal){
@@ -251,7 +279,7 @@ createServer(async(req,res)=>{
  }
  }
  let program=await assemble(route,city,day,members,ideas)
- const ai=fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program,ip)
+ const ai=fallback?{error:fallback}:await enrich(db,city,day,members,ideas,route,program)
  if(ai?.program){program=ai.program;delete ai.program}
  program=program.filter(x=>!sessions.some(e=>e.available===false&&(e.url===x.link||e.at===x.at&&e.title===x.note)))
  const stamp=Date.now(),draftId=randomUUID()
@@ -287,6 +315,7 @@ createServer(async(req,res)=>{
  const shared=typeof id==='string'&&id.length===36?db.prepare('SELECT body FROM rooms WHERE id=? AND expires>?').get(id,Date.now()):null
  const room=shared?JSON.parse(shared.body):null
  const mine=room?.people.find(p=>p.key===createHash('sha256').update(String(token)).digest('hex'))
+ let mapDraft
  const real=mine&&!demo
  if(real)check(room.day===day&&Math.max(...room.people.map(p=>p.walk??room.walk))===walk&&Math.min(...room.people.map(p=>p.limit??43200))===limit&&Math.max(...room.people.map(p=>p.from))===from&&Math.min(...room.people.map(p=>p.to))===to)
  if(demo===true&&!snapshot[cities[city]])throw Error('Для города доступен только живой поиск.')
@@ -297,9 +326,11 @@ createServer(async(req,res)=>{
  let program=await assemble(route,city,demo?'2026-12-26':day,people,ideas)
  let ai=null
  if(real&&route.main){
- ai=await enrich(db,city,day,people,ideas,route,program,ip)
+ ai=await enrich(db,city,day,people,ideas,route,program)
  if(ai?.program){program=ai.program;delete ai.program}
  program=await schedule(program,ideas,route,city,day,coordinates[city])
+ mapDraft=randomUUID()
+ previews.set(mapDraft,{owner:mine.key,id,revision:room.revision,stamp:Date.now(),draft:{city,day,route,program,from,to,outUrl:data.outUrl}})
  previews.set([id,room.revision,city,from,to].join(':'),{program,ai,stamp:Date.now()})
  }
  if(real&&room.people.length>1&&program.length)db.prepare('UPDATE funnel SET built=1 WHERE k=? AND joined=1').run(id)
@@ -313,15 +344,26 @@ createServer(async(req,res)=>{
  }
  alternative=pairs.sort((a,b)=>a.shift-b.shift)[0]||null
  }
- return send({route,alternative,ai,program,outUrl:data.outUrl,day:demo===true?'2026-12-26':day})
+ return send({mapDraft,route,alternative,ai,program,outUrl:data.outUrl,day:demo===true?'2026-12-26':day})
  }catch(e){if(real)mark(id,'failed');throw e}
  }
  check(typeof token==='string'&&/^[a-f0-9-]{36}$/.test(token))
  const me=createHash('sha256').update(token).digest('hex')
  const requested=JSON.parse(raw).draftId
+ if(['map','places','swap'].includes(op)){
+ const input=JSON.parse(raw)
+ const record=id?db.prepare('SELECT body FROM rooms WHERE id=? AND expires>?').get(id,Date.now()):null
+ const group=record?JSON.parse(record.body):null
+ const member=group?.people.some(x=>x.key===me)
+ const source=requested?previews.get(requested):group?.pin?{draft:group.pin,owner:me,id,revision:group.pin.savedRevision}:null
+ if(!source?.draft||source.owner!==me||source.id!==(id||'')||requested&&Date.now()-source.stamp>900000)throw Error('Обнови программу, чтобы открыть карту.')
+ const canEdit=(!id||member&&source.revision===group.revision)&&validDay(source.draft.day)
+ const ideas=source.ideas||source.draft.snapshot||group?.ideas||[]
+ return send(await mapAction({op,input,source,ideas,center:coordinates[source.draft.city],previews,me,canEdit}))
+ }
  const saved=op==='accept'?previews.get(requested):null
  if(op==='accept'){
- if(!saved||saved.owner!==me||saved.id!==(id||'')||Date.now()-saved.stamp>900000)throw Error('Срок проверки истёк. Собери программу заново.')
+ if(!saved?.draft||saved.owner!==me||saved.id!==(id||'')||Date.now()-saved.stamp>900000)throw Error('Срок проверки истёк. Собери программу заново.')
  if(!id){
  op='create';name='Организатор';day=saved.draft.day;vote=saved.draft.city;votes=[vote];tickets=0
  ;({walk,limit,from,to,interests}=saved.personal)
@@ -348,6 +390,19 @@ createServer(async(req,res)=>{
  key=replacement
  return response()
  }
+ if(op==='changeDay'){
+ check(before&&room.owner===me&&validDay(day)&&day!==room.day)
+ if(room.revision!==revision)throw Error('Ответы изменились. Проверь голоса ещё раз.')
+ if(!room.people.every(p=>p.days?.includes(day)))throw Error('Нужны голоса всех участников.')
+ if(room.people.some(p=>p.tickets)||room.ideas.some(x=>x.link))throw Error('В поездке есть отметки о билетах или сеанс. Проверь их до переноса.')
+ if(room.people.some(p=>!validDay(shiftDay(day,Math.floor(p.to/1440)))))throw Error('Возвращение выходит за доступные даты.')
+ room.day=day
+ for(const p of room.people)p.days=p.days.filter(d=>d!==day)
+ room.revision++
+ db.prepare('UPDATE rooms SET body=? WHERE id=?').run(JSON.stringify(room),key)
+ record('changeDay',key,room.revision)
+ return response()
+ }
  if(op==='dateVote'){
  check(before&&validDay(day)&&day!==room.day)
  const days=new Set(before.days||[])
@@ -367,6 +422,7 @@ createServer(async(req,res)=>{
  if(revision!==room.revision)throw Error('План изменился. Обнови страницу перед правкой.')
  if(op==='pin'&&saved){
  if(saved.revision!==room.revision)throw Error('Ответы друзей изменились. Собери программу заново.')
+ if(saved.ideas)room.ideas=saved.ideas
  Object.assign(before,saved.personal)
  room.pin={snapshot:room.ideas,...saved.draft,savedRevision:room.revision+1}
  }else if(op==='pin'){
@@ -396,6 +452,7 @@ createServer(async(req,res)=>{
  }else{
  const others=room.people.filter(p=>p.key!==me)
  if(op!=='leave'){
+ if(op==='join'&&day!==room.day)throw Error('Дата изменилась. Проверь время и сохрани ответ заново.')
  check(validDay(room.day)&&typeof name==='string'&&/^[\p{L}\d ._-]{1,24}$/u.test(name)&&name.trim()&&valid(from,1439)&&valid(to,43199)&&from<to&&(vote===null||valid(vote,cities.length-1))&&valid(walk??room.walk,43200)&&(walk??room.walk)>=1&&valid(limit,43200)&&limit>=(walk??room.walk)&&validDay(shiftDay(room.day,Math.floor(to/1440)))&&valid(tickets,12))
  if(others.length>=12)throw Error('Все 12 мест в группе заняты.')
  if(others.some(p=>p.name.toLowerCase()===name.trim().toLowerCase()))throw Error('Это имя уже занято. Добавь инициал.')

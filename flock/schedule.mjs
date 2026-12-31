@@ -9,6 +9,7 @@ export function hours(schedule,day){
  return list.map(h=>[mins(h.from),mins(h.to)]).filter(a=>a.every(Number.isFinite)).map(([a,b])=>[a,b<=a?1440:b])
 }
 async function stop(x,row,center,day){
+ if(x.chosen)return {x,point:x.point,windows:x.windows}
  const food=x.tag==='Еда',theatre=x.link?.startsWith('https://quicktickets.ru/tver-teatr-dramy/')
  const title=theatre?'Тверской академический театр драмы':x.note
  if(!row.includes(title)&&!theatre&&!food)return {x}
@@ -59,7 +60,7 @@ export function arrange(nodes,dist,start,end,priority,station){
  }
  if(!n.fixed&&(at+x.duration>end||x.tag==='Еда'&&at>900||x.tag==='Музеи'&&!n.windows&&at>960))continue
  if(!n.fixed&&fixed[j]&&at+x.duration>fixed[j].x.at)continue
- const value={...x,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
+ const value={...x,point:n.point,backWalk:undefined,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
  visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?3000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
  }
  }
@@ -72,8 +73,8 @@ export async function schedule(program,ideas,route,city,day,center,priority){
  const rail=railway(row[0],center)
  const nodes=await Promise.all(program.map(async x=>({...await stop(x,row,center,day),fixed:!!x.link})))
  for(const x of ideas.filter(x=>x.city===city)){
- const point=row.slice(1).includes(x.note)?await locate(row[0]+', '+x.note,center):null
- nodes.push({x,point,manual:true,fixed:true})
+ const point=x.chosen?x.point:row.slice(1).includes(x.note)?await locate(row[0]+', '+x.note,center):null
+ nodes.push({x,point,windows:x.windows,manual:true,fixed:true})
  }
  const points=[]
  for(const n of nodes)if(n.point)n.index=points.push(n.point)-1

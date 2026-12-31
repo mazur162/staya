@@ -1,0 +1,113 @@
+function mountTripMap(el,draftId,replace,undo){
+ const make=(tag,text,cls)=>{
+ const n=document.createElement(tag)
+ if(text)n.textContent=text
+ if(cls)n.className=cls
+ return n
+ }
+ const btn=(text,fn)=>{const b=make('button',text);b.type='button';b.onclick=fn;return b}
+ const box=make('section',null,'tripMap')
+ const header=make('div',null,'mapTop'),title=make('strong',undo?'Маршрут пересчитан':'Маршрут на карте')
+ header.append(title)
+ if(undo)header.append(btn('Отменить замену',undo))
+ const status=make('small','Загружаю остановки…')
+ status.setAttribute('role','status')
+ box.append(header,status)
+ const anchor=el.querySelector('.step,.line')
+ if(anchor?.parentNode===el)anchor.before(box);else el.append(box)
+ let map
+ const load=async()=>{
+ const {station,places,path,canEdit}=await api('map',{draftId})
+ if(!box.isConnected)return
+ const pane=make('div',null,'geo'),panel=make('div',null,'swapPanel'),rows=make('div',null,'geoRows')
+ pane.setAttribute('aria-label','Карта пешего маршрута')
+ const pins=[],bounds=[],markers=[]
+ const active=make('div',null,'mapTop activePlace')
+ const description=make('strong')
+ active.append(description)
+ let selected=0
+ if(canEdit)active.append(btn('Заменить',()=>openSearch(selected)))
+ const points=places.filter(x=>x.point)
+ if(points.length&&window.L){
+ box.append(pane)
+ map=L.map(pane,{scrollWheelZoom:false,attributionControl:true,zoomControl:true})
+ map.attributionControl.setPrefix(false)
+ const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'}).addTo(map)
+ tiles.once('tileerror',()=>{status.textContent='Часть карты не загрузилась. Остановки доступны в списке.'})
+ if(path?.length){
+ L.polyline(path,{color:'#fff',weight:8,opacity:.95}).addTo(map)
+ L.polyline(path,{color:'#254fd0',weight:4}).addTo(map)
+ bounds.push(...path)
+ }
+ function mark(p,label,name,fn){
+ const latlng=[p[1],p[0]]
+ bounds.push(latlng)
+ const pin=L.marker(latlng,{title:name,icon:L.divIcon({className:'geoPin',html:label,iconSize:[30,30]})}).addTo(map)
+ markers.push({pin,latlng})
+ if(fn)pin.on('click',fn)
+ else pin.bindTooltip('Вокзал')
+ return pin
+ }
+ if(station)mark(station,'В','Вокзал')
+ places.forEach((x,i)=>{if(x.point)pins[i]=mark(x.point,String(i+1),x.note,()=>focus(i,true))})
+ const fit=()=>map.fitBounds(bounds,{padding:[26,26],maxZoom:16,animate:false})
+ fit()
+ header.append(btn('Весь путь',fit))
+ const observer=new ResizeObserver(()=>{if(!box.isConnected){observer.disconnect();return}map.invalidateSize()})
+ observer.observe(pane)
+ box.dispose=()=>{observer.disconnect();map.remove()}
+ }
+ status.textContent=(path?.length?'Пешком · OpenRouteService':points.length?'Только метки · полный путь не найден':'Координаты не найдены')+(station?' · В — вокзал':'')+(canEdit?'':' · Для изменений войди в группу и обнови план')
+ box.append(status,active,panel,rows)
+ if(undo)box.append(make('small','Изменения видны только тебе до сохранения.'))
+ function focus(i,pan){
+ selected=i;panel.replaceChildren()
+ const x=places[i]
+ description.textContent=(i+1)+'. '+x.note
+ ;[...rows.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)))
+ pins.forEach((p,j)=>{p.getElement()?.classList.toggle('current',j===i);p.setZIndexOffset(j===i?900:0)})
+ if(pan&&pins[i])map.setView([...x.point].reverse(),Math.max(map.getZoom(),15),{animate:false})
+ }
+ places.forEach((x,i)=>{
+ const b=btn('',()=>focus(i,true))
+ b.append(make('b',String(i+1)),make('time',time(x.at)),make('span',x.note+(x.point?'':' · без метки')))
+ rows.append(b)
+ })
+ if(places.length)focus(0,false);else active.hidden=true
+ function openSearch(index){
+ panel.replaceChildren()
+ const input=make('input'),results=make('div'),form=make('div',null,'mapTop')
+ input.placeholder='Кафе, музей или название';input.maxLength=70;input.setAttribute('aria-label','Поиск места в 2ГИС')
+ const search=btn('Найти',async()=>{
+ search.disabled=true
+ results.textContent='Ищу рядом…'
+ try{
+ const {list}=await api('places',{draftId,index,q:input.value})
+ results.replaceChildren()
+ if(!list.length)results.textContent='Нет новых мест. Попробуй другой запрос.'
+ for(const x of list){
+ const b=btn('',async()=>{
+ if(box.dataset.busy)return
+ box.dataset.busy='1'
+ const msg=make('small','Пересчитываю время и переходы…')
+ results.prepend(msg)
+ try{
+ const next=await api('swap',{draftId,index,choice:x.key})
+ if(box.isConnected){box.dispose?.();replace(next);el.querySelector('.tripMap')?.scrollIntoView({block:'nearest'})}
+ }catch(e){msg.textContent=e.message}finally{delete box.dataset.busy}
+ })
+ const windows=x.windows?.map(([a,b])=>time(a)+'–'+time(b)).join(', ')
+ b.append(make('strong',x.note),make('small',[x.address,windows||(x.windows?'Закрыто':'Часы неизвестны')].filter(Boolean).join(' · ')))
+ b.disabled=x.windows?.length===0
+ results.append(b)
+ }
+ }catch(e){results.textContent=e.message}finally{search.disabled=false}
+ })
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search.click()}}
+ form.append(input,search)
+ panel.append(make('small','2ГИС · '+(places[index].manual?'Идея друга сохранит своё время. ':'')+'Длительность останется прежней.'),form,results)
+ input.focus()
+ }
+ }
+ load().catch(e=>{status.textContent=e.message})
+}
