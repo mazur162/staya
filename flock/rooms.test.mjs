@@ -10,10 +10,16 @@ try{
  let opts
  for(let i=0;i<50&&!opts;i++){await new Promise(r=>setTimeout(r,65));opts=await call('options').catch(()=>null)}
  const a={day:opts.day,from:480,to:1200,token:randomUUID(),name:'Оля',walk:180,limit:360,tickets:0,votes:[],vote:null,test:true,interests:[1]}
+ assert((await call('guide',{kind:'stay',city:1,day:a.day,until:a.day})).error)
+ assert((await call('guide',{kind:'sights',city:18,day:a.day})).error)
+ assert((await call('guide',{kind:'unknown',city:1,day:a.day})).error)
+ a.destination=1
  const first=await call('create',a)
+ assert.equal(first.destination,1)
+ assert.deepEqual(first.people[0].votes,[])
  assert(first.owner);a.id=first.id
- const b={...a,token:randomUUID(),name:'Друг',from:600}
- let r=await call('join',b);assert.equal(r.people.length,2);assert(!r.owner)
+ const b={...a,token:randomUUID(),name:'Друг',from:600,destination:2,votes:[0,2],vote:2}
+ let r=await call('join',b);assert.equal(r.people.length,2);assert(!r.owner);assert.equal(r.destination,1);assert.deepEqual(r.people[1].votes,[0,2])
  assert.equal((await call('join',a)).revision,r.revision)
  r=await call('dateVote',{...b,day:opts.max})
  assert.deepEqual(r.people[1].days,[opts.max])

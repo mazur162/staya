@@ -936,3 +936,96 @@ header p.voltHello{display:block;max-width:min(54vw,560px);font-size:clamp(15px,
 @media(max-width:660px){header p.voltHello{font-size:14px;max-width:100%;margin-top:18px}header:has(.voltHello)>div:last-child{width:100%}.voltRows button{padding:10px;font-size:14px}.voltCompare small{font-size:12px}}
 
 @media(max-width:760px){header .trail{display:none}}
+
+/* Compact planner, with details on demand. */
+#assistant .aliceTitle h2 .aliceBy{font:inherit;color:#a83a06;background:none;padding:0}
+#conversation .thinking{display:flex;align-items:center;gap:11px;background:#fff3e6;color:#793011;padding:12px 16px;white-space:normal;max-width:100%;font-weight:750;font-size:15px}
+#conversation .thinking:before{content:"";display:block;width:14px;height:14px;flex:none;border:2.5px solid #ffcca9;border-top-color:#c74a10;border-radius:50%;animation:findTrip 850ms linear infinite}
+@keyframes findTrip{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#conversation .thinking:before{animation:none}}
+#conversation .voltCompare,#conversation .itinerary{flex:0 0 auto;max-width:none}
+#conversation .voltCompare>strong{display:block;margin:0 0 9px;font-size:clamp(16px,2vw,20px);line-height:1.25}
+#conversation .voltCompare details,.savedTools details,#conversation .changeTools{margin:0;padding:0;background:transparent;border:0;border-top:1px solid #eddac5;border-radius:0}
+#conversation .voltCompare summary,.savedTools summary,#conversation .changeTools summary{display:block;cursor:pointer;padding:11px 0;color:#733213;font-size:14px;font-weight:800;line-height:1.45;list-style:none}
+:is(.voltCompare,.savedTools,.changeTools) summary::-webkit-details-marker{display:none}
+:is(.voltCompare,.savedTools,.changeTools) summary:after{content:'+';float:right;font-size:17px;line-height:18px}
+:is(.voltCompare,.savedTools) details[open]>summary:after,.changeTools[open]>summary:after{content:'−'}
+#conversation .voltCompare .trace summary{color:#636070;font-weight:650;font-size:13px}
+.receipt>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:14px;margin:6px 0}
+.receipt small,.changeTools small,.trace small,.compromise small{display:block;color:#565564;font-size:13px;margin:3px 0 9px}
+.receipt>button,#conversation .voltCompare .receipt button,.savedTools button,#conversation .changeTools button{border:1px solid #ecccb1;color:#80350c;background:#fffaf5;font-size:14px;padding:9px 13px;border-radius:13px;min-height:42px;margin:6px 0 10px;width:auto}
+.changeTools>div{display:flex;gap:6px;flex-wrap:wrap}
+.changeTools label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 6px}
+.changeTools input{width:120px;min-width:0}
+#conversation .itinerary>.changeTools{margin:8px 0 16px;border-bottom:1px solid #eddac5}
+#conversation .itinerary>button:first-of-type{background:#ff671f;color:#1a1c30;border:0;padding:13px 18px;margin:10px 0;font-weight:850;min-height:46px}
+#conversation .itinerary button:hover,.savedTools button:hover,.receipt button:hover{box-shadow:0 0 0 2px #ffb082}
+#conversation .changeRecap{margin:10px 0 14px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+#conversation .priceOver{color:#a43506;font-weight:750}
+.savedTools{margin:0 0 18px;border-radius:14px;background:#fff8ed;padding:2px 13px}
+.savedTools details:first-child{border:0}
+#assistant .vbGrid{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+@media(max-width:520px){#assistant .vbGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#assistant .vbGrid label{display:flex;flex-direction:column;justify-content:space-between}#conversation .itinerary>button{white-space:normal}}
+#conversation .tripMap .geoRows button[aria-pressed=true],#conversation .tripMap .geoRows button:first-of-type{color:#242131;background:#fff0e3}
+#conversation .tripMap .geoRows button:hover{color:#251f17;background:#ffebd6}
+#conversation .itinerary>.changeTools{clear:both}
+#conversation .itinerary>button:first-of-type{display:block;clear:both}
+#conversation .changeRecap button,#conversation .compromise button{font-size:14px;padding:7px 10px;border:1px solid #e2b08e;color:#79320d;background:#fffdf8;border-radius:12px;line-height:1.4;min-height:42px;white-space:normal}
+#conversation .changeRecap button{display:block;margin:10px 0 0}
+
+/* One workspace at a time */
+body[data-section=assistant] .layout,body[data-section]:not([data-section=assistant]) :is(main>header,#assistant,#recent),
+body:not([data-section=crew]) #crew,body:not([data-section=dest]) #dest,body:not([data-section=result]) #result,body:not([data-section=friends]) #friends,body:not([data-section=fun]) #fun,body[data-section=crew] .layout article{display:none!important}
+body:not([data-section=assistant]) .layout{display:block;max-width:860px;margin:24px auto}
+body .layout article,body #crew{width:100%;max-width:100%;position:static}
+body .layout article{display:block}
+.tripSwitch:not([hidden]){display:flex;gap:6px;margin:24px auto 0;background:#eeeae3;border-radius:18px;padding:5px;width:fit-content}
+.tripSwitch button{background:transparent;color:#545867;border:none;padding:12px 20px;border-radius:14px;font-weight:700;font-size:15px}
+.tripSwitch button[aria-pressed=true]{background:#fff;color:#181f35;box-shadow:0 2px 6px #20203012}
+main>nav .tabs button[aria-current=page]{color:#fff;background:#171e34;border-radius:40px}
+body main>header{padding-bottom:22px}
+body main>header .voltHello{max-width:min(49vw,460px);font-size:17px;line-height:1.5}
+#assistant #tripFields{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:0}
+#assistant #tripFields label{grid-column:auto;min-width:0;align-content:start}
+#assistant #tripFields :is(input,#chooseCity){width:100%;margin-top:6px;min-height:54px;font-size:17px;border:1px solid #e2ded6;background:#fcfaf7;color:#171e34}
+#assistant #timePanel{margin:10px 0 0;color:#30394b}
+#timePanel>summary{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;font-weight:600;cursor:pointer;list-style:none}
+#timePanel summary::-webkit-details-marker{display:none}
+#timePanel>summary:after{content:'';width:7px;height:7px;border:solid #ae400f;border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-4px}
+#timePanel[open]>summary:after{transform:rotate(225deg);margin-top:4px}
+#timeRange{color:#a93b0b}
+.timeInputs{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:12px;margin:6px 0}
+.timeInputs label{min-width:0;font-size:14px}
+.timeInputs input{min-height:48px;min-width:0;width:100%;font-size:16px;margin-top:4px}
+#assistant .askPanel{margin:10px 0 0;border-top:1px solid #eae6df;padding:17px 0 0}
+#assistant .aliceTitle span{display:none}
+#assistant .aliceTitle h2{font-family:inherit;font-size:16px;color:#292f44;font-weight:700}
+#assistant #chat{margin:8px 0}
+#assistant #question{background:#fcfaf7;border:1px solid #e2ded6;font-size:16px}
+#assistant .voltBudget,#assistant .aboutAI{display:inline-block;margin:7px 18px 0 0;vertical-align:top}
+#assistant :is(.voltBudget,.aboutAI)[open]{display:block;margin:12px 0}
+#assistant :is(.voltBudget,.aboutAI) summary{color:#555d70;font-size:13px;cursor:pointer;padding:6px 0}
+#assistant:has(#arrival:not([hidden])) .askPanel{display:none}
+#assistant #conversation:not(:empty){max-height:none;overflow:visible}
+#conversation .voltCompare,#conversation .itinerary{margin:16px auto;max-width:840px}
+body #assistant #conversation .voltCompare{border-radius:20px;background:#fff9ee}
+body #assistant #conversation .voltCompare>button{display:block;padding:8px 0}
+body #assistant #conversation .itinerary{max-width:840px}
+main footer{margin-top:28px}
+@media(max-width:760px){
+ main>nav .tabs{display:flex;justify-content:space-between;width:100%;gap:0}
+ main>nav .tabs button{font-size:14px;min-height:38px;padding:8px 12px}
+ body main>header .voltHello{font-size:14px;max-width:60vw;line-height:1.4;margin-top:10px}
+ body main>header{min-height:0;padding:20px 0}
+ #assistant #tripFields{gap:10px;grid-template-columns:1fr 1fr}
+ #assistant #tripFields :is(input,#chooseCity){font-size:15px;min-height:47px;padding:8px}
+ #assistant #timePanel>summary{gap:8px;font-size:14px}
+ .timeInputs{grid-template-columns:1fr 1fr}
+ .timeInputs label:nth-child(2){grid-column:span 2;grid-row:2}
+ #assistant #chat{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ #assistant #sendQ{width:100%}
+ #assistant #question{padding:10px;font-size:16px}
+ #assistant .askPanel{padding-top:14px;margin-top:4px}
+ #assistant .voltBudget,#assistant .aboutAI{margin-right:10px}
+}
+@media(max-width:470px){#assistant #tripFields{grid-template-columns:1fr}#assistant #tripFields :is(input,#chooseCity){font-size:16px;margin-top:2px}main>nav .tabs button{padding:7px 9px;font-size:13px}}

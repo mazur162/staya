@@ -72,6 +72,7 @@ function group(){
  return {start,end,votes,leaders,low,high}
 }
 function draw(){
+ requestAnimationFrame(refreshWindow)
  const {start,end,votes,leaders,low,high}=group()
  const durationLabel=value=>{const [h,m]=value.split(':');return /^\d+:\d{2}$/.test(value)?[+h?h+' ч':'',+m?+m+' мин':''].filter(Boolean).join(' ')||'0 мин':value}
  $('lengthText').textContent='В городе от '+durationLabel($('walk').value)+($('limit').value?' до '+durationLabel($('limit').value):'')+' · изменить'
@@ -166,6 +167,7 @@ function show(){
  el.innerHTML=s
  if(!r.demo&&(!r.savedRevision||r.savedRevision===room.revision))routeTickets(el,r,partySize(),r.snapshot||room.ideas)
  travelInfo(el,r,items)
+ savedTools(el,r,items.filter(x=>!r.program?.includes(x)))
  if(!r.demo&&(r.mapDraft||r===room.pin)){
  const previous=route
  mountTripMap(el,r.mapDraft,next=>{
@@ -422,7 +424,7 @@ function sync(v,init=false){
  if(room.id&&room.revision!==v.revision){route=null;epoch++}room=v;id=v.id;$('day').value=v.day;$('returnDay').min=v.day
  $('qa').hidden=!v.qa
  const guest=!v.people.some(p=>p.mine)
- $('arrival').hidden=!guest
+ $('arrival').hidden=!guest;if(guest&&init)timePanel.open=true
  document.body.classList.toggle('guest',guest)
  document.body.classList.add('sharedTrip')
  $('poll').hidden=guest
@@ -446,7 +448,7 @@ function sync(v,init=false){
  $('answer').textContent='Присоединиться · '+v.people.length+' в группе'
  document.querySelector('header h1').textContent=guest?(v.people[0]?.name?.length<=10?v.people[0].name+' зовёт в поездку':'Тебя зовут в поездку'):'Наша поездка'
  document.querySelector('header small').textContent=(cities[nextCity]||'Из Москвы')+' · '+date(v.day)
- document.querySelector('header p').textContent='Я Вольт! Отметь свободное время и интересы, а я подберу поездку для всей компании.'
+ document.querySelector('header p').textContent=guest?'Укажи свободное время. Я учту его в общем плане.':'Я Вольт. Помогу выбрать маршрут с учётом пожеланий друзей.'
  document.querySelector('#assistant h2').textContent=guest?'Когда можешь поехать?':'Моё время и город'
  
  recent()
@@ -456,6 +458,7 @@ function sync(v,init=false){
  $('limit').value=mine?.limit&&mine.limit<43200?hours(mine.limit):''
  $('returnDay').value=new Date(Date.parse(v.day)+Math.floor((mine?.to??v.people[0]?.to??0)/1440)*86400000).toISOString().slice(0,10)
  const dest=v.pin?.city??v.destination??(v.destination===undefined?mine?.vote??(group().votes.some(Boolean)?group().leaders[0]:null):null)
+ if(v.pin?.budget)setExpenses(v.pin.budget)
  $('destination').value=dest??''
  view=dest??0;selected=mine?(mine.votes||[mine.vote].filter(Number.isInteger)):[]
  if(mine){interests=mine.interests||[];$('nick').value=mine.name;$('from').value=time(mine.from);$('to').value=time(mine.to%1440);$('tickets').value=mine.tickets}
@@ -655,56 +658,182 @@ run(async()=>{
  setInterval(async()=>{if(id&&!document.hidden&&!editing)try{const v=await api('read');$('syncState').textContent='';if(v.id===id&&v.revision>room.revision){const sameDay=room.day===v.day;sync(v);if(sameDay)notice('Друзья обновили план')}}catch(err){$('syncState').textContent=err.message.includes('устарела')?'Ссылка больше не действует. Запроси новую у организатора.':'Не удалось обновить ответы. Повторим через 8 секунд.'}},8000)
 })()
 
-const sectionButtons=Array.from(document.querySelectorAll('[data-jump]'))
 const bar=document.querySelector('main>nav')
-let requested='',pending=false
-function highlight(id){
- if(document.body.dataset.section===id)return
- document.body.dataset.section=id
- for(const tab of sectionButtons){
-  if(tab.dataset.jump!==id){tab.removeAttribute('aria-current');continue}
-  tab.setAttribute('aria-current','location')
-  const row=tab.parentElement
-  if(tab.offsetLeft<row.scrollLeft||tab.offsetLeft+tab.offsetWidth>row.scrollLeft+row.clientWidth)row.scrollLeft=tab.offsetLeft-(row.clientWidth-tab.offsetWidth)/2
+const navGroup={assistant:'assistant',conversation:'assistant',dest:'crew',crew:'crew',result:'result',friends:'fun',fun:'fun'}
+const subTabs=document.createElement('div')
+subTabs.className='tripSwitch'
+document.querySelector('.layout').before(subTabs)
+function showPage(page){
+ const root=navGroup[page]||'assistant'
+ document.body.dataset.section=page==='conversation'?'assistant':page
+ for(const tab of bar.querySelectorAll('[data-jump]')){
+ if(tab.dataset.jump===root)tab.setAttribute('aria-current','page')
+ else tab.removeAttribute('aria-current')
+ }
+ const options=root==='crew'?[['crew','Кто едет'],['dest','Голосование']]:root==='fun'?[['fun','Куда сходить'],['friends','Идеи друзей']]:[]
+ subTabs.hidden=!options.length
+ subTabs.replaceChildren()
+ for(const [key,label] of options){
+ const b=document.createElement('button')
+ b.textContent=label;b.type='button';b.setAttribute('aria-pressed',String(page===key));b.onclick=()=>jump(key)
+ subTabs.append(b)
  }
 }
-function currentSection(){
- pending=false
- const edge=bar.offsetHeight+40
- let active='assistant',top=-Infinity
- for(const btn of sectionButtons){
-  const id=btn.dataset.jump,rect=$(id).getBoundingClientRect()
-  if(rect.top<=edge&&(rect.top>top+3||id===requested&&Math.abs(rect.top-top)<4)){
-   active=id;top=rect.top
-  }
- }
- if(requested){
-  const r=$(requested).getBoundingClientRect()
-  if((r.top<innerHeight*.55||scrollY+innerHeight>=document.documentElement.scrollHeight-3)&&r.bottom>edge)active=requested
-  else requested=''
- }
- if(!requested&&scrollY+innerHeight>=document.documentElement.scrollHeight-4)active='fun'
- highlight(active)
-}
-function followScroll(){
- if(!pending){pending=true;requestAnimationFrame(currentSection)}
-}
-function jump(id){
- requested=id==='conversation'?'assistant':id
- const el=$(id)
- const top=scrollY+el.getBoundingClientRect().top-bar.offsetHeight-14
- window.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})
- highlight(requested)
+function jump(page){
+ showPage(page)
+ const top=page==='conversation'?scrollY+$('conversation').getBoundingClientRect().top-bar.offsetHeight-12:0
+ window.scrollTo({top,behavior:'instant'})
 }
 bar.addEventListener('click',e=>{
- const btn=e.target.closest('[data-jump]')
- if(!btn)return
- jump(btn.dataset.jump)
+ const b=e.target.closest('[data-jump]')
+ if(b)jump(b.dataset.jump)
 })
+document.querySelector('.skip').addEventListener('click',()=>showPage('assistant'))
 $('townGuide').onclick=$('fromGuide').onclick=()=>jump('fun')
-addEventListener('scroll',followScroll,{passive:true})
-addEventListener('resize',followScroll)
-currentSection()
+showPage('assistant')
+const timePanel=$('timePanel')
+function refreshWindow(){
+ const range=$('from').value+' – '+$('to').value
+ const extra=$('day').value===$('returnDay').value?'':' · обратно '+$('returnDay').value.split('-').reverse().slice(0,2).join('.')
+ $('timeRange').textContent=range+extra
+}
+$('assistant').addEventListener('input',refreshWindow)
+$('assistant').addEventListener('change',refreshWindow)
+document.addEventListener('click',()=>requestAnimationFrame(refreshWindow))
+new MutationObserver(()=>{
+ refreshWindow()
+ if(!timePanel.open && !$('tripError').hidden)timePanel.open=true
+}).observe($('assistant'),{attributes:true,attributeFilter:['hidden','open'],subtree:true})
+document.addEventListener('invalid',e=>{
+ if($('assistant').contains(e.target)){
+ showPage('assistant')
+ if(timePanel.contains(e.target))if(!timePanel.open)timePanel.open=true
+ if($('bounds').contains(e.target))$('bounds').open=true
+ }else if($('crew').contains(e.target))showPage('crew')
+},true)
+refreshWindow()
+// One in-flight request. Progress and final result share the same HTTP response.
+let lastPreview=null,changeFrom=null,activeChoice=null
+async function streamedAsk(payload,line){
+ const stages=[]
+ const data=await api('ask',payload,step=>{
+  stages.push(step)
+  if(!line.isConnected)return
+  line.textContent=step
+  $('conversation').scrollTop=$('conversation').scrollHeight
+ })
+ return {...data,stages}
+}
+const costFields={cap:'vCap',train:'vTrain',meal:'vMeal',museum:'vMuseum',event:'vEvent',other:'vOther'}
+const rub=n=>n.toLocaleString('ru-RU')+' ₽'
+function readExpenses(){
+ const values={}
+ for(const [k,key] of Object.entries(costFields)){
+  const el=$(key)
+  if(el.value!=='')values[k]=Math.max(0,Math.min(1000000,Math.round(+el.value)))
+ }
+ return values
+}
+function setExpenses(values){
+ for(const [k,key] of Object.entries(costFields))$(key).value=values?.[k]??$(key).defaultValue
+}
+function estimate(r,ideas,n,b){
+ const {out,main}=r.route
+ const costs=[],unknown=[]
+ function add(name,price,source){
+  if(price==null)unknown.push(name)
+  else costs.push([name,price,source])
+ }
+ const fares=[out[3],main[3]]
+ if(fares.every(Number.isFinite)&&b.train==null)add('Поезда',fares[0]+fares[1],'Туту · '+fares.join(' + '))
+ else add('Поезда',b.train,b.train==null?'':'ваша сумма')
+ for(const x of [...r.program,...ideas.filter(i=>i.city===r.city)]){
+  const show=x.link&&r.sessions?.find(e=>e.url===x.link&&e.at===x.at)
+  const price=String(show?.price||'').replace(/\s/g,'').match(/^(?:от)?(\d+)(?:[-–—]\d+)?(?:₽|руб)/i)
+  if(price)add('Сеанс',Number(price[1]),'афиша · от')
+  else if(x.link||['Театр','События'].includes(x.tag))add('Сеанс',b.event,'оценка')
+  else if(x.tag==='Еда'||/кафе|обед|ресторан/i.test(x.note))add('Еда',b.meal,'оценка')
+  else if(x.tag==='Музеи'||/музе[яйе]/i.test(x.note))add('Музей',b.museum,'оценка')
+  else if(!['Фото','История','Природа'].includes(x.tag))unknown.push(x.note)
+ }
+ if(b.other)add('Остальное',b.other,'ваша сумма')
+ const cost=costs.reduce((sum,x)=>sum+x[1],0)
+ const over=b.cap==null?0:Math.max(0,cost-b.cap)
+ return {cost,total:cost*n,n,over,costs,unknown,cap:b.cap}
+}
+function costMarkup(x){
+ const {cost,total,n,over,costs,unknown,cap}=x
+ const note=over?'Сверх лимита на '+rub(over):cap!=null?'Лимит '+rub(cap)+' на человека':''
+ return '<details class="receipt"><summary>'+(unknown.length?'Учтено ':'≈ ')+rub(cost)+' / чел.'+(n>1?' · '+rub(total)+' за всех':'')+'</summary>'+
+ costs.map(([k,v,src])=>'<div><span>'+esc(k)+' <small>'+esc(src)+'</small></span><b>'+rub(v)+'</b></div>').join('')+
+ (note?'<p>'+note+'</p>':'')+(unknown.length?'<p>Нет цены · '+esc(unknown.join(', '))+'</p>':'')+
+ '<small>Оценка на человека. Ночлег и местный транспорт можно внести в «Остальное».</small></details>'
+}
+function changesMarkup(r){
+ const a=r.adjustment
+ if(!a)return ''
+ const ret=r.route.main[1]
+ return '<div class="changeRecap"><b>Продолжим с '+time(a.resume)+'</b> · в Москве '+(ret===a.was?'по плану в '+time(ret):time(a.was)+' → '+time(ret))+
+ (a.changed.length?'<p>Новый план · '+esc(a.changed.join(' · '))+'</p>':'')+
+ (a.dropped.length?'<p>Убираю · '+esc(a.dropped.join(', '))+'</p>':'')+
+ (a.manual?.length?'<p>Изменятся идеи друзей · '+esc(a.manual.join(', '))+'</p>':'')+
+ (a.rain?'<small>Прогулки сокращены. Переходы и встречи друзей остаются.</small>':'')+'</div>'
+}
+function adjustTools(r,key,host){
+ const block=document.createElement('details')
+ block.className='changeTools'
+ const start=r.route.out[1]+30
+ const now=new Date(Date.now()+10800000)
+ const point=Math.max(start,r.adjustment?.resume||0,now.toISOString().slice(0,10)===r.day?now.getUTCHours()*60+now.getUTCMinutes():0)
+ block.innerHTML='<summary>Изменить остаток дня</summary><label>По плану сейчас<input type="time" value="'+time(Math.min(point,1439))+'"></label><div></div><small>Покажем изменения до сохранения. Купленные билеты сервис не меняет.</small>'
+ if(r.weather?.rain>=65&&!r.adjustment?.rain)block.querySelector('summary').textContent='Осадки '+r.weather.rain+'% · изменить день'
+ const options=[['+30 мин','Задержались на 30 минут'],['Дождь','Начался дождь, перестрой день'],['Хотим поесть','Мы устали, хотим поесть']]
+ if([...r.program,...(r.snapshot||room.ideas)].some(x=>x.city===r.city&&x.link))options.push(['Билетов нет','Билетов нет, замени ближайший сеанс'])
+ for(const [label,message] of options){
+  const button=document.createElement('button')
+  button.type='button';button.textContent=label
+  button.onclick=()=>{
+   if($('sendQ').disabled)return
+   const field=block.querySelector('input')
+   if(!field.value)return field.focus()
+   if(!key){setExpenses(r.budget);lastPreview=null}
+   else lastPreview=key
+   changeFrom=field.valueAsNumber/60000
+   $('question').value=message
+   if(view!==r.city||!chosen())pick(r.city)
+   jump('assistant');$('chat').requestSubmit()
+  }
+  block.querySelector('div').append(button)
+ }
+ host.append(block)
+}
+function savedTools(el,r,ideas){
+ const box=document.createElement('div')
+ box.className='savedTools'
+ const n=partySize()
+ const defaults={meal:700,event:1500,museum:450}
+ box.innerHTML=costMarkup(estimate(r,ideas,n,r.budget||defaults))
+ if(!r.demo&&room.people.some(p=>p.mine)&&room.pin===r&&r.savedRevision===room.revision){
+  const edit=document.createElement('button')
+  edit.textContent='Изменить общую смету'
+  edit.onclick=()=>{
+   setExpenses(r.budget)
+   document.querySelector('.voltBudget').open=true
+   $('saveBudget').hidden=false
+   $('saveBudget').onclick=run(async()=>{
+    if(room.pin!==r)throw Error('План изменился. Открой смету ещё раз.')
+    const v=await api('budget',{budget:readExpenses()})
+    $('saveBudget').hidden=true
+    document.querySelector('.voltBudget').open=false;sync(v);jump('result');notice('Смета обновлена для всех','yes')
+   })
+   jump('assistant');$('vCap').focus({preventScroll:true})
+  }
+  box.querySelector('details').append(edit)
+  adjustTools(r,null,box)
+ }
+ el.prepend(box)
+}
+
 const chatHistory=[]
 let conversationId=0
 function bubble(text,who){
@@ -716,6 +845,8 @@ function bubble(text,who){
  return line
 }
 $('clearChat').onclick=()=>{
+ lastPreview=null;changeFrom=null;activeChoice=null;document.querySelector('.voltBudget').oninput=null
+ $('conversation').querySelectorAll('.tripMap').forEach(el=>el.dispose?.())
  $('conversation').replaceChildren()
  chatHistory.length=0
  conversationId++
@@ -731,29 +862,28 @@ $('chat').onsubmit=async e=>{
  $('tripError').hidden=true
  try{validateTimes();if(!$('day').checkValidity()||!$('returnDay').checkValidity())throw Error('Проверь даты поездки.')}catch(err){$('tripError').textContent=err.message;$('tripError').hidden=false;$('bounds').open=true;return}
  const snapshot=epoch
+ const fromAt=changeFrom;changeFrom=null
+ $('saveBudget').hidden=true
  const seq=conversationId
  $('question').value=''
  $('sendQ').disabled=true;$('clearChat').hidden=false
- document.querySelector('.voltBudget').oninput=null
- $('conversation').querySelectorAll('.voltCompare').forEach(el=>el.remove())
+ const oldPanel=$('conversation').querySelector('.voltCompare')
+ if(oldPanel)oldPanel.hidden=true
+ const oldTrip=$('conversation').querySelector('.itinerary')
+ if(oldTrip)oldTrip.hidden=true
  $('conversation').querySelectorAll('.thinking').forEach(el=>el.remove())
- $('conversation').querySelectorAll('button').forEach(x=>x.remove())
+
  bubble(question,'user')
- const line=bubble('Вольт подбирает варианты…','thinking')
+ const line=bubble('Подключаюсь…','thinking')
+ line.setAttribute('role','status')
+ line.setAttribute('aria-live','polite')
  const auto=$('destination').value===''
- const context={auto,votes:selected,city:auto?view:+$('destination').value,day:$('day').value,interests,from:$('from').value,to:$('to').value,offset:Math.floor(deadline()/1440),minimum:span('walk'),maximum:span('limit')}
+ const context={auto,budget:readExpenses(),votes:selected,city:auto?view:+$('destination').value,day:$('day').value,interests,from:$('from').value,to:$('to').value,offset:Math.floor(deadline()/1440),minimum:span('walk'),maximum:span('limit')}
  $('sendQ').textContent='Собираю маршрут…'
- $('loadingState').textContent='Проверяю поезда и занятия на '+date(context.day)+' · '+context.from+'–'+context.to
- const tick=setTimeout(()=>{if(line.isConnected){line.classList.add('waiting');line.textContent='Сверяю электрички, афишу и время друзей…'}},5000)
+ if(line.getBoundingClientRect().bottom>innerHeight||line.getBoundingClientRect().top<bar.offsetHeight)line.scrollIntoView({block:'center',behavior:'instant'})
  try{
- const data=await api('ask',{question,context,history:chatHistory.slice(-2).map(x=>x.slice(0,220))},message=>{
- if(seq!==conversationId||epoch!==snapshot||!line.isConnected)return
- clearTimeout(tick)
- line.classList.add('waiting')
- line.textContent=message
- $('conversation').scrollTop=line.offsetTop
- })
- clearTimeout(tick)
+ const baseline=lastPreview===activeChoice?.draftId?activeChoice:null
+ const data=await streamedAsk({question,context,previous:lastPreview,fromAt,history:chatHistory.slice(-2).map(x=>x.slice(0,220))},line)
  if(seq!==conversationId)return
  if(epoch!==snapshot)throw Error('Условия изменились во время поиска. Повтори запрос с новыми параметрами.')
  const {draft:r,draftId,ideas,participants,votes,personal,guest}=data
@@ -765,9 +895,13 @@ $('chat').onsubmit=async e=>{
  $('walk').value=hours(personal.walk);$('limit').value=personal.limit===43200?'':hours(personal.limit)
  interests=personal.interests
  chatHistory.push(question,name+' '+date(r.day)+' · '+r.program.map(x=>x.note).join(', '))
- voltChoices(line,data,auto,question)
+ oldPanel?.remove()
+ $('conversation').querySelectorAll('.itinerary').forEach(el=>{el.querySelector('.tripMap')?.dispose?.();el.remove()})
+ line.removeAttribute('role');line.removeAttribute('aria-live')
+ voltChoices(line,data,auto,question,data.draft.adjustment?baseline:null)
  }catch(err){
- clearTimeout(tick)
+ if(oldPanel)oldPanel.hidden=false
+ if(oldTrip)oldTrip.hidden=false
  if(seq!==conversationId)return
  line.dataset.failed='true'
  line.textContent=err.message||'Не удалось получить ответ.'
@@ -901,16 +1035,19 @@ function returnBuffer(r){return Math.max(30,(r.program?.at(-1)?.backWalk??0)+10)
 
 function renderTrip(line,data,auto,undo){
  const {draft:r,draftId,ideas,participants,votes,guest}=data
+ lastPreview=draftId;activeChoice=data
+ const compare=line.previousElementSibling
+ if(compare?.classList.contains('voltCompare'))compare.updateDraft?.(data)
  const {out,main,alt,name,station}=r.route
  const link=(url,label)=>typeof url==='string'&&/^https:\/\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
  const item=(t,title,info)=>'<div class="step"><time>'+time(t)+'</time><div><b>'+esc(title)+'</b><small>'+info+'</small></div></div>'
  const status=e=>esc(saleStatus(e))
- const categories=[...new Set(data.selected.flat())]
- let html='<div class="tripCover poster sheet'+Math.floor(r.city/3)+' band'+r.city%3+' pic0">'+postcard(r.city,0)+'</div><h3>'+esc(name)+' · '+date(r.day)+'</h3><p>Участников · '+participants+' <br>Голосов за город · '+votes+' · В городе '+hours(main[0]-out[1]-60)+'</p>'
+ let html='<div class="tripCover poster sheet'+Math.floor(r.city/3)+' band'+r.city%3+' pic0">'+postcard(r.city,0)+'</div><h3>'+esc(name)+' · '+date(r.day)+'</h3><p>Участников · '+participants+' · В городе '+hours(main[0]-out[1]-60)+'</p>'
+ html+='<details class="tripInfo"><summary>Погода и условия подбора</summary>'
  if(auto)html+='<p>Автоподбор · '+esc(r.waterPlace||name)+' · выезд с '+time(r.from)+', в Москве до '+time(r.to)+'</p>'
  if(r.weather)html+='<p class="forecast">'+r.weather.low+'…'+r.weather.high+' °C · вероятность осадков '+r.weather.rain+'% · '+link('https://open-meteo.com/','Open-Meteo')+'</p>'
- if(categories.length)html+='<p>Интересы группы · '+esc(categories.join(', '))+'</p>'
  if(r.ai&&!r.ai.error)html+='<p class="tag">Alice AI Flash · '+(r.ai.sources?.length?'с источниками Яндекса':'по данным маршрута')+'</p>'
+ html+='</details>'
  if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
  if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
  html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,'Расписание Туту'))
@@ -931,38 +1068,31 @@ function renderTrip(line,data,auto,undo){
  if(r.ai?.sources?.length)html+='<details><summary>Источники Яндекса</summary>'+r.ai.sources.map(x=>'<p>'+link(x.url,x.title)+'<small>'+esc(x.text)+'</small></p>').join('')+'</details>'
  html+='<small>Время московское. Проверь часы работы и билеты перед поездкой. Бронирований нет.</small>'
  line.innerHTML=html
+ adjustTools(r,draftId,line)
  routeTickets(line,r,participants,ideas)
  travelInfo(line,r,items)
  mountTripMap(line,draftId,next=>renderTrip(line,{...data,...next},auto,()=>renderTrip(line,data,auto,undo)),undo)
  line.className='bubble itinerary'
  reactAt('result','cheer')
  const pin=document.createElement('button')
- pin.textContent=guest?'Добавить себя в группу':id?'Сохранить мои условия и план для всех':'Сохранить и пригласить друзей'
+ pin.textContent=guest?'Добавить себя в группу':id?'Сохранить план для всех':'Сохранить и пригласить друзей'
+ if(r.adjustment&&!guest)pin.textContent=id?'Принять изменения для всех':'Сохранить новый план'
  pin.onclick=run(async()=>{
  if(guest){jump('assistant');$('quickName').focus();return}
  pin.disabled=true
  try{
  const fresh=!id
- const v=await api('accept',{draftId,test:new URLSearchParams(location.search).get('test')==='1'})
+ const v=await api('accept',{draftId,budget:readExpenses(),test:new URLSearchParams(location.search).get('test')==='1'})
  if(fresh)history.replaceState(null,'','#'+v.id)
  $('destination').value=String(r.city)
- route=null;sync(v,true);pin.textContent='Сохранено ✓';if(fresh)invite();else jump('result')
+ lastPreview=null;activeChoice=null;route=null;sync(v,true);pin.textContent='Сохранено ✓';line.querySelector('.changeTools')?.remove()
+ if(compare?.classList.contains('voltCompare')){compare.updateDraft=null;compare.querySelectorAll('button').forEach(b=>b.remove())}
+ document.querySelector('.voltBudget').oninput=null
+ if(fresh)invite();else jump('result')
  }catch(err){pin.disabled=false;throw err}
  })
- if(room.pin?.route?.main){
- const old=room.pin
- const notes=x=>new Set((x.program||[]).map(y=>y.note))
- const before=notes(old),after=notes(r)
- const removed=[...before].filter(n=>!after.has(n)),added=[...after].filter(n=>!before.has(n))
- const changes=document.createElement('div')
- changes.className='forecast'
- const changesText=['Сейчас у группы — '+old.route.name+' · '+date(old.day)+' · '+time(old.route.out[0])+'–'+time(old.route.main[1]),'После сохранения — '+name+' · '+date(r.day)+' · '+time(out[0])+'–'+time(main[1])]
- if(removed.length)changesText.push('Уйдут из программы — '+removed.join(', '))
- if(added.length)changesText.push('Добавятся — '+added.join(', '))
- for(const text of changesText){const p=document.createElement('p');p.textContent=text;changes.append(p)}
- line.append(changes)
- }
- line.append(pin)
+ const tools=line.querySelector('.changeTools')
+ line.append(pin,tools)
  const redo=document.createElement('button')
  redo.textContent='Уточнить пожелания'
  redo.onclick=()=>{$('question').focus()}
@@ -973,81 +1103,92 @@ function renderTrip(line,data,auto,undo){
 }
 
 // Volt compares server-validated previews. Changing a reserve never writes to a room.
-function voltChoices(line,answer,auto,question){
+function voltChoices(line,answer,auto,question,baseline){
  const {variants=[],...first}=answer,choices=[first,...variants]
  const panel=document.createElement('section')
  panel.className='voltCompare'
  line.before(panel)
- const rub=n=>n.toLocaleString('ru-RU')+' ₽'
- const amount=id=>Math.max(0,Math.min(1000000,Math.round(Number($(id).value)||0)))
  let active
- const stated=question.match(/(?:до|бюджет|лимит)\s*(\d[\d \u00a0]{1,7})\s*(?:₽|руб)/i)
- if(stated&&!/на (?:всех|компанию|группу)/i.test(question))$('vCap').value=Number(stated[1].replace(/\s/g,''))
+ if(first.draft.budget?.cap!=null)$('vCap').value=first.draft.budget.cap
  if(/дешев|бюджетн|эконом/i.test(question))$('vGoal').value='cost'
  else if(/побыстр|меньше в дороге/i.test(question))$('vGoal').value='time'
  function summarize(c){
  const {draft:r,ideas,participants,selected}=c,{out,main}=r.route
- const costs=[['Дорога',amount('vTrain')]]
- const stops=[...ideas,...r.program],tags=new Set(stops.map(x=>x.tag))
- const hits=selected.filter(a=>a.some(t=>tags.has(t))).length
+ const stops=[...ideas,...r.program],types=new Set(stops.map(x=>x.tag))
+ const hits=selected.filter(a=>a.some(t=>types.has(t))).length
  const wanted=selected.filter(a=>a.length).length
- const match=[...new Set(selected.flat())].filter(t=>tags.has(t))
- for(const x of stops){
- const e=x.link&&r.sessions?.find(y=>y.url===x.link)
- const matchPrice=e?.price?.toString().replace(/[\s\u00a0]/g,'').match(/^(?:от)?(\d+)(?:[-–—]\d+)?(?:₽|руб)/i)
- if(matchPrice)costs.push(['Афиша от',Number(matchPrice[1])])
- else if(x.link||['Театр','События'].includes(x.tag))costs.push(['Событие',amount('vEvent')])
- else if(x.tag==='Еда'||/обед|кафе/i.test(x.note))costs.push(['Еда',amount('vMeal')])
- else if(x.tag==='Музеи'||/музей/i.test(x.note))costs.push(['Музей',amount('vMuseum')])
- }
- const cost=costs.reduce((n,x)=>n+x[1],0),cap=$('vCap').value===''?Infinity:amount('vCap')
- return {c,out,main,cost,costs,over:Math.max(0,cost-cap),total:participants*cost,travel:out[1]-out[0]+main[1]-main[0],stay:main[0]-out[1]-60,match,hits,wanted}
+ const match=[...new Set(selected.flat())].filter(t=>types.has(t))
+ const prefs=room.people.filter(x=>!x.mine).map(x=>x.name).concat(['Ты'])
+ const fit=selected.map((list,i)=>({who:prefs[i]||'Участник',hits:list.filter(t=>types.has(t)),miss:list.filter(t=>!types.has(t))}))
+ return {c,out,main,...estimate(r,ideas,participants,readExpenses()),travel:out[1]-out[0]+main[1]-main[0],stay:main[0]-out[1]-60,match,hits,wanted,fit}
  }
  function paint(){
  const goal=$('vGoal').value
+ const opened=[...panel.querySelectorAll('details[open]')].map(d=>d.className)
  const rows=choices.map(summarize)
- const better=(a,b)=>a.over-b.over||(goal==='cost'?a.cost-b.cost:goal==='time'?a.travel-b.travel:goal==='stay'?b.stay-a.stay:0)||b.hits-a.hits||b.match.length-a.match.length||b.c.votes-a.c.votes||a.cost-b.cost||a.travel-b.travel
+ const better=(a,b)=>a.over-b.over||(goal==='cost'?Number(!!a.unknown.length)-Number(!!b.unknown.length)||a.cost-b.cost:goal==='time'?a.travel-b.travel:goal==='stay'?b.stay-a.stay:0)||(b.hits+b.c.votes)-(a.hits+a.c.votes)||b.hits-a.hits||b.match.length-a.match.length||Number(!!a.unknown.length)-Number(!!b.unknown.length)||a.cost-b.cost||a.travel-b.travel
  const [best,second]=rows.slice().sort(better)
  const key=x=>x.c.draft.route.name+' · '+time(x.out[0])+'–'+time(x.main[1])
  const reasons=[]
- if(best.wanted)reasons.push(best.wanted===1?'совпадения по интересам — '+(best.match.join(' и ')||'нет'):'учтены интересы '+best.hits+' из '+best.wanted+' участников с пожеланиями')
+ if(best.wanted)reasons.push('учтены интересы '+best.hits+' из '+best.wanted+' участников с пожеланиями')
  if(best.c.votes)reasons.push('голосов за город — '+best.c.votes)
  if(second){
  const diff=best.travel-second.travel,price=best.cost-second.cost
  if(diff)reasons.push('в дороге на '+Math.abs(diff)+' мин '+(diff<0?'меньше':'больше'))
- if(price)reasons.push('смета на '+rub(Math.abs(price))+' '+(price<0?'ниже':'выше'))
+ if(price&&!best.unknown.length&&!second.unknown.length)reasons.push('смета на '+rub(Math.abs(price))+' '+(price<0?'ниже':'выше'))
  if(best.stay!==second.stay)reasons.push('в городе на '+Math.abs(best.stay-second.stay)+' мин '+(best.stay>second.stay?'дольше':'меньше'))
  }
- let title=second?'Мой выбор — '+key(best):'Нашёл один подходящий план'
- if(best.over)title='Все варианты выше лимита. Ближе всего — '+key(best)
- const explanation=second?'Сравниваю с «'+key(second)+'». ':''
- panel.innerHTML='<strong>'+esc(title)+'</strong><p>'+esc(reasons.length?explanation+reasons.join(', ').replace(/^./,c=>c.toUpperCase())+'.':'В заданном окне показатели совпадают.')+'</p>'
- const fast=rows.slice().sort((a,b)=>a.travel-b.travel)[0]
- const cheap=rows.slice().sort((a,b)=>a.cost-b.cost)[0]
- if(fast!==cheap&&fast.cost>cheap.cost&&fast.travel<cheap.travel){
- const trade=document.createElement('p')
- trade.textContent='Чтобы сэкономить '+(cheap.travel-fast.travel)+' мин в дороге, можно выбрать выезд в '+time(fast.out[0])+'. По смете это на '+rub(fast.cost-cheap.cost)+' дороже на человека.'
- panel.append(trade)
+ const current=rows.find(x=>x.c===active)
+ const title=active.draft.adjustment?'Предлагаю новый план':(active===best.c?'Выбор Вольта':'Другой вариант')+' · '+time(current.out[0])+'–'+time(current.main[1])
+ const gain=rows.filter(x=>x.hits>current.hits&&x.over<=current.over).sort((a,b)=>b.hits-a.hits)[0]
+ const detail='<details class="compromise"><summary>Пожелания · '+(current.wanted?current.hits+' из '+current.wanted+' чел.':current.c.participants+' чел.')+'</summary>'+
+ '<p>Общее окно '+time(active.draft.from)+'–'+time(active.draft.to)+' · голосов за город '+active.votes+'</p>'+
+ current.fit.map(x=>'<p><b>'+esc(x.who)+'</b> · '+esc(x.hits.join(', ')||(x.miss.length?'нет совпадений':'без пожеланий'))+(x.miss.length?'<small>Не вошло · '+esc(x.miss.join(', '))+'</small>':'')+'</p>').join('')+
+ (second?'<small>Рекомендация · '+esc(key(best))+'. В сравнении с '+esc(key(second))+' '+esc(reasons.join(', ')||'разницы по приоритетам нет')+'.</small>':'')+'</details>'
+ panel.innerHTML='<strong>'+esc(title)+'</strong>'+changesMarkup(active.draft)+(current.over?'<p class="priceOver">Выше лимита на '+rub(current.over)+' с человека</p>':'')+costMarkup(current)+detail
+ if(gain){
+  const offer=document.createElement('button')
+  offer.textContent='Учесть ещё '+(gain.hits-current.hits)+' чел. · '+key(gain)
+  offer.onclick=()=>select(gain.c)
+  panel.querySelector('.compromise').append(offer)
  }
+ if(active.draft.adjustment&&(baseline||room.pin)){
+  const revert=document.createElement('button')
+  revert.textContent=baseline?'Вернуть прошлый вариант':'Оставить общий план'
+  revert.onclick=()=>{
+   if(!baseline)line.querySelector('.tripMap')?.dispose?.()
+   panel.remove()
+   if(baseline)voltChoices(line,baseline,false,'')
+   else{line.remove();lastPreview=null;activeChoice=null;show();jump('result')}
+  }
+  panel.querySelector('.changeRecap').append(revert)
+ }
+ const compare=document.createElement('details')
+ compare.className='allOptions'
+ compare.innerHTML='<summary>Сравнить варианты · '+rows.length+'</summary>'
  const grid=document.createElement('div')
  grid.className='voltRows'
  for(const x of rows){
  const {c}=x,button=document.createElement('button')
  button.type='button'
  button.setAttribute('aria-pressed',String(c===active))
- button.innerHTML='<span><b>'+esc(key(x))+'</b><small>В пути '+hours(x.travel)+' · в городе '+hours(x.stay)+'</small><small>'+esc(x.match.join(' · ')||'Нет совпадений по отмеченным темам')+'</small></span><span><b>≈ '+rub(x.cost)+'</b><small>'+rub(x.total)+' за всех</small><small>'+(x.over?'Сверх лимита '+rub(x.over):c===active?'Открыт ✓':'Открыть →')+'</small></span>'
- button.onclick=()=>select(c)
+ button.innerHTML='<span><b>'+esc(key(x))+'</b><small>В пути '+hours(x.travel)+' · в городе '+hours(x.stay)+'</small><small>'+esc(x.match.join(' · ')||'Нет совпадений по отмеченным темам')+'</small></span><span><b>'+(x.unknown.length?'Учтено ':'≈ ')+rub(x.cost)+'</b><small>'+rub(x.total)+' за всех</small><small>'+(x.over?'Сверх лимита '+rub(x.over):c===active?'Открыт ✓':'Открыть →')+'</small></span>'
+ button.onclick=()=>{compare.open=false;select(c)}
  grid.append(button)
  }
- panel.append(grid)
- const current=rows.find(x=>x.c===active)
- const foot=document.createElement('small')
- foot.textContent='На человека · '+current.costs.map(([k,v])=>k+' '+rub(v)).join(' + ')+'. Это оценка. Ночлег, местный транспорт и прочие расходы не включены.'
- panel.append(foot)
+ compare.append(grid)
+ if(rows.length>1)panel.append(compare)
+ if(answer.stages?.length){
+  const trace=document.createElement('details')
+  trace.className='trace'
+  trace.innerHTML='<summary>Ход подбора</summary>'+answer.stages.map(s=>'<small>'+esc(s)+'</small>').join('')
+  panel.querySelector('.compromise').append(trace)
+ }
+ for(const el of panel.querySelectorAll('details'))el.open=opened.includes(el.className)
  const edit=document.createElement('button')
  edit.type='button';edit.textContent='Изменить смету и приоритет'
  edit.onclick=()=>{document.querySelector('.voltBudget').open=true;$('vCap').focus()}
- panel.append(edit)
+ panel.querySelector('.receipt').append(edit)
  if(active!==best.c){
  const pick=document.createElement('button')
  pick.textContent='Открыть рекомендацию →'
@@ -1056,6 +1197,7 @@ function voltChoices(line,answer,auto,question){
  return best.c
  }
  function select(c){
+ if($('sendQ').disabled&&active&&line.classList.contains('itinerary'))return
  active=c
  line.querySelector('.tripMap')?.dispose?.()
  view=c.draft.city
@@ -1066,6 +1208,12 @@ function voltChoices(line,answer,auto,question){
  renderTrip(line,c,auto)
  paint()
  $('conversation').scrollTop+=panel.getBoundingClientRect().top-$('conversation').getBoundingClientRect().top
+ }
+ panel.updateDraft=next=>{
+  if(!active||next.draftId===active.draftId)return
+  const idx=choices.indexOf(active)
+  choices[idx]=active=next
+  paint()
  }
  active=first
  select(paint())

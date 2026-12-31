@@ -26,7 +26,7 @@ async function stop(x,row,center,day){
  const v=choices.find(v=>hours(v.schedule,day)?.some(([a,b])=>Math.max(a,food?690:0)+x.duration<=b))||choices[0]
  if(v){
  const windows=hours(v.schedule,day)
- return {x:food?{...x,note:'Обед · '+v.name+(v.address_name?', '+v.address_name:'')}:x,windows:theatre?null:windows,point:[v.point.lon,v.point.lat]}
+ return {x:food?{...x,note:(x.flexMeal?'Кафе · ':'Обед · ')+v.name+(v.address_name?', '+v.address_name:'')}:x,windows:theatre?null:windows,point:[v.point.lon,v.point.lat]}
  }
  }
  return {x,point:food?null:await locate(row[0]+', '+title,center)}
@@ -58,7 +58,7 @@ export function arrange(nodes,dist,start,end,priority,station){
  if(!slot)continue
  at=Math.max(at,slot[0])
  }
- if(!n.fixed&&(at+x.duration>end||x.tag==='Еда'&&at>900||x.tag==='Музеи'&&!n.windows&&at>960))continue
+ if(!n.fixed&&(at+x.duration>end||x.tag==='Еда'&&!x.flexMeal&&at>900||x.tag==='Музеи'&&!n.windows&&at>960))continue
  if(!n.fixed&&fixed[j]&&at+x.duration>fixed[j].x.at)continue
  const value={...x,point:n.point,backWalk:undefined,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
  visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?3000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])

@@ -16,5 +16,5 @@ export function fit(data,from,to,minimum,maximum,ideas=[]){
 }
 export const shiftDay=(day,n)=>new Date(Date.parse(day)+86400000*n).toISOString().slice(0,10)
 export function withReturn(data,second,delta){
- return {...data,backUrl:second.backUrl,back:second.back.map(([a,b,n])=>[a+delta*1440,b+delta*1440,n])}
+ return {...data,backUrl:second.backUrl,back:second.back.map(([a,b,...rest])=>[a+delta*1440,b+delta*1440,...rest])}
 }

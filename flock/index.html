@@ -1,34 +1,34 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Стая · Поездки с друзьями</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="map.css"><link rel="stylesheet" href="consent.css"><link rel="icon" href="wolf.svg">
-<link rel="stylesheet" href="tickets.css"><main><a class="skip" href="#assistant">Перейти к подбору</a><nav><a href="./"><span class="wolfmark" aria-hidden="true"></span>стая</a><div class="tabs" aria-label="Разделы поездки"><button data-jump="assistant">Поездка</button><button data-jump="dest">Голоса</button><button data-jump="crew">Друзья</button><button data-jump="result">План</button><button data-jump="friends">Идеи</button><button data-jump="fun">Досуг</button></div><button id="share"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3m3-14v8m-4-4h8"/></svg>Пригласить</button></nav><div id="qa" hidden>Тестовый режим · <a href="./">Новая поездка</a></div>
+<link rel="stylesheet" href="tickets.css"><main><a class="skip" href="#assistant">Перейти к подбору</a><nav><a href="./"><span class="wolfmark" aria-hidden="true"></span>стая</a><div class="tabs" aria-label="Разделы поездки"><button data-jump="assistant">Подбор</button><button data-jump="crew">Компания</button><button data-jump="result">План</button><button data-jump="fun">Досуг</button></div><button id="share"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3m3-14v8m-4-4h8"/></svg>Пригласить</button></nav><div id="qa" hidden>Тестовый режим · <a href="./">Новая поездка</a></div>
 <details id="recent" hidden><summary>Мои поездки</summary><div id="historyList"></div></details>
-<header><svg class="trail" viewBox="0 0 280 135" aria-hidden="true" fill="none" stroke="#fa6729" stroke-width="3"><path stroke-linecap="round" stroke-dasharray="6 10" d="M8 115C82 131 188 60 128 42S118 151 245 26"/><circle cx="8" cy="115" r="6" fill="#fcfaf5"/><path fill="#ff631f" stroke-linejoin="round" d="m222 23 47-15-17 42-7-18z"/><path stroke="#fff" d="m242 31 19-17"/></svg><button type="button" class="voltButton" aria-label="Поприветствовать Вольта" title="Привет, Вольт!"><span class="volt" data-pose="stride" aria-hidden="true"></span></button><div class="voltTools"><button id="motionSwitch" aria-label="Пауза анимации Вольта">Ⅱ Пауза</button></div><div><small>Из Москвы · 18 направлений</small><h1>Куда поедем<br><span>вместе?</span></h1><p class="voltHello">Привет, я Вольт! Люблю путешествовать и помогу вам всё спланировать. Найду общее время, сравню маршруты и подскажу, куда сходить вместе.</p></div></header>
+<header><svg class="trail" viewBox="0 0 280 135" aria-hidden="true" fill="none" stroke="#fa6729" stroke-width="3"><path stroke-linecap="round" stroke-dasharray="6 10" d="M8 115C82 131 188 60 128 42S118 151 245 26"/><circle cx="8" cy="115" r="6" fill="#fcfaf5"/><path fill="#ff631f" stroke-linejoin="round" d="m222 23 47-15-17 42-7-18z"/><path stroke="#fff" d="m242 31 19-17"/></svg><button type="button" class="voltButton" aria-label="Поприветствовать Вольта" title="Привет, Вольт!"><span class="volt" data-pose="stride" aria-hidden="true"></span></button><div class="voltTools"><button id="motionSwitch" aria-label="Пауза анимации Вольта">Ⅱ Пауза</button></div><div><small>Из Москвы · 18 направлений</small><h1>Куда поедем<br><span>вместе?</span></h1><p class="voltHello">Привет, я Вольт! Люблю путешествовать и помогу собрать поездку для всей компании.</p></div></header>
 <section id="assistant"><div class="top"><h2>Куда и когда?</h2><button id="clearChat" hidden>Очистить чат</button></div>
 
 <div id="tripFields">
 <label class="cityOption">Куда<button type="button" id="chooseCity" aria-haspopup="dialog" disabled>На выбор Вольта</button></label><input type="hidden" id="destination" value="">
-<label>Выезд<input form="join" type="date" id="day" required></label>
-<label>Не раньше<input form="join" type="time" id="from" value="08:00" required></label>
+<label>Дата поездки<input form="join" type="date" id="day" required></label>
+</div>
+<div id="conditions" role="status" hidden></div><button id="townGuide" hidden>Досуг →</button><details id="timePanel"><summary><span>Время поездки</span><b id="timeRange"></b></summary><div class="timeInputs"><label>Не раньше<input form="join" type="time" id="from" value="08:00" required></label>
 <label>Возвращение<input form="join" type="date" id="returnDay" required></label>
 <label>В Москве до<input form="join" type="time" id="to" value="21:00" required></label>
-</div>
-<div id="conditions" role="status" hidden></div><button id="townGuide" hidden>Досуг →</button><div class="quick"><button id="tomorrow">Завтра</button><button id="weekend">В субботу</button><button id="flex">Весь день</button></div>
+</div><div class="quick"><button id="tomorrow">Завтра</button><button id="weekend">В субботу</button><button id="flex">Весь день</button></div>
 <details id="bounds"><summary id="lengthText">В городе от 3 часов</summary>
 <div class="pair"><label>Минимум<input form="join" id="walk" required value="3:00" maxlength="6" placeholder="Ч:ММ"></label><label>Максимум<input form="join" id="limit" maxlength="6" placeholder="Без лимита"></label></div>
 <small>Например, 2:45 — два часа 45 минут. До станции и обратно добавим ещё по 30 минут.</small></details>
-<div id="arrival" hidden><label>Как тебя зовут?<input id="quickName" maxlength="24" placeholder="Имя или ник"></label><button class="primary" id="answer">Отправить моё время</button></div>
+</details><div id="arrival" hidden><label>Как тебя зовут?<input id="quickName" maxlength="24" placeholder="Имя или ник"></label><button class="primary" id="answer">Отправить моё время</button></div>
 <button type="button" id="reviewPlan" hidden></button><div id="syncState" role="status"></div><div id="groupHint"  hidden></div><button type="submit" form="join" class="saveHere" id="saveTime" hidden>Сохранить ответ для группы</button><div id="tripError" role="alert" hidden></div>
-<div class="askPanel"><div class="aliceTitle"><span aria-hidden="true">✦</span><h2>Пожелания для Вольта</h2></div><form id="chat"><label for="question" class="sr">Вопрос Вольту</label><input id="question" type="text" maxlength="420" autocomplete="off" placeholder="Например, у воды, с музеем и обедом"><button class="primary" id="sendQ" disabled>Собрать маршрут →</button></form>
+<div class="askPanel"><div class="aliceTitle"><span aria-hidden="true">✦</span><h2>Что хочется сделать?</h2></div><form id="chat"><label for="question" class="sr">Вопрос Вольту</label><input id="question" type="text" maxlength="420" autocomplete="off" placeholder="Например, погулять у воды и пообедать"><button class="primary" id="sendQ" disabled>Собрать маршрут →</button></form>
 
-<details class="voltBudget"><summary>Бюджет и приоритеты</summary><div class="vbGrid">
+<details class="voltBudget"><summary>Настроить бюджет</summary><div class="vbGrid">
 <label>Лимит на человека, ₽<input id="vCap" type="number" min="0" placeholder="Без лимита"></label>
 <label>Что важнее<select id="vGoal"><option value="match">Интересы друзей</option><option value="cost">Меньше расходов</option><option value="time">Меньше в дороге</option><option value="stay">Дольше в городе</option></select></label>
-<label>Дорога туда и обратно, ₽<input type="number" id="vTrain" value="900" min="0"></label>
+<label>Поезда туда и обратно, ₽<input type="number" id="vTrain" placeholder="По тарифу Туту" min="0"></label>
 <label>Обед, ₽<input type="number" id="vMeal" value="700" min="0"></label>
 <label>Вход в музей, ₽<input type="number" id="vMuseum" value="450" min="0"></label>
 <label>Событие без цены, ₽<input type="number" id="vEvent" value="1500" min="0"></label>
-</div><small>Это ваши ориентиры на человека, точные цены уточняйте у продавцов. Меняйте суммы даже после поиска.</small></details>
-<span id="loadingState" role="status"></span><details class="aboutAI"><summary>Что увидит Вольт?</summary>Запрос, время, интересы и голоса без имён. Не указывай личные данные. Чат виден только тебе.</details></div><div id="conversation" role="log" aria-live="polite"></div></section>
+<label>Остальное, ₽<input type="number" id="vOther" min="0" placeholder="Например, ночлег"></label></div><small>На человека. Еда, вход и события без цены указаны примерно. Итог виден в плане.</small><button type="button" id="saveBudget" hidden>Сохранить смету для всех и запросить подтверждения заново</button></details>
+<span id="loadingState" role="status"></span><details class="aboutAI"><summary>О данных</summary>Запрос, время, интересы и голоса без имён. Не указывай личные данные. Чат виден только тебе.</details></div><div id="conversation" role="log" aria-live="polite"></div></section>
 
 <div class="layout"><aside id="crew"><section><h2>Кто едет <span id="count"></span></h2>
 <div id="people"></div><p id="common"></p>
