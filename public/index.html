@@ -85,7 +85,7 @@
 <details><summary>Как считаем запас и что сохраняем</summary><p>Получаем расписание через Туту MCP. Для каждого города проверяем один московский вокзал. Учитываем прямые поезда в пределах одного дня, без задержек и пути от вокзала до дома. Ищем самое раннее прибытие. Из времени до поезда вычитаем путь от станции и обратно. Запасной — последний подходящий поезд. От основного его отделяет хотя бы 15 минут. Отдельно показываем первый рейс с таким интервалом. В сравнении видны и поезда, которые отправляются раньше. Время между отправлениями не учитывает, когда вы придёте на платформу. Резерв не гарантирует прибытие при сбоях на линии.</p><p>Помощник разбирает часы и минуты по правилам, без языковой модели. Текст не отправляется. Планы связаны со случайным кодом браузера. Сервер записывает события поиска. Отметьте тестовый прогон для демонстрации.</p></details></footer></main>
 <script>
 const $=id=>document.getElementById(id), owner=localStorage.tripOwner ||= crypto.randomUUID()
-const msk=new Date(Date.now()+10800000),iso=d=>d.toISOString().slice(0,10),now=iso(msk)
+const msk=new Date(/*CURRENT_TIME*/Date.now()+10800000),iso=d=>d.toISOString().slice(0,10),now=iso(msk)
 $('day').min=now;$('day').max=iso(new Date(+msk+30*86400000));$('day').value=now<='2026-12-26'&&$('day').max>='2026-12-26'?'2026-12-26':iso(new Date(+msk+86400000))
 const minutes=t=>t?+t.slice(0,2)*60+ +t.slice(3):NaN, clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),dur=n=>Math.floor(n/60)+' ч '+n%60+' мин', route=t=>t?clock(t[0])+' → '+clock(t[1]):'Не подходит',date=d=>d.split('-').reverse().join('.')
 const source={example:'Учебный снимок',live:'Ответ Туту',cache:'Кэш Туту до 15 минут'}
@@ -93,6 +93,7 @@ let id=null,historyWalk=[],counter=0,locked=false,done=false,model=[]
 const msg=t=>$('msg').textContent=t
 async function api(url,body={}){
  const res=await fetch('/'+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner,id,...body})})
+ if(!res.headers.get('content-type')?.includes('application/json'))throw Error('Соединение прервалось. Откройте заново исходную ссылку на пилот.')
  const data=await res.json();if(!res.ok)throw Error(data.error||'Попробуйте ещё раз.');return data
 }
 function reset(){for(const b of $('ideas').querySelectorAll('button'))b.removeAttribute('aria-pressed');counter++;$('panel').hidden=true;$('source').textContent='';id=null;historyWalk=[];$('rows').inert=false;msg('')}

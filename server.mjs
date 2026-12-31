@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {initialize,loadCity,catalog,stations,plan,verify,moscow,routes} from './engine.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 // По умолчанию приложение доступно только на этой машине.
+const nowMs=()=>Date.now()+Number(process.env.TRIP_CLOCK_OFFSET_MS||0)
 const host=process.env.HOST_ADDR||'127.0.0.1'
 const port=Number(process.env.PORT||4178)
 const external=host!=='127.0.0.1'||process.env.PILOT==='1'
@@ -28,13 +29,13 @@ if(passes&&(!passes.size||[...passes].some(x=>!/^[-a-f0-9]{36}$/.test(x))))throw
 db.exec("UPDATE tasks SET src='failed' WHERE src='pending'")
 const throttle=new Map()
 function admit(addr){
- const now=Date.now()
+ const now=nowMs()
  let row=throttle.get(addr)
  if(!row||row.until<now){row={hits:0,until:now+60000};throttle.set(addr,row)}
  return ++row.hits<=40
 }
 const inflight=new Map(),active=new Map()
-function event(id,name,params={}){db.prepare('INSERT INTO events(task,at,name,params) VALUES (?,?,?,?)').run(id,Date.now(),name,JSON.stringify(params))}
+function event(id,name,params={}){db.prepare('INSERT INTO events(task,at,name,params) VALUES (?,?,?,?)').run(id,nowMs(),name,JSON.stringify(params))}
 const stamp0=Date.parse('2026-12-20T21:53:00+03:00')
 // Ограничение общее для всех вкладок. Каждая пара станций имеет свой кэш.
 let slots=4
@@ -51,13 +52,13 @@ async function source(day,offline,cities){
   if(offline)return {city,data:snapshot[city],stamp:example[city]?stamp0:extra.stamp,src:'example'}
   const key=day+'|'+city
   const old=db.prepare('SELECT * FROM cache WHERE day=?').get(key)
-  if(old&&Date.now()-old.stamp<900000)return {city,data:JSON.parse(old.body),stamp:old.stamp,src:'cache'}
+  if(old&&old.stamp<=nowMs()&&nowMs()-old.stamp<900000)return {city,data:JSON.parse(old.body),stamp:old.stamp,src:'cache'}
   if(!inflight.has(key)){
    const job=limited(async()=>{
     handshake??=initialize()
     await handshake
     const data=await loadCity(city,day)
-    const stamp=Date.now()
+    const stamp=nowMs()
     db.prepare('INSERT OR REPLACE INTO cache VALUES (?,?,?)').run(key,stamp,JSON.stringify(data))
     return {city,data,stamp,src:'live'}
    }).finally(()=>inflight.delete(key))
@@ -112,11 +113,11 @@ const server=createServer(async(req,res)=>{
  const pages={'/trial':'trial.html','/':'index.html','/stats':'stats.html','/style.css':'style.css'}
  if(Object.hasOwn(pages,path)){
   let raw=readFileSync('public/'+pages[path])
-  if(path==='/')raw=raw.toString().replace('/*ROUTES*/null',JSON.stringify({catalog,defaults}))
+  if(path==='/')raw=raw.toString().replace('/*ROUTES*/null',JSON.stringify({catalog,defaults})).replace('/*CURRENT_TIME*/Date.now()',String(nowMs()))
   res.writeHead(200,{'Content-Type':(path.endsWith('css')?'text/css':'text/html')+'; charset=utf-8','Cache-Control':'no-store'});return res.end(raw)
  }
  if(path==='/study/report')return send(study.report())
- if(path==='/report')return send(stats())
+ if(path==='/report'){res.setHeader('X-Trip-Time',String(nowMs()));return send(stats())}
  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||(req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host))return send({},403)
  req.setEncoding("utf8");let s=''
  for await(const chunk of req){s+=chunk;if(s.length>5000)return send({},413)}
@@ -133,8 +134,8 @@ const server=createServer(async(req,res)=>{
   if(!Array.isArray(cities)||!cities.length||cities.length>catalog.length||new Set(cities).size!==cities.length||
      cities.some(city=>typeof city!=='string'||!Object.hasOwn(stations,city)))return send({error:'Выберите города из списка.'},400)
   const day=b.example?'2026-12-26':b.day,id=randomUUID(),mode=b.test?'test':'pilot'
-  if(!b.example&&(!/^\d{4}-\d\d-\d\d$/.test(day)||day<moscow()||!(Date.parse(day)-Date.parse(moscow())<=30*86400000)))return send({error:'Выберите дату в ближайший месяц.'},400)
-  db.prepare('INSERT INTO tasks VALUES(?,?,?,?,?,?)').run(id,Date.now(),mode,day,'pending',0)
+  if(!b.example&&(!/^\d{4}-\d\d-\d\d$/.test(day)||day<moscow(nowMs())||!(Date.parse(day)-Date.parse(moscow(nowMs()))<=30*86400000)))return send({error:'Выберите дату в ближайший месяц.'},400)
+  db.prepare('INSERT INTO tasks VALUES(?,?,?,?,?,?)').run(id,nowMs(),mode,day,'pending',0)
   db.prepare("INSERT INTO participants VALUES(?,?)").run(id,createHash('sha256').update(b.owner).digest('hex').slice(0,24))
   event(id,'search_started',{day,origin,cities,example:b.example,channel:['club','guide','campus'].includes(b.channel)?b.channel:'direct'})
   let item
@@ -145,11 +146,11 @@ const server=createServer(async(req,res)=>{
   }
   db.prepare('UPDATE tasks SET src=?,stamp=? WHERE id=?').run(item.src,item.stamp,id)
   event(id,'schedule_loaded',{source:item.src,stamp:item.stamp,missing:item.missing,cached:item.cached})
-  active.set(id,{...item,data:routes(item.data,origin),origin,owner:b.owner,day,created:Date.now()})
+  active.set(id,{...item,data:routes(item.data,origin),origin,owner:b.owner,day,created:nowMs()})
   return send({id,src:item.src,day,stamp:item.stamp,missing:item.missing,cached:item.cached,stamps:item.stamps})
  }
  const t=active.get(b.id)
- if(!t||t.owner!==b.owner||Date.now()-t.created>3600000)return send({error:'Начните новый поиск.'},400)
+ if(!t||t.owner!==b.owner||nowMs()-t.created>3600000)return send({error:'Начните новый поиск.'},400)
  if(path==='/results'){
   const a=b.args
   if(!Array.isArray(a)||a.length!==4||!integer(a[0],0,1439)||!integer(a[1],1,1439)||!integer(a[2],1,720)||!integer(a[3],0,120)||a[0]>=a[1])return send({error:'Проверьте время выезда и возвращения.'},400)
@@ -179,7 +180,7 @@ const server=createServer(async(req,res)=>{
  if(path==='/open'){event(b.id,'timetable_opened',{city:r.name});return send({})}
  if(path==='/save'){
   const stamp=t.stamps[t.origin==='Москва'?r.name:t.origin]
-  if(t.src!=='example'&&Date.now()-stamp>900000)return send({error:'Сведения старше 15 минут. Обновите расписание.'},409)
+  if(t.src!=='example'&&nowMs()-stamp>900000)return send({error:'Сведения старше 15 минут. Обновите расписание.'},409)
   if(!r.alt)return send({error:'Нет резерва.'},400)
   if(db.prepare('SELECT 1 FROM plans WHERE task=?').get(b.id))return send({error:'Этот поиск уже сохранён. Начните новый для другого плана.'},409)
   event(b.id,'route_selected',{city:r.name})
@@ -198,6 +199,6 @@ const server=createServer(async(req,res)=>{
  send({},404)
  }catch(e){console.error(e.message);send({error:'Не удалось обработать запрос.'},400)}
 })
-setInterval(()=>{for(const [k,v] of active)if(Date.now()-v.created>3600000)active.delete(k)},300000).unref()
-setInterval(()=>{for(const [k,v] of throttle)if(v.until<Date.now())throttle.delete(k)},60000).unref()
+setInterval(()=>{for(const [k,v] of active)if(nowMs()-v.created>3600000)active.delete(k)},300000).unref()
+setInterval(()=>{for(const [k,v] of throttle)if(v.until<nowMs())throttle.delete(k)},60000).unref()
 server.listen(port,host,()=>console.log('Поездки · http://'+host+':'+server.address().port))
