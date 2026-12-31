@@ -35,7 +35,19 @@ function recent(){
 }
 async function api(op,data={},progress){
  if(progress&&window.TextDecoderStream)data={...data,stream:true}
- const res=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,id,token,test:testMode,revision:room.revision,...data}),signal:AbortSignal.timeout(op==="ask"?130000:80000)})
+ // Only read-only requests may be repeated after an ambiguous network failure.
+ const repeatable=op==='options'||op==='read'
+ let res
+ for(let attempt=0;attempt<(repeatable?3:1);attempt++){
+ if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt*900))
+ try{
+ res=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,id,token,test:testMode,revision:room.revision,...data}),signal:AbortSignal.timeout(repeatable?12000:op==="ask"?130000:80000)})
+ if(!repeatable||res.status<500)break
+ }catch(e){
+ if(!repeatable)throw Error('Связь прервалась. Проверь состояние поездки перед повтором.')
+ if(attempt===2)throw Error('Нет связи с сервером. Проверь интернет и повтори попытку.')
+ }
+ }
  if(!res.ok&&res.status>=500)throw Error('Сервис временно недоступен. Повтори через минуту.')
  let v
  if(res.headers.get('content-type')?.includes('ndjson')){
@@ -84,6 +96,7 @@ function draw(){
  $('lengthText').textContent='В городе от '+durationLabel($('walk').value)+($('limit').value?' до '+durationLabel($('limit').value):'')+' · изменить'
  $('groupHint').hidden=!room.people.length
  $('groupHint').textContent='Группа · '+room.people.length+' чел. · '+time(start)+'–'+time(end)+' · '+(low<=high?'от '+hours(low)+(high<43200?' до '+hours(high):''):'длительности не совпадают')+'. '
+ if(room.people.length&&low<=high)$('groupHint').textContent=room.people.length===1?'Пока только ты. Пригласи друзей по ссылке.':'Всем удобно с '+time(start)+' до '+time(end)+' · '+room.people.length+' чел.'
  $('groupHint').classList.toggle('mismatch',end<=start||low>high)
  if(end<=start)$('groupHint').textContent='Общего времени нет. Между окнами '+(start-end)+' мин. Нужен запас на дорогу и прогулку.'
  $('tomorrow').hidden=$('weekend').hidden=!!id
@@ -101,6 +114,8 @@ function draw(){
  $('city').replaceChildren(...selected.map(i=>new Option(cities[i],i)))
  if(selected.includes(prev))$('city').value=prev
  else $('tickets').value=0
+ $('welcomeTopics').querySelector('summary').textContent=interests.length?'Мои интересы · '+interests.length:'Мои интересы · по желанию'
+ $('welcomePrefs').innerHTML=tags.map((tag,i)=>'<button type="button" data-tag="'+i+'" aria-pressed="'+interests.includes(i)+'">'+esc(tag)+'</button>').join('')
  $('prefs').innerHTML=tags.map((tag,i)=>'<button type="button" data-tag="'+i+'" aria-pressed="'+interests.includes(i)+'">'+tag+'</button>').join('')
  const ranking=votes.map((_,i)=>i).sort((a,b)=>votes[b]-votes[a])
  const relevant=new Set([...(chosen()?[view]:[]),...ranking.filter(i=>votes[i]||selected.includes(i))])
@@ -110,6 +125,7 @@ function draw(){
  const timesChanged=mine&&(mine.from!==min('from')||mine.to!==deadline()||(mine.walk??room.walk)!==span('walk')||(mine.limit??43200)!==span('limit'))
  const votesChanged=mine&&JSON.stringify(mine.votes||[mine.vote])!==JSON.stringify(selected)
  const cityChanged=room.owner&&!room.pin&&room.destination!==(chosen()?view:null)&&(chosen()||room.destination!=null)
+ $('saveTime').textContent=timesChanged?'Сохранить время':'Сохранить город'
  $('saveTime').hidden=!timesChanged&&!cityChanged
  $('saveVotes').hidden=!votesChanged
  const lead=!votes.some(Boolean)?'':leaders.length>1?'Пока ничья. ':'Лидер — '+cities[leaders[0]]+'. '
@@ -126,6 +142,7 @@ function draw(){
 function show(){
  agreementPanel()
  const r=route||room.pin,el=$('plan')
+ el.querySelector('.tripMap')?.dispose?.()
  $('calendar').hidden=!r?.route?.main||r.demo||!!(r.savedRevision&&r.savedRevision!==room.revision)
  if(!r){
   el.innerHTML='<div class="emptyPlan"><strong>Что войдёт в маршрут</strong><ol><li>Электрички туда и обратно</li><li>Места и встречи по времени</li><li>Запас по 30 минут на дорогу до станции и от неё</li></ol><button id="startPlan">Выбрать время и пожелания ↑</button></div>'
@@ -144,8 +161,8 @@ function show(){
  }
  s+='<p class="tag">В городе '+hours(main[0]-out[1]-60)+' · возврат '+date(new Date(Date.parse(r.day)+Math.floor(main[1]/1440)*86400000).toISOString().slice(0,10))+' к '+time(main[1]%1440)+'</p>'
  if(main[1]>=1440)s+='<p>Занятия предложены на первый день. Ночлег и следующие дни планируются отдельно.</p>'
- if(r.savedRevision&&r.savedRevision!==room.revision)s+='<p class="warn">Предыдущая версия · ответы или идеи изменились. Перед выездом пересоберите план. <button id="rebuild">Пересчитать</button></p>'
- if(out[0]<start||main[1]>end)s+='<p class="warn">Поезда не укладываются в новое общее время. Обнови подбор.</p>'
+ if(r.savedRevision&&r.savedRevision!==room.revision)s='<p class="warn">Согласование сброшено. '+(out[0]<start||main[1]>end?'Поезда не подходят по времени.':'Условия поездки изменились.')+' <button class="primary" id="rebuild">Пересобрать план</button></p><h3>Прошлый план · '+esc(name)+'</h3>'
+ if((!r.savedRevision||r.savedRevision===room.revision)&&(out[0]<start||main[1]>end))s+='<p class="warn">Поезда не укладываются в новое общее время. Обнови подбор.</p>'
  if(r.ai?.error)s+='<p class="warn">'+esc(r.ai.error)+'</p>'
  else if(r.ai?.sources){
  s+='<div class="aiBox"><strong>Вольт · Alice AI Flash</strong><p>'+esc(r.ai.why)+'</p><details><summary>Источники по городу · '+r.ai.sources.length+'</summary><p>Поиск от '+new Date(r.ai.stamp).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Сверь дату, часы работы, сеансы и свободные места у продавца.</p>'+r.ai.sources.map(x=>'<a rel="noopener noreferrer" target="_blank" href="'+encodeURI(x.url).replaceAll('%25','%')+'">'+esc(x.title)+' ↗</a><small>'+esc(x.text)+'</small>').join('')+'</details></div>'
@@ -172,6 +189,10 @@ function show(){
  }
  if(route&&room.pin)s+=' <button id="back">К общему плану</button>'
  el.innerHTML=s
+ if(!$('decision').hidden){
+ el.querySelector('h3')?.remove()
+ el.querySelector('p')?.remove()
+ }
  if(!r.demo&&(!r.savedRevision||r.savedRevision===room.revision))routeTickets(el,r,partySize(),r.snapshot||room.ideas)
  travelInfo(el,r,items)
  savedTools(el,r,items.filter(x=>!r.program?.includes(x)))
@@ -188,7 +209,7 @@ function show(){
  el.append(accept)
  }
  }
- if($('rebuild'))$('rebuild').onclick=()=>{pick(r.city);$('chat').requestSubmit()}
+ if($('rebuild'))$('rebuild').onclick=()=>{jump('assistant');pick(r.city);$('chat').requestSubmit()}
  if($('back'))$('back').onclick=()=>{route=null;show()}
  if($('pin'))$('pin').onclick=run(async()=>{if(!id&&!await save())return;if(!requireMember())return;const next=await api('pin',{city:r.city,from:r.from,to:r.to});route=null;sync(next);invite()})
 }
@@ -435,6 +456,7 @@ function sync(v,init=false){
  document.body.classList.toggle('guest',guest)
  document.body.classList.add('sharedTrip')
  $('poll').hidden=guest
+ if(guest)$('quickName').autocomplete='nickname'
  const dates=[...new Set(v.people.flatMap(p=>p.days||[]))].sort()
  $('otherDays').replaceChildren(...dates.map(day=>{
  const btn=document.createElement('button')
@@ -452,7 +474,7 @@ function sync(v,init=false){
  })
  $('otherDays').append(btn)
  }
- $('answer').textContent='Присоединиться · '+v.people.length+' в группе'
+ $('answer').textContent='Присоединиться'
  document.querySelector('header h1').textContent=guest?(v.people[0]?.name?.length<=10?v.people[0].name+' зовёт в поездку':'Тебя зовут в поездку'):'Наша поездка'
  document.querySelector('header small').textContent=(cities[nextCity]||'Из Москвы')+' · '+date(v.day)
  document.querySelector('header p').textContent=guest?'Укажи свободное время. Я учту его в общем плане.':'Я Вольт. Помогу выбрать маршрут с учётом пожеланий друзей.'
@@ -482,7 +504,14 @@ $('quickName').oninput=()=>$('nick').value=$('quickName').value
 $('nick').oninput=()=>$('quickName').value=$('nick').value
 $('answer').onclick=run(async()=>{
  if(!$('quickName').value.trim()){$('quickName').focus();return notice('Укажи имя или ник')}
- if(await save())jump('assistant')
+ $('answer').disabled=true
+ try{
+ if(await save()){
+ timePanel.open=false
+ jump('assistant')
+ $('notice').hidden=true; $('groupHint').textContent='Ты в компании. '+$('groupHint').textContent
+ }
+ }finally{$('answer').disabled=false}
 })
 function requireMember(){
  if(room.people.some(p=>p.mine))return true
@@ -492,6 +521,7 @@ async function save(){
  if(!cities.length)return false
  if(!id&&!$('nick').value.trim())$('nick').value='Организатор'
  if(!$('join').reportValidity())return false
+ if(!$('nick').value.trim())throw Error('Укажи имя или ник')
  validateTimes()
  const fresh=!id
  const v=await api(id?'join':'create',{destination:chosen()?view:null,votes:selected,test:new URLSearchParams(location.search).get('test')==='1',interests,name:$('nick').value,from:min('from'),to:deadline(),day:$('day').value,vote:selected.length?+$('city').value:null,walk:span('walk'),limit:span('limit'),tickets:+$('tickets').value})
@@ -508,12 +538,23 @@ $('rotate').onclick=run(async()=>{
  sync(v);$('url').value=location.href
  $('expiry').textContent='Старая ссылка отключена. Поделись новой ссылкой.'+(v.qa?' Тестовый режим.':'')
 })
+$('nativeInvite').hidden=typeof navigator.share!=='function'
+$('nativeInvite').onclick=run(async()=>{
+ try{
+ await navigator.share({title:'Поездка со Стаей',text:'Поехали вместе? Укажи, когда тебе удобно.',url:location.href})
+ $('invite').close()
+ }catch(e){if(e.name!=='AbortError')notice('Скопируй ссылку и отправь её друзьям')}
+})
 function invite(){
  $('rotate').hidden=!room.owner
  $('expiry').textContent=(room.qa?'Тестовая ссылка · не для пилота. ':'')+'Доступ до '+new Date(room.expires).toLocaleDateString('ru-RU')
  $('url').value=location.href;$('invite').showModal()}
 $('share').onclick=run(async()=>{
- if(!id){if(await save())invite();return}
+ if(!id){
+ $('share').disabled=true
+ try{if(await save())invite()}finally{$('share').disabled=false}
+ return
+ }
  if(room.owner&&!room.pin&&room.destination!==(chosen()?view:null)&&(chosen()||room.destination!=null)){
   notice('Сохрани город для группы перед приглашением.');jump('assistant');$('saveTime').focus({preventScroll:true});return
  }
@@ -571,7 +612,7 @@ $('votes').onclick=e=>{
  const b=e.target.closest('button')
  if(b){toggle(+b.dataset.city);$('votes').querySelector('[data-city="'+b.dataset.city+'"]')?.focus({preventScroll:true})}
 }
-$('prefs').onclick=e=>{
+$('welcomePrefs').onclick=$('prefs').onclick=e=>{
  const i=e.target.dataset.tag
  if(i===undefined)return
  interests=interests.includes(+i)?interests.filter(x=>x!==+i):[...interests,+i]
@@ -647,7 +688,19 @@ $('ideas').onclick=run(async e=>{
 })
 window.onhashchange=()=>location.reload()
 run(async()=>{
- const opts=await api('options');Object.assign($('extraDate'),{min:opts.today,max:opts.max})
+ const retryStart=message=>{
+ const info=$('tripError')
+ info.hidden=false
+ info.textContent=message+' '
+ const retry=document.createElement('button')
+ retry.type='button';retry.textContent='Повторить загрузку'
+ retry.onclick=()=>location.reload()
+ info.append(retry)
+ $('sendQ').disabled=$('share').disabled=true
+ }
+ let opts
+ try{opts=await api('options')}catch(e){retryStart(e.message);return}
+ Object.assign($('extraDate'),{min:opts.today,max:opts.max})
  footEnabled=opts.footEnabled;cities=opts.cities;atlas=opts.atlas;tags=opts.tags
  for(let i=3;i<cities.length;i++)places.push([i===16?'Прогулка и мемориал':'Прогулка и музей',atlas[i][1],atlas[i][3],mapLink(i,atlas[i][3])])
 
@@ -660,9 +713,17 @@ run(async()=>{
  for(let i=0;i<13;i++)$('tickets').add(new Option(i,i))
  Object.assign($('returnDay'),{min:opts.day,max:opts.max,value:opts.day})
  Object.assign($('day'),{min:opts.today,max:opts.max,value:opts.day})
- if(id){try{sync(await api('read'),true)}catch(err){$('tripError').textContent=err.message+' Открой «Стаю» по логотипу или запроси новую ссылку.';$('tripError').hidden=false;$('sendQ').disabled=$('share').disabled=true;return}track(room.people.some(p=>p.mine)?'open':'invite_open')}else{draw();leisure();recent();track('open')}
+ if(id){try{sync(await api('read'),true)}catch(err){retryStart(err.message);return}track(room.people.some(p=>p.mine)?'open':'invite_open')}else{draw();leisure();recent();track('open')}
  document.addEventListener('input',()=>track('input'),{once:true})
- setInterval(async()=>{if(id&&!document.hidden&&!editing)try{const v=await api('read');$('syncState').textContent='';if(v.id===id&&v.revision>room.revision){const sameDay=room.day===v.day;sync(v);if(sameDay)notice('Друзья обновили план')}}catch(err){$('syncState').textContent=err.message.includes('устарела')?'Ссылка больше не действует. Запроси новую у организатора.':'Не удалось обновить ответы. Повторим через 8 секунд.'}},8000)
+ let reading=false
+ async function refreshShared(){
+ if(reading||!id||document.hidden||editing)return
+ reading=true
+ try{const v=await api('read');$('syncState').textContent='';if(v.id===id&&v.revision>room.revision){const sameDay=room.day===v.day;sync(v);if(sameDay&&!v.pin&&document.body.dataset.section==='crew')notice('Ответы обновлены')}}catch(err){$('syncState').textContent=err.message.includes('устарела')?'Ссылка больше не действует. Запроси новую у организатора.':'Не удалось обновить ответы. Повторим через 5 секунд.'}finally{reading=false}
+ }
+ setInterval(refreshShared,5000)
+ document.addEventListener('visibilitychange',refreshShared)
+ window.addEventListener('pageshow',refreshShared)
 })()
 
 const bar=document.querySelector('main>nav')
@@ -838,7 +899,7 @@ function savedTools(el,r,ideas){
   box.querySelector('details').append(edit)
   adjustTools(r,null,box)
  }
- el.prepend(box)
+ el.append(box)
 }
 
 const chatHistory=[]

@@ -17,32 +17,49 @@ function agreementPanel(){
  if(!mine||!room.pin||room.people.length<2)return
  open.hidden=false
  open.onclick=()=>{route=null;show();jump('result')}
- if(!version){open.textContent='Условия изменились · обновить план';open.onclick=()=>{jump('assistant');$('question').focus();$('sendQ').scrollIntoView({block:'center'})};return}
+ if(!version){
+ open.textContent='Ответы изменились · пересобрать план →'
+ open.onclick=()=>{jump('assistant');pick(room.pin.city);$('chat').requestSubmit()}
+ return
+ }
  const agreed=room.people.filter(p=>p.confirmed)
  const complete=agreed.length===room.people.length
  const progress=agreed.length+' из '+room.people.length
- open.textContent=complete?'Все согласны · открыть план':'Общий план · '+progress+' согласны →'
+ open.textContent=complete?'Все согласны · открыть план →':mine.confirmed?'Твой ответ принят · '+progress+' →':'Проверь и подтверди план →'
  document.querySelector('[data-jump="result"]').textContent=complete?'План ✓':'План · '+agreed.length+'/'+room.people.length
  if(route)return
+ const pin=room.pin,{out,main,name}=pin.route
+ const stops=[...(pin.snapshot||room.ideas).filter(x=>x.city===pin.city),...pin.program].sort((a,b)=>a.at-b.at)
+ const heading=document.createElement('strong'),times=document.createElement('p'),stopsText=document.createElement('p')
+ heading.textContent=name+' · '+date(pin.day)
+ times.textContent='Из Москвы в '+time(out[0])+' · обратно в '+time(main[1])
+ stopsText.textContent=stops.map(x=>x.note).join(' → ')
+ const cost=document.createElement('p')
+ const calc=estimate(pin,pin.snapshot||room.ideas,room.people.length,pin.budget||{meal:700,museum:450,event:1500})
+ cost.textContent=(calc.costs.length?'≈ '+rub(calc.cost)+' на человека':'Смета пока неизвестна')+(calc.unknown.length?' · уточнить: '+[...new Set(calc.unknown)].join(', '):'')
+ $('approvalSummary').replaceChildren(heading,times,stopsText,cost)
  status.hidden=false
  status.classList.toggle('done',complete)
- $('decisionTitle').textContent=complete?'Все подтвердили поездку':'Кому подходит план?'
+ $('decisionTitle').textContent=complete?'Все согласны':mine.confirmed?'Твой ответ принят':'Подходит поездка?'
  $('decisionCount').textContent=progress
  $('pending').textContent=complete?'При изменении маршрута нужно будет подтвердить его заново.':'Ждём ответ · '+room.people.filter(p=>!p.confirmed).map(p=>p.name+(p.mine?' (ты)':'')).join(', ')
  const button=$('confirmTrip')
- button.textContent=mine.confirmed?'Отозвать ответ':'Мне подходит'
+ button.textContent=mine.confirmed?'Отозвать согласие':'Подтвердить поездку'
  button.className=mine.confirmed?'':'primary'
  button.onclick=run(async()=>{
  button.disabled=true
  try{
  const next=await api('confirm',{version,yes:!mine.confirmed})
  sync(next)
- notice(mine.confirmed?'Ответ отозван':next.people.every(p=>p.confirmed)?'Все согласны!':'Ответ сохранён','cheer')
+ $('notice').hidden=true
  }finally{button.disabled=false}
  })
  observePlan()
 }
-document.addEventListener('visibilitychange',observePlan)
+document.addEventListener('DOMContentLoaded',()=>{
+ if(typeof $!=='function')return
+ document.addEventListener('visibilitychange',observePlan)
 
 // Inline plans count only when their contents enter the viewport.
 new IntersectionObserver(observePlan,{rootMargin:'-105px 0px -45px 0px'}).observe(document.getElementById('plan'))
+},{once:true})

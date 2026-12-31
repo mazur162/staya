@@ -1029,3 +1029,50 @@ main footer{margin-top:28px}
  #assistant .voltBudget,#assistant .aboutAI{margin-right:10px}
 }
 @media(max-width:470px){#assistant #tripFields{grid-template-columns:1fr}#assistant #tripFields :is(input,#chooseCity){font-size:16px;margin-top:2px}main>nav .tabs button{padding:7px 9px;font-size:13px}}
+
+/* Invitation and agreement on small screens */
+body.guest :is(#tripFields,#conditions,#townGuide,#groupHint,#share,#recent,#assistant .top,#timePanel .quick){display:none!important}
+body.guest #assistant #timePanel{margin:0}
+body.guest #timePanel>summary{font-size:16px;font-weight:750;min-height:38px}
+body.guest #arrival{margin:10px 0 0;gap:12px}
+#arrival #quickName{margin-top:5px;height:48px;font-size:16px}
+#arrival #answer,#nativeInvite{min-height:48px;width:100%;font-size:16px}
+#welcomeTopics summary{color:#3e4863;font-size:14px;cursor:pointer;padding:8px 0}
+#welcomePrefs{display:flex;flex-wrap:wrap;gap:7px;padding:6px 0}
+#welcomePrefs button{min-height:42px;border:1px solid #e1ded9;border-radius:26px;background:#faf8f4;color:#21263b;font-size:14px;padding:8px 13px}
+#welcomePrefs button[aria-pressed=true]{background:#171e34;color:white}
+#welcomePrefs button[aria-pressed=true]:before{content:'✓ '}
+#joinPrivacy{font-size:13px;color:#55596b;line-height:1.45}
+#nativeInvite:not([hidden]){background:#171e34;color:white;margin:10px 0 0}
+#invite #copy{width:100%;min-height:48px}
+#invite #rotate{min-height:44px}
+body main>#reviewPlan:not([hidden]){display:block;background:#172038;color:white;width:100%;padding:14px;margin:10px auto;min-height:50px;border-radius:15px}
+body[data-section=result]:not(:has(.changeTools)) main>#reviewPlan:not([hidden]){background:#fff1df;color:#833209}
+body[data-section=result]:has(#decision:not([hidden])) main>#reviewPlan{display:none!important}
+#approvalSummary{grid-column:1/-1;border-bottom:1px solid #19243b26;padding:0 0 9px;margin:0 0 4px}
+#approvalSummary strong{font-size:18px}
+#approvalSummary p{font-size:14px;line-height:1.48;color:inherit;margin:5px 0;overflow-wrap:anywhere}
+#decision #confirmTrip{min-height:48px}
+#decision #confirmTrip:not(.primary){width:auto;color:inherit;background:transparent;border:0;text-decoration:underline;padding:4px 0;font-size:14px}
+body #notice:not([hidden]){font-size:14px;padding:10px 16px;border-radius:14px;max-width:min(90vw,460px);min-height:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+body #notice:before{display:none!important}
+@media(max-width:600px){
+ body.guest main>header{min-height:125px;padding:14px 0}
+ body.guest main>header h1{font-size:clamp(20px,5vw,27px);max-width:64vw}
+ body.guest main>header .voltHello{margin-top:7px}
+ body.guest main>header .voltButton{width:27vw;height:27vw}
+ body.guest #bounds{margin:5px 0}
+ body.guest #timePanel .timeInputs{gap:9px}
+ body.guest #timePanel .timeInputs input{margin:3px 0 0;min-height:44px}
+ body.guest #assistant{padding-top:12px}
+ body main>nav .tabs button{padding:7px 8px;min-height:42px}
+ body #decision{padding:14px;gap:6px;margin-top:8px}
+ body #result:has(#decision:not([hidden]))>h2{display:none}
+ body .tripSwitch button{min-height:44px}
+ body main #share{min-height:42px}
+ body #saveTime:not([hidden]){width:100%;min-height:46px;background:#171e34;color:white}
+}
+body[data-section=result] main>#reviewPlan:not([hidden]){display:none!important}
+#approvalSummary p:last-child{font-weight:750}
+#rebuild{display:block;width:100%;margin-top:8px}
+body #plan .aiBox:has(details) {padding:8px 12px}
