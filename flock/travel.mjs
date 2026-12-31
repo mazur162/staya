@@ -31,7 +31,7 @@ export function daylight([lat,lng],date){
 }
 export const discovery=()=>once('gis',async()=>(await rpc(gis,'tools/list',{})).tools)
 async function ors(path,body){
- const r=await fetch('https://api.openrouteservice.org/'+path,{headers:{Authorization:keys.ors,'Content-Type':'application/json'},...(body?{method:'POST',body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(5000),redirect:'error'})
+ const r=await fetch('https://api.heigit.org/'+path,{headers:{Authorization:keys.ors,'Content-Type':'application/json'},...(body?{method:'POST',body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(5000),redirect:'error'})
  if(!r.ok)throw Error('ORS')
  return r.json()
 }
@@ -48,8 +48,10 @@ function locate(text,[lat,lon]){
  }
  }catch{}
  if(!keys.ors)return null
- const v=await ors('geocode/search?size=3&boundary.country=RU&text='+encodeURIComponent(text))
- return v.features.map(f=>f.geometry.coordinates).find(near)
+ const place=text.slice(text.indexOf(', ')+2)
+ const words=s=>s.toLowerCase().replaceAll('ё','е').match(/[а-яa-z0-9]+/g)||[]
+ const v=await ors('pelias/v1/search?size=5&boundary.circle.lat='+lat+'&boundary.circle.lon='+lon+'&boundary.circle.radius=9&text='+encodeURIComponent(place))
+ return v.features.find(f=>near(f.geometry.coordinates)&&words(place).every(w=>words(f.properties.name||'').includes(w)))?.geometry.coordinates
  })
 }
 export async function walkBetween(row,center,a,b){
@@ -59,7 +61,7 @@ export async function walkBetween(row,center,a,b){
  if(!points.every(Boolean))return {status:'unknown'}
  const result={points}
  if(keys.ors){
- const v=await ors('v2/directions/foot-walking',{coordinates:points,instructions:false})
+ const v=await ors('openrouteservice/v2/directions/foot-walking',{coordinates:points,instructions:false})
  const s=v.routes[0].summary
  if(s.duration>0&&s.distance>0)Object.assign(result,{minutes:Math.ceil(s.duration/60),meters:Math.round(s.distance)})
  }
