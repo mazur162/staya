@@ -190,7 +190,7 @@ import {simpleIntent,failureKind} from './intent-fast.mjs'
 const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin')
- res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://spontanno.space; frame-src https://yandex.st; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: https://thumb.wikimedia.org https://upload.wikimedia.org https://tile.openstreetmap.org https://spontanno.space; frame-src https://yandex.st; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
  const started=Date.now()
  let streaming=false
  let shown=false

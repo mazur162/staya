@@ -1100,7 +1100,14 @@ function downloadDay(r,ideas){
 function placeLinks(p){
  const id=p.poi||p.id,file=p.photoFile||p.file
  const map=/^(node|way|relation)\/\d+$/.test(id)?'<a href="https://www.openstreetmap.org/'+id+'" target="_blank" rel="noopener">На карте ↗</a>':''
- return map+(file?.startsWith('File:')?' · <a href="https://commons.wikimedia.org/wiki/'+encodeURIComponent(file).replace('%3A',':')+'" target="_blank" rel="noopener">Фото и автор ↗</a>':'')
+ if(!file?.startsWith('File:'))return map
+ const href='https://commons.wikimedia.org/wiki/'+encodeURIComponent(file).replace('%3A',':')
+ const credit=p.photo
+ const link='<a href="'+href+'" target="_blank" rel="noopener">Фото и автор ↗</a>'
+ const leader=map?map+' · ':''
+ if(!credit||!/^https:\/\/(thumb|upload)\.wikimedia\.org\//.test(credit.thumb))return leader+link
+ const license=/^https?:\/\/creativecommons\.org\//.test(credit.url)?'<a target="_blank" rel="noopener" href="'+esc(credit.url).replaceAll('"','&quot;')+'">'+esc(credit.license)+'</a>':esc(credit.license)
+ return '<a href="'+href+'" target="_blank" rel="noopener"><img class="poiShot" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(credit.thumb).replaceAll('"','&quot;')+'" alt="'+esc(p.note||p.name||'Фото места').replaceAll('"','&quot;')+'"></a>'+leader+link+'<small>'+esc(credit.author)+' · '+license+'</small>'
 }
 function addDirectory(el,city,day){
  const box=document.createElement('details')
@@ -1233,7 +1240,7 @@ reactAt('dest','think')
 function timingInfo(x){
  let s=Number.isFinite(x.walkMinutes)?(x.localWalk?'По сети OSM ≈ ':'Пешком ')+x.walkMinutes+' мин + 5 мин запаса':x.estimated?'На переход заложено 15 мин · оценка':''
  if(x.backWalk!=null)s+=(s?'<br>':'')+'До вокзала пешком '+x.backWalk+' мин'
- if(x.poi)s+=(s?'<br>':'')+placeLinks(x)
+ if(x.poi||x.photoFile)s+=(s?'<br>':'')+placeLinks(x)
  if(x.slot)s+=(s?'<br>':'')+(x.osmHours?'OSM · обычный график':x.info?'График площадки':x.holiday?'<a href="https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833" target="_blank" rel="noopener">График дворца</a>':'2ГИС · обычный график')+' '+time(x.slot[0])+'–'+time(x.slot[1])
  else if(['Музеи','Еда'].includes(x.tag))s+=(s?'<br>':'')+'Часы работы не подтверждены'
  return s?'<small>'+s+'</small>':''
@@ -1446,3 +1453,5 @@ function voltChoices(line,answer,auto,question,baseline){
  select(paint())
  document.querySelector('.voltBudget').oninput=()=>{if(panel.isConnected)paint()}
 }
+
+document.addEventListener('error',e=>{if(e.target?.classList?.contains('poiShot'))e.target.hidden=true},true)

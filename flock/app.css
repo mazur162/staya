@@ -1089,3 +1089,6 @@ body #plan .aiBox:has(details) {padding:8px 12px}
  body.firstInvite nav .tabs{display:none}
  body.firstInvite nav:after{content:"Приглашение";font-size:14px;font-weight:650}
 }
+
+img.poiShot{display:block;width:100%;max-width:360px;max-height:205px;aspect-ratio:16/9;object-fit:cover;margin:10px 0 6px;border-radius:14px}
+img.poiShot[hidden]{display:none}
