@@ -69,17 +69,13 @@
           </div>
         </div>
         <div class="askOptions">
-          <details id="hours">
-            <summary><span id="hourCaption">08:00 – 21:00</span></summary>
-            <div class="timeset">
-              <label class="field">Выезд после<input type="time" id="askFrom" required value="08:00"></label>
-              <label class="field">Домой до<input type="time" id="askTo" required value="21:00"></label>
-            </div>
-          </details>
-          <details id="budget">
-            <summary><span id="capCaption">Бюджет</span></summary>
-            <label class="field">До какой суммы на человека, ₽<input type="number" inputmode="numeric" min="0" max="1000000" id="askCap" placeholder="Без ограничения"></label>
-          </details>
+          <button type="button" id="hours" aria-expanded="false" aria-controls="timeFields"><span id="hourCaption">08:00 – 21:00</span></button>
+          <button type="button" id="budget" aria-expanded="false" aria-controls="costField"><span id="capCaption">Бюджет</span></button>
+          <div id="timeFields" class="timeset" hidden>
+            <label class="field">Выезд после<input type="time" id="askFrom" required value="08:00"></label>
+            <label class="field">Домой до<input type="time" id="askTo" required value="21:00"></label>
+          </div>
+          <label class="field" id="costField" hidden>До какой суммы на человека, ₽<input type="number" inputmode="numeric" min="0" max="1000000" id="askCap" placeholder="Без ограничения"></label>
         </div>
         <p id="askError" class="error" role="alert"></p>
         <div id="examples" class="chips interests">

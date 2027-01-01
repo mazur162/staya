@@ -133,7 +133,7 @@ export function groupStart(deps){
   if(!/^\d{4}-\d\d-\d\d$/.test(day)||!Number.isFinite(Date.parse(day))||shiftDay(day,0)!==day||day<=today||day>shiftDay(today,29))fail('Выбери дату от завтра до 29 дней вперёд.')
   s.day=day;s.people=[];s.code=code()
  }
- const welcome=chat=>send(chat,'Я Вольт, ИИ-агент «Стаи» 🐺\n\nКуда рванём из Москвы на день? Нажми «Собрать маршрут в чате». Выбери дату, время и интересы, а я подберу электрички и места.\n\nЕдете компанией? Добавь меня в чат, и я спрошу у друзей, когда они свободны и куда хотят поехать.',privateHome())
+ const welcome=chat=>send(chat,'Я Вольт, ИИ-агент «Стаи» 🐺\n\nКуда рванём из Москвы на день? Открой «Стаю» и напиши «Хочу к воде, домой до 20:00». Подберу поезда и места. План можно уточнить и сохранить прямо в Telegram.\n\nЕдете компанией? Выбери «С друзьями» в мини-приложении или добавь меня в общий чат.',privateHome())
  async function message(m){
   const shared=['supergroup','group'].includes(m.chat.type)
   const user=String(m.from.id),chat=String(m.chat.id)

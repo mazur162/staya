@@ -406,7 +406,7 @@
   choices=[];choice=null;lastText=''
   question.value=''
   question.placeholder=initialPlaceholder
-  get('hours').open=get('budget').open=false
+  expand()
   get('askError').textContent=''
   get('examples').hidden=false
   form.querySelector('.promptLabel').textContent='Напиши Вольту'
@@ -534,10 +534,18 @@
  for(const node of form.querySelectorAll('[data-text]')){
   node.onclick=()=>{question.value=node.dataset.text;question.focus();get('askError').textContent=''}
  }
- for(const panel of form.querySelectorAll('details'))panel.ontoggle=()=>{
-  if(panel.open)for(const other of form.querySelectorAll('details'))if(other!==panel)other.open=false
+ const toggles=[get('hours'),get('budget')]
+ function expand(id){
+  for(const b of toggles){
+   b.setAttribute('aria-expanded',String(b.id===id))
+   get(b.getAttribute('aria-controls')).hidden=b.id!==id
+  }
  }
- form.addEventListener('invalid',e=>{const panel=e.target.closest('details');if(panel)panel.open=true},true)
+ for(const b of toggles)b.onclick=()=>expand(b.getAttribute('aria-expanded')==='true'?null:b.id)
+ form.addEventListener('invalid',e=>{
+  if(e.target===cap)expand('budget')
+  if(e.target===from||e.target===to)expand('hours')
+ },true)
  question.onkeydown=e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!e.repeat){e.preventDefault();if(!send.disabled)form.requestSubmit()}
  }
@@ -546,7 +554,7 @@
   if(locked||!catalog||send.disabled)return
   const error=get('askError')
   error.textContent=''
-  if(from.value>=to.value){get('hours').open=true;error.textContent='Возвращение должно быть позже выезда.';return}
+  if(from.value>=to.value){expand('hours');error.textContent='Возвращение должно быть позже выезда.';return}
   const text=question.value.trim()||'Подбери маршрут на день'
   const previous=choice?.draft
   const context={city:Number(town.value),auto:town.value==='',day:day.value,from:from.value,to:to.value,
@@ -560,7 +568,7 @@
     choices=[result,...(result.variants||[])]
     lastText=text
     question.value=''
-    get('hours').open=get('budget').open=false
+    expand()
     display(result)
    })
   }finally{

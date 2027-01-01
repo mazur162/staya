@@ -366,7 +366,7 @@ time,.train,.times,.common strong{font-variant-numeric:tabular-nums}
 }
 .askField input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
 .askField:focus-within{outline:2px solid var(--rust)}
-.askField:before,.askOptions summary:before{
+.askField:before,.askOptions button:before{
  content:"";display:block;flex:none;width:16px;height:16px;background:var(--ink);
  -webkit-mask:var(--glyph) center/contain no-repeat;mask:var(--glyph) center/contain no-repeat
 }
@@ -379,12 +379,13 @@ time,.train,.times,.common strong{font-variant-numeric:tabular-nums}
 #sendQ svg{width:25px;height:25px;stroke-width:2}
 #sendQ:enabled:hover{background:#ff7b40}
 .askOptions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px;margin:9px 0 11px}
-.askOptions details{display:contents}
-.askOptions summary{font-size:14px;font-weight:530;gap:6px;justify-self:start;min-height:46px;grid-row:1}
-.askOptions summary:after{width:14px;height:14px;margin:0}
-#hours summary:before{--glyph:var(--clock)}
-#budget summary:before{--glyph:var(--wallet)}
-.askOptions details>div,.askOptions details>label{grid-column:1/-1;grid-row:2;margin:0 0 9px}
+.askOptions button{font-size:14px;font-weight:530;gap:6px;justify-self:start;min-height:46px;grid-row:1}
+.askOptions button:after{content:"";width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:var(--down) center/contain no-repeat;mask:var(--down) center/contain no-repeat}
+.askOptions button[aria-expanded=true]:after{transform:rotate(180deg)}
+.askOptions button:hover{color:var(--rust)}
+#hours:before{--glyph:var(--clock)}
+#budget:before{--glyph:var(--wallet)}
+.askOptions>div,.askOptions>label{grid-column:1/-1;grid-row:2;margin:0 0 9px}
 .askOptions .field{font-size:14px}
 #askError:not(:empty){margin:6px 0 15px}
 #examples{max-width:none}
@@ -412,7 +413,7 @@ time,.train,.times,.common strong{font-variant-numeric:tabular-nums}
  .askField{padding-inline:7px;font-size:12px}
  .town:before{display:none}
  .askOptions{gap:0 13px}
- .askOptions summary{font-size:13px;gap:4px}
+ .askOptions button{font-size:13px;gap:4px}
  #question{font-size:16px}
  #examples .chip{padding-inline:7px;font-size:12px}
  .variant b{font-size:13px}
@@ -423,7 +424,7 @@ time,.train,.times,.common strong{font-variant-numeric:tabular-nums}
  #examples{gap:5px}
  #examples .chip{padding-inline:7px}
  #examples .chip:before{display:none}
- .askOptions summary:before{display:none}
+ .askOptions button:before{display:none}
  .variant small{font-size:10.5px}
  .askField.date{max-width:84px}
 }
