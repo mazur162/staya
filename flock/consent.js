@@ -22,7 +22,7 @@ function invitationInfo(){
  const pin=room.pin
  const current=pin?.route?.main&&pin.savedRevision===room.revision
  header.querySelector('p').textContent=current?
-  'Из Москвы в '+time(pin.route.out[0])+', в Москве в '+tripClock(pin.day,pin.route.main[1])+'. Укажи своё время.':
+  (pin.route.kind==='outside'?'Из Лобни в ':'Из Москвы в ')+time(pin.route.out[0])+', в Москве в '+tripClock(pin.day,pin.route.main[1])+'. Укажи своё время.':
   'Когда выезжаешь и к какому часу нужно быть в Москве?'
 }
 function tripSummary(pin,stops){
@@ -41,7 +41,7 @@ function tripSummary(pin,stops){
  const {out,main,name}=pin.route
  add(box,'strong',name+' · '+date(pin.day))
  const legs=add(box,'div','','trainPair')
- for(const [title,minute] of [['Из Москвы',out[0]],['Вокзал в Москве',main[1]]]){
+ for(const [title,minute] of [[pin.route.kind?pin.route.station:'Из Москвы',out[0]],['Вокзал в Москве',main[1]]]){
   const leg=add(legs,'div',title)
   add(leg,'b',tripClock(pin.day,minute))
  }
@@ -106,6 +106,27 @@ function agreementPanel(){
  const waiting=room.people.filter(p=>!p.confirmed).map(p=>p.mine?'ты':p.name)
  $('pending').textContent=complete?'Если план изменится, подтвердите его заново.':waiting.length===1&&!mine.confirmed?'Остался только твой ответ':'Ждём ответа · '+waiting.join(', ')
  const button=$('confirmTrip')
+ button.disabled=!!pin.route.kind&&!mine.stationYes&&!mine.confirmed
+ if(pin.route.kind){
+  const box=document.createElement('section')
+  box.className='railInventory'
+  const count=room.people.filter(p=>p.stationYes).length
+  const title=document.createElement('strong')
+  title.textContent='Выезд · '+pin.route.station+' в '+time(pin.route.out[0])+' · согласны '+count+'/'+room.people.length
+  const detail=document.createElement('p')
+  const no=room.people.filter(p=>p.stationNo).map(p=>p.name)
+  detail.textContent=(pin.route.kind==='outside'?'До Лобни добираемся самостоятельно. Обратно на Савёловский вокзал.':'Поезд дальнего следования. Нужны билеты в обе стороны.')+(no.length?' Не подходит · '+no.join(', '):'')
+  box.append(title,detail)
+  for(const yes of [true,false]){
+   const b=document.createElement('button')
+   b.type='button'
+   b.textContent=yes?'Успею к поезду':'Не подходит'
+   b.setAttribute('aria-pressed',String(yes?mine.stationYes:mine.stationNo))
+   b.onclick=run(async()=>{sync(await api('station',{version,station:pin.route.station,yes}))})
+   box.append(b)
+  }
+  $('approvalSummary').append(box)
+ }
  button.textContent=mine.confirmed?'Отозвать согласие':'Подтвердить поездку'
  button.className=mine.confirmed?'':'primary'
  button.onclick=run(async()=>{

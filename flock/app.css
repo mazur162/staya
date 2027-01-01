@@ -1092,3 +1092,8 @@ body #plan .aiBox:has(details) {padding:8px 12px}
 
 img.poiShot{display:block;width:100%;max-width:360px;max-height:205px;aspect-ratio:16/9;object-fit:cover;margin:10px 0 6px;border-radius:14px}
 img.poiShot[hidden]{display:none}
+
+.railInventory{background:#eef4ff;color:#142e4e;padding:14px 16px;border-radius:16px;margin:14px 0;line-height:1.45;text-align:left}
+.railInventory p{margin:5px 0;white-space:pre-line}
+.railInventory button{margin:8px 6px 0 0;min-height:44px;font-size:15px}
+.railInventory button[aria-pressed=true]{background:#174ac1;color:#fff}

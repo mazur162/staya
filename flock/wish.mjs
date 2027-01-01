@@ -62,8 +62,17 @@ export function explain(d,requested,ideas=[],raw=d.program,sessions=d.sessions||
  theatreGap.url='https://afisha.yandex.ru/search?text='+encodeURIComponent('Тверь театр '+day)
  theatreGap.local={title:'Аудиоспектакль «Фабричные»',url:'https://therails.cc/morozovu',note:'Индивидуальная прогулка с актёрами в записи · 90 минут · от '+(6000+950*Math.max(0,party-5)).toLocaleString('ru-RU')+' ₽ за группу. Центр «Рельсы» рекомендует запрос за 5 дней. Время, состав группы и стоимость нужно согласовать. После подтверждения проверьте переходы.'}
  }
+ if(city===15){
+  const gap=d.gaps.find(g=>g.tag==='Театр')
+  if(gap){
+   const early=sessions.find(e=>Number.isInteger(e.at)&&e.at<start&&/театр|спектакл/i.test([e.venue,e.category].join(' ')))
+   if(early)gap.why+=' «'+early.title+'» начинается в '+hm(early.at)+', а после дороги вы свободны с '+hm(start)+'.'
+   gap.local={title:'Шёпот города · иммерсивная прогулка',url:'https://shopotgoroda.ru/',note:'Театр в наушниках. До поездки согласуйте старт, длительность и места на '+party+' чел. с организатором. В план не включено.'}
+  }
+ }
  const museumGap=city===16&&d.gaps.find(g=>g.tag==='Музеи')
  if(museumGap?.local){
+  museumGap.extra={title:'Видеоэкскурсия по Яхроме с сотрудником музея «Дмитровский кремль»',url:'https://www.youtube.com/watch?v=_4kykYS8d6M'}
   const slots=[]
   let cursor=start
   for(const x of [...stops].sort((a,b)=>a.at-b.at)){

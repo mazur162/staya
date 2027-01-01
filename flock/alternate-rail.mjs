@@ -18,7 +18,7 @@ export function parseAlternative(city,day,back,body){
   }
   const a=min(o.departure_at),b=min(o.arrival_at)
   if(a<0||b<=a||!/^[-А-Яа-яЁёA-Za-z0-9/ ]{1,30}$/.test(s.voyage_no||''))continue
-  result.push({station:hubs[origin]||'Лобня',train:[a,b,s.voyage_no,o.price?.currency==='RUB'&&o.price.amount>0?o.price.amount:null],url:o.search_results_url})
+  result.push({ref:o.details_ref,station:hubs[origin]||'Лобня',train:[a,b,s.voyage_no,o.price?.currency==='RUB'&&o.price.amount>0?o.price.amount:null],url:o.search_results_url})
  }
  return result.sort((a,b)=>a.train[0]-b.train[0])
 }
@@ -26,7 +26,7 @@ export function combine(city,out,back){
  const options=[]
  for(const station of new Set(out.map(x=>x.station))){
   const a=out.filter(x=>x.station===station),b=back.filter(x=>x.station===station)
-  if(a.length&&b.length)options.push({station,out:a.map(x=>x.train),back:b.map(x=>x.train),outUrl:a[0].url,backUrl:b[0].url,kind:'rail'})
+  if(a.length&&b.length)options.push({station,out:a.map(x=>x.train),back:b.map(x=>x.train),outUrl:a[0].url,backUrl:b[0].url,kind:'rail',refs:[...a,...b].map(x=>x.ref).filter(Boolean)})
  }
  return options
 }

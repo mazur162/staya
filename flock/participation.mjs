@@ -31,9 +31,12 @@ export function agreement(room){
  const valid=room.pin&&room.pin.savedRevision===room.revision&&room.people.length>=2&&room.pin.program?.length
  if(!valid)return null
  const version=room.pin.version??room.pin.savedRevision
- const keys=room.answers?.version===version?room.answers.keys:[]
+ const station=room.pin.route?.kind?room.pin.route.station:null
+ const votes=room.answers?.version===version?room.answers:null
+ const stationKeys=station&&votes?.station===station?votes.stationKeys||[]:[]
+ const keys=(votes?.keys||[]).filter(k=>!station||stationKeys.includes(k))
  const agreed=room.people.filter(p=>keys.includes(p.key))
- return {version,keys,complete:agreed.length===room.people.length}
+ return {version,keys,...(station?{station,stationKeys,declined:votes?.station===station?votes.declined||[]:[]}:{}),complete:agreed.length===room.people.length}
 }
 
 // Historical attainment and the current agreement are different measures.

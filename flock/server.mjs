@@ -1,3 +1,4 @@
+import {checkRail} from './group-seats.mjs'
 import {AsyncLocalStorage} from 'node:async_hooks'
 const railScope=new AsyncLocalStorage()
 import {quality,suggestions,searchCatalog} from './catalog.mjs'
@@ -173,6 +174,17 @@ function freshRail(i,date){
 import {book} from './rail-book.mjs'
 import {modes,fetchAlternatives} from './alternate-rail.mjs'
 const pendingOptions=new Map()
+const lateSeats=new WeakMap()
+function ticketCheck(p,party,ms){
+ const previous=lateSeats.get(p.route)
+ if(previous&&previous.until>Date.now()&&previous.party===party){
+  lateSeats.delete(p.route)
+  return byDeadline(previous.task,Date.now()+ms,{status:'unknown',party})
+ }
+ const task=checkRail(p,party,timetable?.alternatives(p.route.name,p.day)||[],connectRail)
+ if(ms<=1000&&p.route.kind==='rail')lateSeats.set(p.route,{party,task,until:Date.now()+60000})
+ return byDeadline(task,Date.now()+ms,{status:'unknown',party})
+}
 async function alternateDepartures(city,day,deadline){
  if(!timetable||!modes[city])return []
  const existing=timetable.alternatives(city,day)
@@ -637,6 +649,7 @@ const server=createServer(async(req,res)=>{
  }
  if(!program.length&&!ideas.length)continue
  if(water&&auto&&!explicit&&!program.concat(ideas).some(x=>x.note===waterPlace))continue
+ const seatTask=ticketCheck({route,day},partySize,Math.max(0,Math.min(1000,started+4150-Date.now())))
  const routedStops=program
  tick('walk')
  stage('Сверяю время прогулок с прогнозом · '+cities[city])
@@ -660,7 +673,8 @@ const server=createServer(async(req,res)=>{
   ai.why=why.join(' ')
  }
  const fitTime=r=>{const [from,to]=windows.find(([a,b])=>a<=r.out[0]&&b>=r.main[1]);return {from:Math.max(earliest,from),to}}
- const draft={withdrawn:removed.map(x=>x.note),budget,weatherChange:adapted.weatherChange,sun:await byDeadline(sunTask,started+4320,null),weather,waterPlace:program.concat(ideas).some(x=>x.note===waterPlace)?waterPlace:null,missing,city,day,...fitTime(route),route,program,ai,outUrl:data.outUrl,stamp,missingFeeds,sessions:sessions.filter(x=>x.at==null||x.at>=route.out[1]+30&&x.at+(x.length||0)<=route.main[0]-30).slice(0,20)}
+ const draft={seats:await seatTask,withdrawn:removed.map(x=>x.note),budget,weatherChange:adapted.weatherChange,sun:await byDeadline(sunTask,started+4320,null),weather,waterPlace:program.concat(ideas).some(x=>x.note===waterPlace)?waterPlace:null,missing,city,day,...fitTime(route),route,program,ai,outUrl:data.outUrl,stamp,missingFeeds,sessions:sessions.filter(x=>x.at==null||x.at>=route.out[1]+30&&x.at+(x.length||0)<=route.main[0]-30).slice(0,20)}
+ if(draft.seats.checked)lateSeats.delete(route)
  if(city===2&&allTags.includes(5)&&missing.includes('Театр')){
  const options=await byDeadline(agenda().catch(()=>[]),started+4170,[])
  const nearShow=options.filter(e=>e.available===true&&e.day!==day&&validDay(e.day)&&e.length>0&&e.at>=route.out[1]+30&&e.at+e.length<=route.main[0]-30).sort((a,b)=>Math.abs(Date.parse(a.day)-Date.parse(day))-Math.abs(Date.parse(b.day)-Date.parse(day)))[0]
@@ -677,7 +691,7 @@ const server=createServer(async(req,res)=>{
  primary.more=await byDeadline(Promise.all(more.filter(Boolean).map(async ({r,plan})=>{
  const adjustment=await adapt(plan,ideas,r,city,day,coordinates[city],weather,waterPlace)
  plan=adjustment.program
- const copy={...draft,...fitTime(r),weatherChange:adjustment.weatherChange,ai:null,route:r,program:plan,missing:allTags.filter(i=>!plan.some(x=>x.tag===tags[i])).map(i=>tags[i]),sessions:sessions.filter(x=>x.at==null||x.at>=r.out[1]+30&&x.at+(x.length||0)<=r.main[0]-30).slice(0,20)}
+ const copy={...draft,seats:{status:"unknown",party:partySize},...fitTime(r),weatherChange:adjustment.weatherChange,ai:null,route:r,program:plan,missing:allTags.filter(i=>!plan.some(x=>x.tag===tags[i])).map(i=>tags[i]),sessions:sessions.filter(x=>x.at==null||x.at>=r.out[1]+30&&x.at+(x.length||0)<=r.main[0]-30).slice(0,20)}
  const key=randomUUID()
  explain(copy,allTags.map(i=>tags[i]),ideas,plan,sessions,members.length)
  previews.set(key,{...previews.get(draftId),draft:copy})
@@ -779,6 +793,11 @@ const server=createServer(async(req,res)=>{
  if(op==='swap')observe=(v,status)=>record(status===200?'map_swapped':'map_rejected')
  return send(await mapAction({op,input,source,ideas,center:coordinates[source.draft.city],previews,me,canEdit}))
  }
+ if(op==='seats'&&requested){
+ const x=previews.get(requested)
+ check(x?.draft?.route?.kind==='rail'&&x.owner===me&&x.id===(id||'')&&Date.now()-x.stamp<900000)
+ return send({seats:await ticketCheck(x.draft,x.draft.seats?.party||1,37000)})
+ }
  const saved=op==='accept'?previews.get(requested):null
  if(op==='accept'){
  if(!saved?.draft||saved.owner!==me||saved.id!==(id||'')||Date.now()-saved.stamp>900000)throw Error('Срок проверки истёк. Собери программу заново.')
@@ -796,7 +815,7 @@ const server=createServer(async(req,res)=>{
  if(op==='copied'&&room.people.some(p=>p.key===me)){mark(key,'copied');record('copy')}
  const before=room.people.find(p=>p.key===me)
  const calendarConflict=()=>!!(room.pin?.route?.main&&room.pin.day===room.day&&room.people.some(p=>p.windows)&&!fits(commonTime(room.people),room.pin.route))
- const response=(extra={})=>send({...extra,alerts:watch.status(key,me,room),calendarConflict:calendarConflict(),qa,destination:room.destination,planVersion:agreement(room)?.version,owner:room.owner===me,expires:row?.expires??Date.now()+30*86400000,id:key,day:room.day,walk:room.walk,revision:room.revision,pin:room.pin,ideas:room.ideas,sharedSlots:room.people.some(p=>p.windows)?commonTime(room.people):null,people:room.people.map(({key,windows,calendarRef,agenda,checked,...p})=>({...p,linked:!!calendarRef,calendar:!!windows,windows:key===me?windows:undefined,mine:key===me,confirmed:!!agreement(room)?.keys.includes(key)}))})
+ const response=(extra={})=>send({...extra,alerts:watch.status(key,me,room),calendarConflict:calendarConflict(),qa,destination:room.destination,planVersion:agreement(room)?.version,owner:room.owner===me,expires:row?.expires??Date.now()+30*86400000,id:key,day:room.day,walk:room.walk,revision:room.revision,pin:room.pin,ideas:room.ideas,sharedSlots:room.people.some(p=>p.windows)?commonTime(room.people):null,people:room.people.map(({key,windows,calendarRef,agenda,checked,...p})=>({...p,linked:!!calendarRef,calendar:!!windows,windows:key===me?windows:undefined,mine:key===me,stationYes:!!agreement(room)?.stationKeys?.includes(key),stationNo:!!agreement(room)?.declined?.includes(key),confirmed:!!agreement(room)?.keys.includes(key)}))})
  if(['tgGroup','tgUnlink','tgVote'].includes(op)){
   check(!!before)
   const {choice,act}=JSON.parse(raw)
@@ -855,7 +874,14 @@ const server=createServer(async(req,res)=>{
  record('budget_saved',key,room.revision)
  return response()
  }
- if(op==='confirm'||op==='viewPlan'){
+ if(op==='seats'){
+ const state=agreement(room)
+ check(before&&room.pin&&room.pin.savedRevision===room.revision&&JSON.parse(raw).version===(state?.version??room.pin.savedRevision))
+ const seats=await ticketCheck(room.pin,room.people.length,37000)
+ if(db.prepare('SELECT body FROM rooms WHERE id=?').get(key)?.body!==row.body)throw Error('План изменился. Проверь билеты заново.')
+ return send({seats})
+ }
+ if(op==='confirm'||op==='viewPlan'||op==='station'){
  const {version,yes}=JSON.parse(raw),state=agreement(room)
  if(!before||!state||state.version!==version)throw Error('План изменился. Открой обновлённый маршрут.')
  if(op==='viewPlan'){
@@ -863,15 +889,26 @@ const server=createServer(async(req,res)=>{
  return send({ok:true})
  }
  check(typeof yes==='boolean')
+ if(op==='station'){
+ check(state.station&&JSON.parse(raw).station===state.station)
+ const stationKeys=state.stationKeys.filter(k=>k!==me)
+ if(yes)stationKeys.push(me)
+ const declined=state.declined.filter(k=>k!==me)
+ if(!yes)declined.push(me)
+ room.answers={version,station:state.station,stationKeys,declined,keys:state.keys.filter(k=>yes||k!==me)}
+ }else{
+ if(yes&&state.station&&!state.stationKeys.includes(me))throw Error('Сначала подтверди станцию отправления.')
  if(state.keys.includes(me)===yes)return response()
- room.answers={version,keys:yes?[...state.keys,me]:state.keys.filter(x=>x!==me)}
+ room.answers={version,station:state.station,declined:state.declined,stationKeys:state.stationKeys,keys:yes?[...state.keys,me]:state.keys.filter(x=>x!==me)}
+ }
  room.pin.version=version
  room.pin.savedRevision=++room.revision
  db.exec('BEGIN IMMEDIATE')
  try{
  const update=db.prepare('UPDATE rooms SET body=? WHERE id=? AND body=?').run(JSON.stringify(room),key,row.body)
  if(!update.changes)throw Error('План изменился. Обнови страницу.')
- record(yes?'confirmed':'withdrawn',key,version)
+ if(op==='station')record(yes?'station_yes':'station_no',key,version)
+ else record(yes?'confirmed':'withdrawn',key,version)
  if(agreement(room).complete)record('unanimous',key,version)
  db.exec('COMMIT')
  }catch(e){db.exec('ROLLBACK');throw e}

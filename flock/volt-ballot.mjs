@@ -92,7 +92,7 @@ export function ballots(deps){
   }
   const version=++room.revision
   room.pin={...x.pin,version,savedRevision:version,stamp:now()}
-  room.answers={version,keys:room.people.map(p=>p.key)}
+  room.answers={version,keys:room.pin.route.kind?[]:room.people.map(p=>p.key)}
   db.exec('BEGIN IMMEDIATE')
   try{
    if(!sql('UPDATE rooms SET body=? WHERE id=? AND body=? AND expires>?').run(JSON.stringify(room),id,body,now()).changes)fail('План обновился. Повтори проверку.')

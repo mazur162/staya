@@ -5,8 +5,8 @@ function wishPanel(r){
  if(r.withdrawn?.length)changes.push('Не получилось подтвердить места на всю группу на «'+r.withdrawn.join('», «')+'». '+(alt?'Включила «'+alt.note+'». Проверьте количество мест в кассе.':'Собрала день без этого сеанса. Другой подходящий сеанс не подтверждён.'))
  const summary=changes.length?'<aside style="padding:14px;background:#e8f6ef;color:#193f32;border-radius:16px;margin:12px 0"><b>Изменения в плане</b>'+changes.map(s=>'<div>'+esc(s)+'</div>').join('')+'</aside>':''
  if(!r.gaps?.length)return summary
- const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru|quicktickets\.ru|dmkray\.ru|therails\.cc)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
- return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+(g.local?'<div style="padding:10px 0;border-top:1px solid #e9cdb8"><small>В этом городе · по согласованию</small><div>'+link(g.local.url,g.local.title)+'</div><p>'+esc(g.local.note)+'</p></div>':'')+(g.options?.length?'<details><summary>Другие места · проверьте доступность</summary>'+g.options.map(p=>'<p>'+esc(p.name)+' · '+placeLinks(p)+'<small>'+esc(p.hours||'График неизвестен')+'</small></p>').join('')+'</details>':'')+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
+ const link=(url,label)=>/^https:\/\/(www\.klinvk\.ru|tchaikovsky\.house|yandex\.ru|afisha\.yandex\.ru|quicktickets\.ru|shopotgoroda\.ru|www\.youtube\.com|dmkray\.ru|therails\.cc)\//.test(url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url).replaceAll('"','&quot;')+'">'+esc(label)+' ↗</a>':''
+ return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+(g.local?'<div style="padding:10px 0;border-top:1px solid #e9cdb8"><small>В этом городе · по согласованию</small><div>'+link(g.local.url,g.local.title)+'</div><p>'+esc(g.local.note)+'</p></div>':'')+(g.extra?'<p>'+link(g.extra.url,g.extra.title)+'</p>':'')+(g.options?.length?'<details><summary>Другие места · проверьте доступность</summary>'+g.options.map(p=>'<p>'+esc(p.name)+' · '+placeLinks(p)+'<small>'+esc(p.hours||'График неизвестен')+'</small></p>').join('')+'</details>':'')+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
 }
 const fromRasp=url=>typeof url==='string'&&url.startsWith('https://rasp.yandex.ru/')
 function extraRail(city){
@@ -224,6 +224,7 @@ function show(){
  el.querySelector('p')?.remove()
  }
  if(!r.demo&&(!r.savedRevision||r.savedRevision===room.revision))routeTickets(el,r,partySize(),r.snapshot||room.ideas)
+ if(r===room.pin&&r.savedRevision===room.revision)railInventory(el,r,partySize())
  travelInfo(el,r,items)
  savedTools(el,r,items.filter(x=>!r.program?.includes(x)))
  if(!r.demo&&(r.mapDraft||r===room.pin)){
@@ -436,6 +437,45 @@ function ticketList(host,rows,params,initial=[]){
  }
  }
  render()
+}
+function railInventory(el,r,n,draftId){
+ if(!r.route?.main||r.demo)return
+ const info=document.createElement('section')
+ info.className='railInventory'
+ const text=document.createElement('p')
+ info.append(text)
+ const display=v=>{
+  if(r.route.kind!=='rail'){
+   text.textContent='Электричка · число сидячих мест для компании не подтверждено.'
+   return
+  }
+  const time=v?.checked?new Date(v.checked).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'}):''
+  const counts=v?.counts||[]
+  const known=counts.length===2&&counts.every(Number.isInteger)
+  const status=counts.some(x=>Number.isInteger(x)&&x<n)?'Не хватает мест':known?'Мест достаточно':'Остаток не подтверждён'
+  text.textContent=status+' · '+n+' чел.'+(time?' · '+time+' МСК':'')+'\nТуда '+(counts[0]??'—')+' · обратно '+(counts[1]??'—')+'. Места рядом не гарантированы. Брони нет.'
+ }
+ const current=()=>r.seats?.checked>Date.now()-120000?r.seats:null
+ display(current())
+ if(r.route.kind==='rail'&&(draftId||r===room.pin)){
+  const refresh=document.createElement('button')
+  refresh.type='button'
+  refresh.textContent='Проверить места на всех'
+  refresh.onclick=run(async()=>{
+   refresh.disabled=true
+   text.textContent='Сверяю оба поезда с кассой…'
+   try{
+    const {seats}=await api('seats',draftId?{draftId}:{version:room.planVersion??r.savedRevision})
+    r.seats=seats
+    display(seats)
+    setTimeout(()=>{if(info.isConnected&&r.seats===seats)display(null)},120000)
+   }catch(e){display(null);throw e}finally{refresh.disabled=false}
+  })
+  info.append(refresh)
+  if(draftId&&!current())setTimeout(()=>{if(info.isConnected&&!refresh.disabled&&!current())refresh.click()},350)
+  if(current())setTimeout(()=>{if(info.isConnected)display(current())},r.seats.checked+120010-Date.now())
+ }
+ el.append(info)
 }
 function routeTickets(el,r,n,ideas){
  if(!r?.sessions?.length||!r.route?.main)return
@@ -1328,6 +1368,7 @@ function renderTrip(line,data,auto,undo){
  line.innerHTML=html
  line.querySelectorAll('[data-wish]').forEach(el=>compare?.offerWish?.(el,r.gaps[+el.dataset.wish].tag))
  adjustTools(r,draftId,line)
+ railInventory(line,r,participants,draftId)
  routeTickets(line,r,participants,ideas)
  travelInfo(line,r,items)
  mountTripMap(line,draftId,next=>renderTrip(line,{...data,...next},auto,()=>renderTrip(line,data,auto,undo)),undo)
