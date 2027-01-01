@@ -1,0 +1,11 @@
+[Unit]
+Description=Staya timetable refresh
+After=network-online.target
+[Service]
+Type=oneshot
+User=staya
+DynamicUser=yes
+StateDirectory=staya
+Environment=RAIL_BOOK=/var/lib/staya/book.sqlite
+ExecStart=/usr/local/bin/node /opt/half-hour/flock/rail-book.mjs
+TimeoutStartSec=25min

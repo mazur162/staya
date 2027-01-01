@@ -9,6 +9,15 @@ function wishPanel(r){
  return summary+'<section style="padding:14px 16px;background:#fff4e9;color:#242639;border-radius:18px;margin:12px 0"><strong>Что не вошло и почему</strong>'+r.gaps.map((g,i)=>'<div style="margin-top:10px"><b>'+esc(g.tag)+'</b><div style="margin:4px 0 8px">'+esc(g.why)+'</div>'+(g.local?'<div style="padding:10px 0;border-top:1px solid #e9cdb8"><small>В этом городе · по согласованию</small><div>'+link(g.local.url,g.local.title)+'</div><p>'+esc(g.local.note)+'</p></div>':'')+(g.options?.length?'<details><summary>Другие места · проверьте доступность</summary>'+g.options.map(p=>'<p>'+esc(p.name)+' · '+placeLinks(p)+'<small>'+esc(p.hours||'График неизвестен')+'</small></p>').join('')+'</details>':'')+link(g.url,g.action)+' '+(g.source?link(g.source,'График музея'):'')+'<div data-wish="'+i+'"></div></div>').join('')+'</section>'
 }
 const fromRasp=url=>typeof url==='string'&&url.startsWith('https://rasp.yandex.ru/')
+function extraRail(city){
+ const sites=[['Электрички.net','https://moskva.elektrichki.net/']]
+ if(['Тверь','Клин','Солнечногорск'].includes(city))sites.push(['МТ ППК','https://mtppk.ru/passengers/raspis/'])
+ return sites.map(([name,url])=>{
+  const a=document.createElement('a')
+  a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' · '+name+' ↗'
+  return a
+ })
+}
 const railLabel=url=>fromRasp(url)?'Яндекс Расписания':'Туту'
 function railCredit(r){
  if(!fromRasp(r.outUrl)&&!fromRasp(r.route?.url))return ''
@@ -1022,6 +1031,7 @@ $('chat').onsubmit=async e=>{
   const again=document.createElement('button')
   again.type='button';again.textContent='Повторить поиск'
   again.onclick=()=>{if(!$('sendQ').disabled&&epoch===snapshot){$('question').value=question;$('chat').requestSubmit()}}
+  links.append(...extraRail(err.railLinks.city))
   line.append(links,again)
  }
  if(Array.isArray(err.near)&&epoch===snapshot){
@@ -1273,6 +1283,8 @@ function renderTrip(line,data,auto,undo){
  html+='</details>'
  if(r.ai?.error)html+='<p>'+esc(r.ai.error)+'</p>'
  if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
+ if(r.route.asOf)html+='<p>Сверить вручную '+extraRail(name).map(a=>a.outerHTML).join('')+'</p>'
+ if(r.route.asOf)html+='<p>Расписание Туту от '+new Date(r.route.asOf).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Перед выходом проверь рейс.</p>'
  html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,railLabel(r.outUrl)))
  const items=[...ideas,...r.program].sort((a,b)=>a.at-b.at)
  for(const x of items){

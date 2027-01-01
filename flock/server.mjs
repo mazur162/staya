@@ -66,7 +66,7 @@ async function tripData(city,day,to,demo){
  return withReturn(out,back,delta)
 }
 function itinerary(data,city,from,to,walk,ideas,limit){
- return {...fit(data,from,to,walk,limit,ideas.filter(x=>x.city===city)),name:cities[city]}
+ return {asOf:data.asOf,...fit(data,from,to,walk,limit,ideas.filter(x=>x.city===city)),name:cities[city]}
 }
 import {setup,enrich,consult,interpret,searchSources} from './agent.mjs'
 const previews=new Map()
@@ -170,13 +170,23 @@ function freshRail(i,date){
  cache.set(key,{at:row.at,data:Promise.resolve(JSON.parse(row.data)),ready:true})
  return true
 }
+import {book} from './rail-book.mjs'
+const timetable=process.env.RAIL_BOOK?book(process.env.RAIL_BOOK):null
 async function trains(i,date){
+ if(timetable){
+  try{
+   timetable.request(cities[i],date)
+   const saved=timetable.get(cities[i],date)
+   if(saved)return saved
+  }catch{console.warn('Timetable unavailable')}
+ }
  freshRail(i,date)
  const key=i+date
  let hit=cache.get(key)
  if(!hit||Date.now()-hit.at>900000){
   hit={at:Date.now(),ready:false,data:fetchTimetable(i,date).then(data=>{
    hit.ready=true
+   if(!data.provider)try{timetable?.put(cities[i],date,data)}catch{console.warn('Timetable write failed')}
    try{if(data.provider!=='yandex')db.prepare('INSERT OR REPLACE INTO rail_cache VALUES(?,?,?)').run(key,hit.at,JSON.stringify(data))}catch{}
    return data
   })}
