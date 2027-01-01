@@ -12,7 +12,7 @@ export function verify(d,r,[start,end,walk,buf]){
  return Boolean(a&&b&&c&&d.out.includes(a)&&d.back.includes(b)&&d.back.includes(c)&&a[0]>=start&&a[1]+walk+2*buf<=b[0]&&c[0]-b[0]>=15&&b[1]<=end&&c[1]<=end&&b[2]!==c[2])
 }
 export function moscow(ms=Date.now()){return new Date(ms+10800000).toISOString().slice(0,10)}
-async function rpc(method,params){
+export async function rpc(method,params){
  const res=await fetch('https://mcp.tutu.ru/mcp',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream','MCP-Protocol-Version':'2025-11-25'},body:JSON.stringify({jsonrpc:'2.0',...(method.startsWith('notifications')?{}:{id:1}),method,params}),signal:AbortSignal.timeout(18000)})
  if(!res.ok)throw Error('MCP '+res.status)
  if(method.startsWith('notifications'))return

@@ -66,7 +66,7 @@ async function tripData(city,day,to,demo){
  return withReturn(out,back,delta)
 }
 function itinerary(data,city,from,to,walk,ideas,limit){
- return {asOf:data.asOf,...fit(data,from,to,walk,limit,ideas.filter(x=>x.city===city)),name:cities[city]}
+ return {kind:data.kind,asOf:data.asOf,...fit(data,from,to,walk,limit,ideas.filter(x=>x.city===city)),name:cities[city]}
 }
 import {setup,enrich,consult,interpret,searchSources} from './agent.mjs'
 const previews=new Map()
@@ -171,6 +171,23 @@ function freshRail(i,date){
  return true
 }
 import {book} from './rail-book.mjs'
+import {modes,fetchAlternatives} from './alternate-rail.mjs'
+const pendingOptions=new Map()
+async function alternateDepartures(city,day,deadline){
+ if(!timetable||!modes[city])return []
+ const existing=timetable.alternatives(city,day)
+ if(existing.length)return existing
+ const k=city+day
+ if(!pendingOptions.has(k)){
+  if(pendingOptions.size>=6)return []
+  const task=connectRail().then(()=>fetchAlternatives(city,day)).then(rows=>{
+   timetable.saveOptions(city,day,rows)
+   return timetable.alternatives(city,day)
+  }).catch(()=>[]).finally(()=>pendingOptions.delete(k))
+  pendingOptions.set(k,task)
+ }
+ return byDeadline(pendingOptions.get(k),deadline,[])
+}
 const timetable=process.env.RAIL_BOOK?book(process.env.RAIL_BOOK):null
 async function trains(i,date){
  if(timetable){
@@ -486,6 +503,19 @@ const server=createServer(async(req,res)=>{
  const ordered=ideas.slice().sort((a,b)=>a.at-b.at)
  if(ordered.some((x,i)=>i&&ordered[i-1].at+ordered[i-1].duration>x.at))throw Error('Идеи друзей в городе '+cities[city]+' пересекаются. Разнесите их по времени.')
  let route=windows.map(([a,b])=>itinerary(data,city,Math.max(a,earliest),b,low,ideas,high)).find(r=>r.main)||{}
+ if(!route.main&&timetable&&end<1440){
+ const options=await alternateDepartures(cities[city],day,started+2900)
+ for(const option of options){
+ const candidate={...data,...option}
+ const match=windows.map(([a,b])=>itinerary(candidate,city,Math.max(a,earliest),b,low,ideas,high)).find(r=>r.main)
+ if(!match)continue
+ data=candidate
+ route=match
+ times.railSource=option.kind==='outside'?'offline_lobnya':'offline_train'
+ record('rail_'+times.railSource)
+ break
+ }
+ }
  if(!route.main){
  if(!usingCalendar)for(const a of data.out)for(const b of data.back){
  const minutes=b[0]-a[1]-60
@@ -914,7 +944,7 @@ const server=createServer(async(req,res)=>{
  }else if(op==='pin'){
  check(valid(city,cities.length-1)&&valid(from,1439)&&valid(to,43199)&&from<to)
  const hit=cache.get(city+room.day)
- if(!hit||Date.now()-hit.at>900000)throw Error('Сначала обнови поезда.')
+ if((!hit||Date.now()-hit.at>900000)&&!timetable?.get(cities[city],room.day))throw Error('Сначала обнови поезда.')
  check(commonTime(room.people).some(([a,b])=>a===from&&b===to))
  const data=await tripData(city,room.day,to,false)
  const route=itinerary(data,city,from,to,Math.max(...room.people.map(p=>p.walk??room.walk)),room.ideas,Math.min(...room.people.map(p=>p.limit??43200)))

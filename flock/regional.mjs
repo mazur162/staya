@@ -41,6 +41,7 @@ const exhibitions={
 }
 export function exhibition(city,day){
  const row=exhibitions[city],wd=new Date(day).getUTCDay()
+ if(city===5&&wd===3&&day>='2026-12-31'&&day<='2027-01-31')return {note:'Выставка «Торжество русского реализма» · Большая Московская, 24',info:'https://vladimirculture.ru/events/92387/vystavka-torzhestvo-russkogo-realizma',point:[40.4017231,56.1276094],chosen:true,windows:[[630,1140]],duration:60,tag:'События',city}
  if(city===10&&wd===6)return
  if(!row||day<row[0]||day>row[1]||!row[2].includes(wd))return
  return {note:row[3],info:row[4],point:row[5],chosen:true,windows:[[600,city===17&&!wd?960:1080]],duration:60,tag:'События',city}

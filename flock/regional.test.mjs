@@ -16,7 +16,8 @@ assert.equal(event({ticket_types:[{...ticket,is_promocode_locked:true}]}).availa
 assert.equal(event({registration_data:{is_registration_open:false}}).available,false)
 assert.equal(event({location:{city:'Москва'}}),undefined)
 assert(!extraLink('https://evil.timepad.ru.other.ru/event/12/',2))
-assert(!exhibition(5,'2027-01-27'))
+assert.match(exhibition(5,'2027-01-27').note,/Торжество русского реализма/)
+assert(!exhibition(5,'2027-02-03'))
 assert(!exhibition(11,'2027-03-18'))
 for(const city of [5,11,17]){
  const trip=build({city,day,start:650,end:960,people:[{interests:[6]}],ideas:[]})

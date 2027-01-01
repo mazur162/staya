@@ -16,7 +16,11 @@ async function stop(x,row,center,day){
  if(x.chosen)return {x,point:x.point,windows:x.windows}
  const food=x.tag==='Еда',theatre=x.link?.startsWith('https://quicktickets.ru/tver-teatr-dramy/')
  const title=theatre?'Тверской академический театр драмы':x.note
- if(row[0]==='Клин'&&title===row[3]&&new Date(day).getUTCDay()===3)return {x,windows:[],source:'музея'}
+ if(row[0]==='Клин'&&title===row[3]&&new Date(day).getUTCDay()===3){
+ // https://klin-museum.ru/контакты/ — бронь по телефону обязательна.
+ const windows=[[540,1020]],point=[36.725981,56.3296953]
+ return {x:{...x,note:'Клинский краеведческий музей · нужна предварительная запись',chosen:true,replaced:title,windows,point},point,windows,source:'музея'}
+ }
  if(!row.includes(title)&&!theatre&&!food)return {x}
  // https://ok.ru/tverskayakartinnayagalereya/topic/157860585924833
  if(row[0]==='Тверь'&&title===row[3]&&day.startsWith('2027-01-')){

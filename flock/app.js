@@ -1,5 +1,5 @@
 function wishPanel(r){
- const changes=(r.program||[]).filter(x=>x.replaced).map(x=>'Время поездки не совпадает с графиком «'+x.replaced+'». Замена по расписанию '+(x.osmHours?'OSM':'2ГИС')+' — «'+x.note+'». Уточните условия входа перед поездкой.')
+ const changes=(r.program||[]).filter(x=>x.replaced).map(x=>'Время поездки не совпадает с графиком «'+x.replaced+'». Замена по расписанию '+(x.note.startsWith('Клинский краеведческий музей')?'музейного центра':x.osmHours?'OSM':'2ГИС')+' — «'+x.note+'». Уточните условия входа перед поездкой.')
  for(const x of r.program||[])if(x.info)changes.push('Для выставки выделен час по графику площадки. Это время посещения по плану. Вход для всей группы нужно уточнить.')
  const alt=r.program?.find(x=>x.link)
  if(r.withdrawn?.length)changes.push('Не получилось подтвердить места на всю группу на «'+r.withdrawn.join('», «')+'». '+(alt?'Включила «'+alt.note+'». Проверьте количество мест в кассе.':'Собрала день без этого сеанса. Другой подходящий сеанс не подтверждён.'))
@@ -17,6 +17,12 @@ function extraRail(city){
   a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=' · '+name+' ↗'
   return a
  })
+}
+const stationLabel=r=>r.kind==='outside'?'станция '+r.station:r.station+' вокзал'
+function trainWarning(r){
+ if(r.kind==='outside')return '<p><strong>Выезд из Лобни, за пределами Москвы.</strong> Дорога до Лобни не включена. Согласуйте с друзьями, успеет ли каждый. Обратно на Савёловский вокзал.</p>'
+ if(r.kind==='rail')return '<p><strong>Поезд дальнего следования.</strong> Проверьте цену и места для всей компании до согласования. Возвращение на '+esc(stationLabel(r))+'.</p>'
+ return ''
 }
 const railLabel=url=>fromRasp(url)?'Яндекс Расписания':'Туту'
 function railCredit(r){
@@ -194,7 +200,7 @@ function show(){
  const row=(t,v)=>'<div class="line routeStop"><time>'+time(t)+'</time><div>'+v+'</div></div>'
  if(r.weather)s+=together.sky(r)
  const first=out[1]+30,last=main[0]-returnBuffer(r)
- s+=row(out[0],station+' вокзал · № '+esc(out[2])+'<small>Прибытие в '+time(out[1])+'</small>')
+ s+=trainWarning(r.route)+row(out[0],stationLabel(r.route)+' · № '+esc(out[2])+'<small>Прибытие в '+time(out[1])+'</small>')
  let cursor=first
  const items=(r.snapshot||room.ideas).concat(r.program||[]).filter(x=>x.city===r.city).sort((a,b)=>a.at-b.at)
  if(!items.length&&!r.program?.length)s+=row(first,places[r.city][1]+'<small>Идея Вольта · до '+time(last)+'</small>')
@@ -1106,7 +1112,7 @@ function downloadDay(r,ideas){
  const timestamp=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'
  const when=n=>timestamp(Date.parse(r.day)+(n-180)*60000)
  const cleanICS=s=>s.replace(/\\/g,'\\\\').replace(/\r?\n|\r/g,'\\n').replace(/[,;]/g,c=>'\\'+c)
- const events=[{at:out[0],duration:out[1]-out[0],note:'Москва → '+name+' № '+out[2]},...ideas.filter(x=>x.city===r.city),...(r.program||[]),{at:main[0],duration:main[1]-main[0],note:name+' → Москва № '+main[2]}]
+ const events=[{at:out[0],duration:out[1]-out[0],note:stationLabel(r.route)+' → '+name+' № '+out[2]},...ideas.filter(x=>x.city===r.city),...(r.program||[]),{at:main[0],duration:main[1]-main[0],note:name+' → '+(r.route.kind==='outside'?'Савёловский вокзал':stationLabel(r.route))+' № '+main[2]}]
  const content=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Staya//Trips//RU']
  events.forEach((x,i)=>content.push('BEGIN:VEVENT','UID:'+id+'-'+r.city+'-'+r.day+'-'+i+'@staya','DTSTAMP:'+timestamp(Date.now()),'DTSTART:'+when(x.at),'DTEND:'+when(x.at+x.duration),'SUMMARY:'+cleanICS(x.note),'END:VEVENT'))
  content.push('END:VCALENDAR','')
@@ -1285,16 +1291,16 @@ function renderTrip(line,data,auto,undo){
  if(main[1]>=1440)html+='<p>Программа на первый день. Ночлег не включён.</p>'
  if(r.route.asOf)html+='<p>Сверить вручную '+extraRail(name).map(a=>a.outerHTML).join('')+'</p>'
  if(r.route.asOf)html+='<p>Расписание Туту от '+new Date(r.route.asOf).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК. Перед выходом проверь рейс.</p>'
- html+=item(out[0],station+' вокзал → '+name,'Электричка № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,railLabel(r.outUrl)))
+ html+=trainWarning(r.route)+item(out[0],stationLabel(r.route)+' → '+name,'Поезд № '+esc(out[2])+' · прибытие '+time(out[1])+' '+link(r.outUrl,railLabel(r.outUrl)))
  const items=[...ideas,...r.program].sort((a,b)=>a.at-b.at)
  for(const x of items){
  const e=r.sessions?.find(a=>a.url===x.link)
- html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||x.info||mapLink(r.city,x.note),x.link?'К продавцу':x.info?'График и условия входа':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
+ html+=item(x.at,x.note,timingInfo(x)+'До '+time(x.at+x.duration)+' · '+esc(x.tag||'Идея друзей')+' · '+link(x.link||x.info||(x.note.startsWith('Клинский краеведческий музей')?'https://klin-museum.ru/контакты/':mapLink(r.city,x.note)),x.link?'К продавцу':x.info?'График и условия входа':'Карта')+(e?'<br>'+status(e):x.link?' · наличие не подтверждено':''))
  }
  if(!items.length)html+='<p>Для занятия слишком мало времени. Можно увеличить длительность прогулки.</p>'
  html+=item(main[0]-returnBuffer(r),'Выход к станции',returnBuffer(r)+' мин с запасом')+item(main[0],'Обратно в Москву','№ '+esc(main[2])+' · прибытие '+time(main[1])+' '+link(r.route.url,railLabel(r.route.url)))
  html+=railCredit(r)
- html+=alt?item(alt[0],'Запасная электричка','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
+ html+=alt?item(alt[0],'Запасной поезд','№ '+esc(alt[2])+' · в Москве '+time(alt[1])):'<p>Запасного рейса в этом окне нет.</p>'
  if(r.gaps?.length||r.withdrawn?.length||r.program?.some(x=>x.replaced||x.info))html+=wishPanel(r)
  else if(r.missing?.length)html+='<p>Не вошло в автоподбор · '+esc(r.missing.join(', '))+'. Можно попросить другой вариант.</p>'
  if(r.missingFeeds)html+='<small>Часть источников афиши не ответила.</small>'

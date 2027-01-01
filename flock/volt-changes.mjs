@@ -7,7 +7,7 @@ import {active,midnight,title} from './volt-advice.mjs'
 
 export const clock=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+(m>=1440?' +'+Math.floor(m/1440):'')
 export const fail=msg=>{throw Object.assign(Error(msg),{public:true})}
-export const summary=p=>title(p)+' · '+clock(p.route.out[0])+' → '+clock(p.route.main[1])
+export const summary=p=>title(p)+(p.route.kind==='outside'?' · из Лобни, дорога до станции отдельно':p.route.kind==='rail'?' · '+p.route.station+' вокзал, проверьте билеты на поезд':'')+' · '+clock(p.route.out[0])+' → '+clock(p.route.main[1])
 const numeric=t=>+t.split(':')[0]*60+Number(t.split(':')[1])
 // Telegram only sees public catalogue entries and categories, never free-form stops.
 export function stops(p){

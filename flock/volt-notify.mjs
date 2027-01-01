@@ -222,7 +222,7 @@ export function telegramWatch({db,calendars,forecast,rail,moscow,arrange,underst
    const {route,program,day}=room.pin
    const elapsed=(now()-midnight(day))/minute
    for(const [dir,train,lead,where] of [
-    ['out',route.out,road+15,route.station+' вокзал'],
+    ['out',route.out,road+15,route.kind==='outside'?'станция '+route.station:route.station+' вокзал'],
     ['back',route.main,Math.max(30,(program.at(-1)?.backWalk??0)+10),route.local||title(room.pin).split(' · ')[0]]
    ]){
     if(!train?.[2]||elapsed<train[0]-lead||elapsed>=train[0])continue
