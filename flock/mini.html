@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#fffefb">
   <title>Стая · Вольт, ИИ-агент для поездок</title>
-  <link rel="stylesheet" href="mini.css">
-  <script defer src="mini.js"></script>
+  <link rel="stylesheet" href="mini.css?v=poster2">
+  <script defer src="mini.js?v=poster2"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -18,45 +18,47 @@
   <main>
     <header>
       <strong>стая</strong>
-      <span>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <rect x="5" y="3" width="14" height="15" rx="4"/>
-          <path d="M5 11h14M12 3v8M8 18l-3 3m11-3 3 3M9 14.5h.1m5.9 0h.1M7 21h10"/>
-        </svg>
-        Из Москвы на день
-      </span>
+      <a class="write" href="./?ask=1" aria-label="Написать Вольту на сайте">Написать Вольту <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </header>
+    <p id="status" role="status" hidden></p>
+    <section id="planner" hidden aria-label="Планирование поездки"></section>
+    <section id="route" hidden>
+      <button type="button" id="back">Мои поездки</button>
+      <div class="stephead routeTitle"><h1>План <span>поездки</span></h1><div class="wolf" aria-hidden="true"></div></div>
+      <div class="ticket">
+        <div id="when"></div>
+        <h2 id="where"></h2>
+        <div class="times" id="times"></div>
+        <p id="fare"></p>
+      </div>
+      <div class="headrow"><h2>Программа дня</h2><span>мск</span></div>
+      <ol id="stops"></ol>
+      <a class="main" id="edit" href="./">Карта и правки</a>
+    </section>
+    <div id="home">
     <section class="intro">
       <div class="agent">
         <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M10 3C9 10 8 11 2 12c6 1 7 2 8 9 1-7 2-8 8-9-6-1-7-2-8-9Z"/>
-          <path d="M19 2v6m-3-3h6" stroke="#ff631f" stroke-width="2.5"/>
+          <path fill="currentColor" stroke="none" d="M10 2c1.3 7.8 2 9.3 9 11-7 .9-8.1 2.9-9 10-1.2-7.2-2.7-9.2-9-10C8 11.2 8.8 9.2 10 2Z"/>
+          <path d="M19 2v6m-3-3h6"/>
         </svg>
-        Я Вольт, ИИ-агент
+        Вольт · ИИ-агент
       </div>
-      <h1>Соберём<br><span>друзей?</span></h1>
-      <p>Спрошу в чате, кто когда свободен и что любит. Подберу маршруты для всех, а вы выберете один голосованием.</p>
+      <h1>Куда <span>рванём?</span></h1>
+      <p>Сверю планы друзей и подберу маршрут на электричке из Москвы.</p>
     </section>
-    <a class="main" href="https://t.me/StayaVoltTripBot?startgroup=trip" target="_blank" rel="noopener noreferrer">
-      Создать поездку в чате
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 20 4M6 4h14v14"/></svg>
-    </a>
-    <a href="./?ask=1">
-      Написать Вольту на сайте
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h20M14 4l8 8-8 8"/></svg>
-    </a>
-
+    <button class="cta" id="newTrip" type="button">Создать поездку</button>
+    <a id="openBot" hidden class="main" href="https://t.me/StayaVoltTripBot">Открыть в Telegram</a>
     <section id="trips" hidden>
       <h2>Мои поездки</h2>
       <div id="list"></div>
     </section>
-    <p id="status" role="status" hidden></p>
-
-    <section class="commands">
-      <h2>Команды Вольта</h2>
-      <p>Нажми, чтобы скопировать. Вставь в чат и замени время или город на свои.</p>
+    <a class="secondary" href="https://t.me/StayaVoltTripBot?startgroup=trip" target="_blank" rel="noopener noreferrer">Опрос в групповом чате</a>
+    <details class="commands">
+      <summary>Команды Вольта</summary>
+      <p>Нажми на команду, чтобы скопировать её. Вставь в чат и укажи своё время или город.</p>
       <button type="button" data-copy="/trip">
-        <span>Начать опрос в группе<b>/trip</b></span>
+        <span>Начать в личке или группе<b>/trip</b></span>
         <svg role="img" aria-label="Скопировать"><use href="#copy"/></svg>
       </button>
       <button type="button" data-copy="/time 09:15 20:40">
@@ -71,7 +73,9 @@
         <span>Изменить готовый план<b>/ask А если выехать после 10:00?</b></span>
         <svg role="img" aria-label="Скопировать"><use href="#copy"/></svg>
       </button>
-    </section>
+    </details>
+    </div>
+    <div id="busy" role="status" hidden><div class="wolf"></div><b id="progress"></b><i></i></div>
     <div id="toast" role="status" hidden></div>
   </main>
 </body>
