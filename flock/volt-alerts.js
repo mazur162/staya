@@ -136,7 +136,7 @@
   const warning={calendar:'Не все календари ответили.',weather:'Пока нет прогноза на прогулку.',telegram:'Есть задержка доставки.',retry:'Повторю проверку позже.'}[a.issue]
   const checked=a.checked?new Date(a.checked).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})+' мск':''
   get('voltHint').textContent=!a.ready?'Проверки на паузе. Сохрани новый маршрут.':a.subscribed?
-   [warning||'Сверяю погоду и время каждые 30 минут.',count,checked&&'Последняя проверка в '+checked].filter(Boolean).join(' '):
+   [warning||'Сверяю погоду и время каждые 30 минут.','После согласия всех напомню о выходе туда и обратно. До вокзала 30 мин + 15 на посадку. Изменить в боте — /road 40.',count,checked&&'Последняя проверка в '+checked].filter(Boolean).join(' '):
    'Если помешают осадки или изменятся планы друзей, предложу другой маршрут или дату.'
   connect.hidden=!!expires
   connect.textContent=a.subscribed?'Отключить':'Подключить Telegram'
