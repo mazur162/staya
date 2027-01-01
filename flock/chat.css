@@ -1,0 +1,128 @@
+:root{--ink:#171a1c;--muted:#62656a;--hair:#e1e3e6;--tone:#fff;--subtle:#f5f6f7}
+body{font:540 16px/1.5 M,Arial,sans-serif}
+nav .brand{gap:7px;font:780 31px/1 M;letter-spacing:-.075em}
+nav .brand .wolfmark{width:39px;height:39px}
+main>nav .tabs{padding:5px 6px;gap:1px;background:#f6f6f6;border-radius:40px}
+nav .tabs button[data-jump]{min-height:37px;padding:0 19px;border-radius:24px;font:620 14px/1.3 M}
+nav .tabs button[data-jump][aria-current]{background:white;color:var(--ink);box-shadow:0 1px 5px #171c2520}
+nav #share{border-radius:30px;background:transparent;border:1px solid #dedee1;color:var(--ink);font:670 14px M}
+nav #share:hover{background:#f5f6f6}
+.stage{width:min(100%,735px);margin:0 auto;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:clamp(30px,5.5svh,70px) 0 clamp(50px,10svh,140px)}
+.stage header{display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;gap:14px}
+.stage header .portrait{display:block;width:110px;height:110px;background:url(faces.webp) left top/300% 300% no-repeat}
+.stage .heroText small{display:flex;justify-content:center;font:680 15px M;gap:8px;letter-spacing:-.024em;color:#ae3d0f}
+.stage .heroText small i{background:var(--accent);width:4px;height:4px;border-radius:50%}
+.stage .heroText h1{font:730 clamp(48px,5.24vw,74px)/1.12 M;letter-spacing:-.068em;margin:12px 0}
+.stage .heroText p{color:var(--muted);font:530 17px/1.45 M,sans-serif;letter-spacing:-.022em;max-width:505px;text-wrap:balance}
+#assistant{margin:clamp(24px,3.7svh,37px) 0 0}
+#assistant .compose{border:1px solid #dddfe3;border-radius:29px;padding:23px 16px 15px 19px;box-shadow:0 10px 42px #141f310b,0 2px 5px #141f310a;transition:border-color .2s,box-shadow .2s}
+#assistant .compose:focus-within{border-color:#ffa578;box-shadow:0 10px 32px #f66a1514,0 0 0 3px #ff631f12}
+#assistant #question{padding:1px 9px;font:530 18px/1.45 M;letter-spacing:-.021em;min-height:70px;margin-bottom:16px}
+#assistant #question::placeholder{color:#74777b}
+.controls{display:flex;gap:8px;justify-content:space-between;align-items:center}
+#tripFields{display:flex;flex-wrap:wrap;gap:9px;min-width:0}
+#tripFields label{border-radius:100px;min-height:41px;gap:7px;padding:0 13px;background:var(--subtle);font:650 14px M}
+#tripFields label:hover{background:#eceded}
+#tripFields .fieldName{font-size:0;gap:0}
+#tripFields .fieldName .fieldIcon{width:17px;height:17px;color:var(--muted)}
+#tripFields .chev{width:15px;height:15px;color:var(--muted);margin:0 -4px}
+#tripFields #chooseCity{max-width:225px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#assistant .controls #sendQ{flex:none;padding:0;background:var(--accent);color:#181818;width:49px;height:49px;min-height:49px;border-radius:50%;display:flex;justify-content:center;align-items:center}
+#sendQ span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#assistant .controls #sendQ .arrow{transform:rotate(-90deg);stroke-width:2.15;width:24px;height:24px}
+#assistant .controls #sendQ:hover{background:#ff793c}
+#assistant .controls #sendQ:hover .arrow{transform:translateY(-2px) rotate(-90deg)}
+#assistant .tripOptions{margin:7px 12px 0;justify-content:flex-start;gap:0 15px}
+.tripOptions>details>summary{gap:7px;padding:0 6px;min-height:44px;color:var(--muted);font:615 14px M;border-radius:15px}
+.tripOptions>details>summary:hover{color:var(--ink)}
+.tripOptions>details>summary .fieldIcon{width:17px;height:17px}
+.tripOptions>details>summary .chev{width:15px;height:15px;margin-left:-2px}
+.tripOptions #timePanel>summary .timeName{display:none}
+#assistant .ideas{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;margin:31px 0 0;gap:10px}
+#assistant .ideas button{background:none;border:1px solid #e4e4e4;border-radius:25px;display:flex;align-items:center;gap:7px;min-height:44px;font:630 14px M;color:#46494e;padding:0 16px}
+#assistant .ideas .ic{width:18px;height:18px;stroke-width:1.7;color:#ba420c}
+#assistant .ideas button:hover{background:#fff5ef;border-color:#ffceb6;color:#17191e}
+body.sharedTrip .ideas,.stage:has(#conversation:not(:empty)) .ideas,.guest #assistant .compose{display:none!important}
+body.sharedTrip .stage,.stage:has(#conversation:not(:empty)){justify-content:flex-start;padding:26px 0}
+.stage:has(#conversation:not(:empty)) .heroText h1,.stage:has(#conversation:not(:empty)) .heroText p{display:none}
+.stage:has(#conversation:not(:empty)) header,.sharedTrip .stage header{flex-flow:row;align-self:flex-start;gap:12px}
+.stage:has(#conversation:not(:empty)) header .portrait,.sharedTrip header .portrait{width:56px;height:56px;flex:none}
+.sharedTrip .stage .heroText{text-align:left}
+.sharedTrip .stage header .heroText h1{font-size:clamp(25px,4vw,43px);overflow-wrap:anywhere}
+.sharedTrip .stage header small{justify-content:flex-start}
+@media(min-width:851px) and (max-width:990px){
+ nav .tabs button[data-jump]{padding:0 13px}
+}
+@media(max-width:850px){
+ body main{min-height:100svh;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ main>nav{padding:16px 0 0;display:flex;justify-content:space-between;z-index:9;position:static}
+ main>nav .tabs{position:fixed;bottom:0;left:0;right:0;top:auto;width:100%;z-index:8;border-top:1px solid #eeeef0;background:white;padding:9px 3vw max(9px,env(safe-area-inset-bottom));border-radius:0}
+ nav .tabs button[data-jump]{display:flex;flex:1;min-height:51px;padding:0;flex-direction:column;gap:4px;font:615 12px M}
+ nav .tabs button[data-jump] .ic{width:22px;height:22px;display:block;stroke-width:1.7}
+ nav .tabs button[data-jump][aria-current]{color:#b33e0a;background:transparent;box-shadow:none}
+ nav .tabs button[data-jump][aria-current] .ic{color:var(--accent);stroke-width:2.25}
+ nav .brand{font-size:28px}
+ nav .brand .wolfmark{width:35px;height:35px}
+ main>footer{padding-bottom:0}
+ .stage{padding:45px 0}
+}
+@media(max-width:570px){
+ .stage{padding:clamp(22px,4svh,54px) 0 13px}
+ .stage header{gap:9px}
+ .stage header .portrait{width:88px;height:88px}
+ .stage .heroText h1{font-size:clamp(37px,11.1vw,55px);letter-spacing:-.062em;margin:9px 0 12px}
+ .stage .heroText small{font-size:14px}
+ .stage .heroText p{font-size:15px;line-height:1.45;max-width:390px}
+ #assistant{margin-top:24px}
+ #assistant .compose{border-radius:23px;padding:17px 11px 11px}
+ #assistant #question{font-size:16px;padding:0 6px;min-height:70px;margin-bottom:10px}
+ #tripFields{gap:5px;flex-wrap:nowrap}
+ #tripFields label{min-height:39px;font-size:13px;gap:5px;padding:0 9px}
+ #tripFields .fieldName .fieldIcon{width:16px;height:16px}
+ #tripFields #chooseCity{max-width:min(35vw,168px)}
+ #tripFields .chev{display:none}
+ #assistant .controls #sendQ{min-height:43px;width:43px;height:43px}
+ #assistant .controls #sendQ .arrow{width:21px;height:21px}
+ #assistant .tripOptions{margin:7px 0 0;justify-content:center;gap:0 17px}
+ .tripOptions>details>summary{font-size:13px;gap:6px}
+ #assistant .ideas{margin-top:21px;gap:7px}
+ #assistant .ideas button{font-size:12px;padding:0 8px;gap:5px;min-height:40px}
+ #assistant .ideas .ic{width:15px;height:15px}
+ main>footer{margin:0 auto 5px;padding-top:3px;gap:0 17px}
+ main>footer .variants{display:none}
+}
+@media(max-width:399px){
+ #assistant .ideas button{font-size:12px;padding:0 7px}
+ #tripFields #chooseCity{max-width:31vw}
+}
+@media(max-width:375px){
+ #assistant .ideas button{padding:0 8px}
+ #assistant .ideas .ic{display:none}
+ #tripFields label{padding:0 8px;font-size:12.4px}
+ #tripFields #chooseCity{max-width:29vw}
+ #tripFields .cityOption .fieldName{display:none}
+}
+@media(max-height:725px){
+ .stage{padding-block:21px}
+ .stage header .portrait{width:73px;height:73px}
+ #assistant .ideas{margin-top:14px}
+}
+nav .tabs button[data-jump][aria-current]:after{display:none}
+.stage{padding-block:clamp(26px,4svh,64px) clamp(28px,6svh,80px)}
+@media(max-width:570px){.stage{padding-block:20px 12px}}
+@media(max-width:370px){
+ #assistant .ideas{gap:6px}
+ #assistant .ideas button{font-size:11.6px;padding:0 7px}
+}
+
+nav .brand{transform:skewX(-8deg)}
+nav .brand .markGrid{display:block;width:24px;height:18px;background:conic-gradient(#ff631f 25%,transparent 25% 50%,#ff631f 50% 75%,transparent 75%) 0 0/12px 12px}
+.stage header .portrait{position:relative}
+.stage .portrait .swoosh{transform:rotate(-36deg) scaleX(-1);width:27%;left:90%;top:12%;color:var(--accent)}
+.stage header #tryExample{padding:3px 11px;min-height:32px;color:#9e360a;border-radius:20px;background:#fff1e9;font-size:14px}
+.stage header #tryExample:hover{background:#ffe5d6}
+@media(max-width:375px){
+ #tripFields #chooseCity{max-width:34vw}
+ #assistant .controls{gap:4px}
+ #tripFields label{padding-inline:6px;font-size:12px}
+}

@@ -83,7 +83,10 @@ test('Пересечение времени обязательно, голос �
 })
 test('Стартовое меню и кнопка Mini App только в личном чате',async()=>{
  const f=setup();await f.say(11,'/start',{type:'private',id:11})
- assert.match(f.log.at(-1).reply_markup.inline_keyboard[0][0].web_app.url,/mini.html/)
+ const greeting=f.log.at(-1)
+ assert.match(greeting.text,/Вольт, ИИ-агент/)
+ assert.match(greeting.reply_markup.inline_keyboard[0][0].web_app.url,/mini.html/)
+ assert.equal(greeting.reply_markup.inline_keyboard[1][0].callback_data,'home:solo')
 })
 test('Mini App принимает только свежие данные, подписанные Telegram',()=>{
  const now=1800000000000

@@ -14,7 +14,7 @@ function tripClock(day,minutes){
  return clock+' ('+date(d.toISOString().slice(0,10)).slice(0,5)+')'
 }
 function invitationInfo(){
- const header=document.querySelector('main>header')
+ const header=document.querySelector('main>header, .stage>header')
  if(!header||!document.body.classList.contains('guest'))return
  const city=room.pin?.city??room.destination
  const label=cities[city]||'Город выбираем вместе'
@@ -75,13 +75,13 @@ function agreementPanel(){
  status.hidden=true
  const open=$('reviewPlan')
  open.hidden=true
- document.querySelector('[data-jump="result"]').textContent='План'
+ document.querySelector('[data-jump="result"] span').textContent='План'
  if(!mine||!room.pin||room.people.length<2)return
  open.hidden=false
  open.onclick=()=>{track('review_open');route=null;show();jump('result')}
  if(room.alerts?.ballot){
   const b=room.alerts.ballot
-  document.querySelector('[data-jump="result"]').textContent='План · '+b.yes+'/'+b.total
+  document.querySelector('[data-jump="result"] span').textContent='План · '+b.yes+'/'+b.total
   open.textContent=b.complete?'Все за · открыть новый вариант →':'Голосование · посмотреть новый вариант →'
   return
  }
@@ -94,7 +94,7 @@ function agreementPanel(){
  const complete=agreed.length===room.people.length
  const progress=agreed.length+' из '+room.people.length
  open.textContent=complete?'Все согласны · открыть план →':mine.confirmed?'Твой ответ принят · '+progress+' →':'Проверь и подтверди план →'
- document.querySelector('[data-jump="result"]').textContent=complete?'План ✓':'План · '+agreed.length+'/'+room.people.length
+ document.querySelector('[data-jump="result"] span').textContent=complete?'План ✓':'План · '+agreed.length+'/'+room.people.length
  if(route)return
  const pin=room.pin
  const stops=[...(pin.snapshot||room.ideas).filter(x=>x.city===pin.city),...pin.program].sort((a,b)=>a.at-b.at)

@@ -121,6 +121,12 @@ const waterfront=new Map([[3,2],[2,4],[17,2],[11,2],[8,2],[15,4],[0,2],[9,4],[16
 const coordinates=[[56.31,38.13],[55.1,38.76],[56.86,35.91],[56.74,37.17],[56.39,38.72],[56.13,40.41],[56.04,35.96],[56.34,37.52],[55.73,36.86],[55.91,36.86],[54.51,36.26],[56.87,37.35],[56.33,36.73],[55.51,36.03],[54.92,37.41],[54.19,37.62],[56.29,37.48],[56.18,36.98]]
 import {forecastAt,adapt,googleClientId} from './sky.mjs'
 import {commonTime,validSlots} from './availability.mjs'
+for(const [type,names] of Object.entries({
+ 'text/css':['ui.css','common.css','poster.css','chat.css','board.css'],
+ 'text/javascript':['ui.js'],
+ 'font/woff2':['sofia-en.woff2','sofia-ru.woff2','golos-en.woff2','golos-ru.woff2'],
+ 'text/plain':['golos-LICENSE','sofia-LICENSE']
+}))for(const name of names)files['/go/'+name]=[name,type]
 for(const file of ['volt-alerts.js','volt-alerts.css','calendar-done.js','calendar-reader.mjs','ical.min.mjs','together.js','together.css','ical-LICENSE'])files['/go/'+file]=[file,file.endsWith('css')?'text/css':file.endsWith('LICENSE')?'text/plain':'text/javascript']
 const forecast=(i,day)=>forecastAt(coordinates[i],day)
 const cache=new Map(),rates=new Map()
@@ -202,6 +208,13 @@ const server=createServer(async(req,res)=>{
  if(req.url==='/internal-flock')return send(stats())
  if(req.url==='/go')return res.writeHead(302,{Location:'/go/'}).end()
  if(req.url.startsWith('/go/?calendarReturn='))return calendars.callback(req,res,new URL(req.url,'https://localhost').searchParams.get('calendarReturn'))
+ if(req.url.startsWith('/go/?')){
+  const variant=new URL(req.url,'http://localhost').searchParams.get('v')
+  if(variant==='2'||variant==='3'){
+   res.setHeader('Content-Type','text/html; charset=utf-8')
+   return res.end(read('page'+variant+'.html'))
+  }
+ }
  const file=files[req.url.split("?")[0]]
  if(Array.isArray(file)){res.setHeader('Content-Type',file[1]);return res.end(read(file[0]))}
  if(req.url==='/go/session'&&req.method==='POST'&&req.headers['content-type']==='application/json'){

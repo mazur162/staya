@@ -16,8 +16,8 @@ const row=(text,url)=>[{text,url}]
 const minutes=(h,m)=>Number(h)*60+Number(m)
 const error=e=>e.public?e.message:'Не удалось проверить поезда. Попробуйте ещё раз.'
 const privateHome=()=>[
- [{text:'Открыть «Стаю»',web_app:{url:mini}}],
- [btn('Подобрать маршрут здесь','home:solo')],
+ [{text:'⚡ Открыть «Стаю»',web_app:{url:mini}}],
+ [btn('Собрать маршрут в чате','home:solo')],
  row('Спланировать с друзьями','https://t.me/'+bot+'?startgroup=trip'),
  [btn('Мои поездки','home:list'),btn('Как спросить','home:guide')]
 ]
@@ -132,7 +132,7 @@ export function groupStart(deps){
   if(!/^\d{4}-\d\d-\d\d$/.test(day)||!Number.isFinite(Date.parse(day))||shiftDay(day,0)!==day||day<=today||day>shiftDay(today,29))fail('Выбери дату от завтра до 29 дней вперёд.')
   s.day=day;s.people=[];s.code=code()
  }
- const welcome=chat=>send(chat,'Я Вольт 🐺  Куда съездим на день из Москвы?\n\nМогу подобрать электрички и места прямо здесь. Или выбери чат друзей, и я спрошу, когда все свободны и куда хотят поехать.',privateHome())
+ const welcome=chat=>send(chat,'Я Вольт, ИИ-агент «Стаи» 🐺\n\nКуда рванём из Москвы на день? Напиши, чем хочется заняться и во сколько нужно быть дома. Подберу места и электрички туда и обратно.\n\nЕдете компанией? Добавь меня в чат, и я спрошу у друзей, когда они свободны и куда хотят поехать.',privateHome())
  async function message(m){
   const shared=['supergroup','group'].includes(m.chat.type)
   const user=String(m.from.id),chat=String(m.chat.id)
