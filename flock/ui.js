@@ -3,9 +3,10 @@
  const field=document.getElementById('day'),dayMs=86400000
  const form=document.getElementById('chat'),submit=document.getElementById('sendQ')
  const txt=document.getElementById('question')
- const root=document.documentElement,week=document.querySelector('.week')
+ const week=document.querySelector('.week')
  const tag=document.querySelector('.dateDisplay')
  const dayName=new Intl.DateTimeFormat('ru-RU',{weekday:'short',timeZone:'UTC'})
+ const shortDate=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'})
  const format=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})
  const month=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'})
  const ymd=t=>new Date(t).toISOString().slice(0,10)
@@ -16,7 +17,9 @@
   const t=Date.parse(savedDay)
   if(!Number.isFinite(t))return
   const formatted=format.format(t)
-  tag.textContent=week?month.format(t).replace(/\s*г\.$/,''):formatted+(root.classList.contains('skin-chat')?'':', '+dayName.format(t))
+  tag.textContent=week?month.format(t).replace(/\s*г\.$/,''):formatted
+  tag.dataset.short=shortDate.format(t)
+  tag.parentElement.title=formatted+', '+dayName.format(t)
   if(!week)return
   const start=Date.parse(field.min)||t,end=Date.parse(field.max)||t+6*dayMs
   if(!lastWeek||t<lastWeek||t>=lastWeek+7*dayMs){
@@ -45,6 +48,10 @@
  field.addEventListener('change',showDate)
  field.addEventListener('input',showDate)
  showDate()
+ if(!location.hash && new URLSearchParams(location.search).get('ask')==='1'){
+  txt.focus({preventScroll:true})
+  if(txt.getBoundingClientRect().bottom>innerHeight)txt.scrollIntoView({block:'center'})
+ }
  txt.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!e.repeat){e.preventDefault();if(!submit.disabled)form.requestSubmit()}})
  txt.addEventListener('input',()=>{txt.style.height='auto';txt.style.height=Math.min(180,txt.scrollHeight+2)+'px'})
  const drawSubmit=()=>{

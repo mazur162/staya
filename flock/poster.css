@@ -1,252 +1,162 @@
-:root{--tone:#fffdf8;--ink:#171714;--muted:#555550;--hair:#deddd6}
-body[data-section=assistant]{background:var(--tone)}
+:root{--tone:#fffefb;--ink:#171714;--muted:#575752;--hair:#deddd6}
 main>nav .brand{font-weight:700;letter-spacing:-.065em;color:var(--ink);transform:skewX(-11deg);gap:9px}
-.markGrid{width:34px;height:26px;background:conic-gradient(#161617 25%,transparent 25% 50%,#161617 50% 75%,transparent 75%) 0 0/17px 17px;display:inline-block;transform:translateY(2px)}
+.markGrid{width:34px;height:26px;background:conic-gradient(var(--accent) 25%,transparent 25% 50%,var(--accent) 50% 75%,transparent 75%) 0 0/17px 17px;display:inline-block;transform:translateY(2px)}
 nav #share{border:1.5px solid var(--ink);border-radius:7px;color:var(--ink);background:none}
 nav #share:hover{background:var(--ink);color:white}
-main>nav .tabs{gap:22px}
+main>nav .tabs{gap:clamp(16px,2vw,34px)}
 nav .tabs button[data-jump]{font-weight:550;font-size:15px;color:var(--ink)}
 nav .tabs button[data-jump][aria-current]{font-weight:750}
 nav .tabs button[data-jump][aria-current]:after{position:absolute;content:'';inset:auto 0 4px;background:currentColor;height:2px}
-.stage{display:grid;align-items:center;grid-template-columns:47.7% 1fr;column-gap:7vw;padding:4vh 0 7vh}
-.stage header{padding:20px 0 0;max-width:100%}
+
+/* Poster and original Volt illustration */
+.stage{display:grid;align-items:center;grid-template-columns:49% minmax(0,1fr);column-gap:6vw;padding:3vh 0 6vh}
+.stage header{padding:0 0 min(10vw,138px);max-width:100%}
 .stage .heroText{display:flex;flex-direction:column}
 .stage header small{font-size:15px;gap:8px;line-height:1.3;font-weight:630;margin-bottom:24px}
-.stage header h1{font:900 clamp(108px,11.25vw,186px)/.79 Cond,sans-serif;letter-spacing:-.022em;text-transform:uppercase;margin-left:-.028em;position:relative}
-.stage header p{margin-top:32px;color:var(--ink);font:490 clamp(16px,1.25vw,21px)/1.4 Golos;max-width:61%;letter-spacing:-.024em;text-wrap:pretty}
-.stage header .voltButton:is(button,:hover,:active){width:44%;max-width:290px;position:absolute;bottom:-22%;right:-5%;transform:rotate(-6deg);padding:0;background:none}
-.stage header .voltTools{right:0;bottom:-23%;position:absolute}
-.stage header .voltTools #motionSwitch{background:transparent;border-color:#17171452;color:#171714;min-width:34px;min-height:34px;font-size:12px}
-.stage header .voltTools #motionSwitch:hover{background:#ffffff50}
+.stage header #tryExample{background:var(--ink);color:#fff;padding:6px 12px 6px 10px;transform:rotate(-2deg);font-weight:570}
+.stage header #tryExample .ic{color:var(--accent)}
+.stage header #tryExample:hover{background:#343431}
+.stage header h1{font:900 min(11.4vw,182px)/.94 Cond,sans-serif;letter-spacing:-.022em;text-transform:uppercase;position:relative}
+.stage header h1 span{color:#f3510b}
+body:not(.sharedTrip) .stage header h1{width:max-content;transform:skew(-6deg);margin-left:.035em}
+.stage header p{margin-top:24px;color:var(--ink);font:490 clamp(16px,1.25vw,21px)/1.4 Golos;max-width:56%;letter-spacing:-.024em;text-wrap:pretty}
+.stage header .voltButton:is(button,:hover,:active){width:41%;max-width:285px;position:absolute;bottom:-5%;right:-4%;transform:none;padding:0;background:none}
+.stage .voltButton .swoosh{width:19%;left:-7%;bottom:29%;transform:rotate(-3deg)}
+.stage header .voltTools{right:-4%;bottom:-5%;position:absolute}
+.stage header .voltTools #motionSwitch{background:#fff;border-color:var(--hair);color:var(--ink);min-width:34px;min-height:34px;font-size:12px}
+.stage header .voltTools #motionSwitch:hover{background:#fff1e7}
+
+/* Primary request and inline trip controls */
+#assistant{width:100%;max-width:610px;margin:auto;min-width:0}
+.voltRequest .promptTitle{display:block;color:var(--ink);font:720 clamp(27px,2.4vw,39px)/1.12 Golos;letter-spacing:-.044em;margin:0 0 18px;cursor:text}
+.voltRequest .compose{background:#fff;border:1.6px solid var(--ink);border-radius:16px;padding:20px 15px 15px;box-shadow:0 3px var(--ink);transition:box-shadow .17s}
+.voltRequest .compose:focus-within{box-shadow:0 3px var(--accent),0 0 0 1px var(--accent);border-color:var(--accent)}
+#assistant #question{padding:0 6px 10px;font:450 clamp(18px,1.45vw,22px)/1.38 Golos;min-height:112px;letter-spacing:-.019em}
+#assistant #question::placeholder{color:#6f6e69}
+.voltRequest .controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+#tripFields{min-width:0;flex:1;gap:8px}
+#tripFields label{border-radius:8px;min-height:44px;padding:0 12px;background:#f5f4f0;gap:7px;font:550 14px/1.3 Golos}
+#tripFields label:hover{background:#efede7}
+#tripFields .travelDay{flex:none}
+#tripFields .fieldName{font-size:0;gap:0}
+#tripFields .fieldIcon{width:17px;height:17px}
+#tripFields .chev{width:13px;height:13px}
+#tripFields #chooseCity{white-space:normal;overflow-wrap:anywhere;max-width:220px}
+#assistant #sendQ{justify-content:center;flex:none;min-height:54px;width:54px;height:54px;padding:0;border-radius:10px;color:#151512}
+#assistant #sendQ span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#assistant #sendQ .arrow{width:29px;height:29px;stroke-width:2.1;transform:rotate(-90deg)}
+#assistant #sendQ:enabled:hover{background:#ff7b40}
+#assistant #sendQ:enabled:hover .arrow{transform:translateY(-2px) rotate(-90deg)}
+#assistant .tripOptions{margin:15px 0 0;justify-content:flex-start;gap:0 23px}
+.tripOptions>details>summary{font:520 15px/1.25 Golos;gap:8px;min-height:46px;color:var(--ink)}
+.tripOptions>details>summary:hover{color:#ac3905}
+.tripOptions>details>summary .chev{width:15px;height:15px}
+.tripOptions #timePanel>summary .timeName{display:none}
+.tripOptions #priceText,.tripOptions #timeRange{font-weight:540}
+.tripOptions details[open] .vbGrid{margin-top:8px}
+#assistant .ideas{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:20px}
+#assistant .ideas button{display:inline-flex;gap:7px;align-items:center;min-height:41px;border:1px solid #d5d3cd;color:var(--ink);background:transparent;border-radius:8px;padding:0 12px;font:520 14px/1.22 Golos}
+#assistant .ideas .ic{width:18px;height:18px;color:#d64608}
+#assistant .ideas button:hover{border-color:var(--ink);background:#fff4eb}
+body.sharedTrip .ideas,.stage:has(#conversation:not(:empty)) .ideas,body.guest .voltRequest{display:none!important}
+body.guest #assistant .tripOptions{margin-top:0}
+body.guest .stage #timePanel>summary .timeName{display:inline}
+body.guest .stage #assistant .tripOptions :is(#timePanel,.voltBudget){width:100%}
 body.sharedTrip .stage header h1{font-size:clamp(58px,6vw,108px);overflow-wrap:anywhere;line-height:.94;max-width:80%}
 body.sharedTrip .stage .heroText{min-height:260px}
-#assistant{width:100%;max-width:610px;margin:auto}
-.formTitle{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:2px solid var(--ink);padding:0 0 21px}
-.formTitle h3{font:740 clamp(28px,2.5vw,42px)/1.1 Golos;letter-spacing:-.052em}
-#random{display:inline-flex;align-items:center;gap:6px;border:none;background:none;font:530 15px Golos;border-radius:6px;padding:0 2px;min-height:42px;color:#a43607}
-#random .ic{width:21px;height:21px;stroke-width:1.9}
-#random:hover{color:var(--ink)}
-#tripFields,.tripOptions{flex-direction:column}
-#tripFields label,.tripOptions>details>summary{display:grid;grid-template-columns:1fr auto 20px;gap:11px;font:510 17px/1.25 Golos;min-height:70px;border-bottom:1px solid #d2d1cb;width:100%;padding:14px 2px}
-#tripFields .fieldName,.tripOptions>details>summary{font-size:16px}
-#tripFields .fieldName{gap:12px}
-#tripFields #chooseCity,.dateDisplay,.tripOptions #timeRange,.tripOptions #priceText{font-size:17px;font-weight:630;text-align:right}
-#tripFields #chooseCity{max-width:16vw}
-#tripFields .fieldIcon,.tripOptions>details>summary .fieldIcon,#chat label .ic{width:21px;height:21px;stroke-width:1.8;color:var(--ink)}
-#assistant .tripOptions :is(#timePanel,.voltBudget){width:100%}
-.tripOptions>details>summary{grid-template-columns:21px 1fr auto 20px;gap:12px}
-.tripOptions>details>summary .chev{grid-column:4}
-#assistant .tripOptions #priceText:empty{display:block}
-#assistant .tripOptions #priceText:empty:after{content:'Без лимита'}
-#assistant .tripOptions .voltBudget:has(#priceText:not(:empty)) .priceName{display:inline}
-#assistant .tripOptions .voltBudget[open] .vbGrid{margin-top:15px}
-#assistant #chat>label:not(.sr){display:flex;gap:12px;align-items:center;font:510 16px/1.2 Golos;padding:20px 2px 12px}
-#assistant #question{display:block;padding:13px 14px;border:1px solid #d5d4cd;border-radius:9px;font-size:16px;background:white;line-height:1.36}
-#assistant #question:focus{border-color:var(--ink);outline:2px solid #ff631f62}
-#assistant #sendQ{min-height:66px;width:100%;padding:0 20px 0 23px;margin-top:20px;border-radius:9px;background:var(--accent);color:var(--ink);font-size:19px;font-weight:600;letter-spacing:-.015em}
-#assistant #sendQ .arrow{width:33px;height:33px;color:var(--ink);stroke-width:2.1}
-#assistant #sendQ:hover{background:#ff7c42}
-body[data-section=assistant] main>footer{justify-content:flex-start;margin-left:54.7%;width:45.3%;gap:4px 19px}
-body[data-section=assistant] main>footer .variants{order:4}
-body[data-section=assistant] main>footer details,body[data-section=assistant] main>footer .variants{font-size:12px}
-@media(min-width:851px){
- main>nav .tabs{margin-left:auto;margin-right:18px}
- body[data-section=assistant] main>nav .tabs{margin-left:0;position:absolute;left:54.7%;gap:1.7vw}
- body[data-section=assistant] main>nav .tabs button{font-size:clamp(13px,1.13vw,16px)}
- body[data-section=assistant] main>nav #share{padding:0 13px}
- body:has(#conversation:not(:empty)) .stage,body:has(#assistant details[open]) .stage{align-items:start}
- body[data-section=assistant] #recent{color:var(--ink)}
-}
-@media(min-width:851px) and (max-width:1160px){
- :root{--side:4vw}
- .stage{column-gap:6vw}
- .stage header h1{font-size:11vw}
- .stage header p{max-width:58%}
- #tripFields label,.tripOptions>details>summary{min-height:63px;font-size:15px}
- #tripFields .fieldName,#tripFields #chooseCity,.dateDisplay,.tripOptions #timeRange,.tripOptions #priceText{font-size:15px}
- body[data-section=assistant] main>nav .tabs{left:52.7%;gap:1.6vw}
- body[data-section=assistant] main>nav #share{padding:0 11px;font-size:13px}
- body[data-section=assistant] main>nav #share .ic{display:none}
- .stage header .voltButton:is(button,:hover,:active){bottom:-13%}
- .stage header .voltTools{bottom:-17%}
-}
-@media(max-width:850px){
- body[data-section=assistant]{background:var(--tone)}
- body[data-section=assistant] main{padding:0}
- main>nav{gap:4px 10px}
- body[data-section=assistant] main>nav{padding-inline:var(--side);background:var(--tone)}
- body[data-section=assistant] main>nav .tabs{padding:0 0 1px}
- main>nav .tabs{gap:6px}
- nav .brand .markGrid{width:28px;height:21px;background-size:14px 14px}
- nav .tabs button[data-jump]{font-size:14px;font-weight:520}
- nav .tabs button[data-jump][aria-current]:after{bottom:3px}
- .stage{display:block;padding:0}
- .stage header{padding:clamp(17px,4vw,35px) var(--side) 24px;background:var(--tone)}
- .stage .heroText{max-width:none}
- .stage header small{font-size:13px;margin-bottom:14px;gap:6px}
- .stage header small .ic{width:17px;height:17px}
- .stage header h1{font-size:clamp(61px,17.45vw,118px);line-height:.8;letter-spacing:-.018em}
- .stage header .voltButton:is(button,:hover,:active){right:1.5%;width:43%;max-width:245px;bottom:auto;top:5%;transform:rotate(-5deg)}
- .stage header .voltTools{position:absolute;right:3.1%;top:56%;bottom:auto}
- .stage header .voltTools #motionSwitch{min-height:30px;min-width:30px;font-size:10px}
- .stage header p{max-width:490px;font-size:clamp(14px,3.6vw,17px);line-height:1.32;text-wrap:pretty;margin-top:18px;font-weight:500;letter-spacing:-.018em}
- .stage header~#assistant{padding:9px var(--side) 0;max-width:640px;margin:auto}
- .formTitle{padding:0 0 3px;border-bottom:1.5px solid var(--ink)}
- .formTitle h3{font:720 22px/1.15 Golos;letter-spacing:-.046em}
- .formTitle #random{font-size:14px}
- #tripFields label,.tripOptions>details>summary{min-height:48px;gap:6px;padding:9px 0;font-size:14px}
- .tripOptions>details>summary{grid-template-columns:19px 1fr auto 16px;gap:7px}
- #tripFields label{grid-template-columns:1fr auto 16px;gap:7px}
- #tripFields .fieldName{font-size:14px;gap:7px}
- #tripFields .fieldIcon,.tripOptions>details>summary .fieldIcon,#chat label .ic{height:18px;width:18px}
- #tripFields #chooseCity,.dateDisplay,.tripOptions #timeRange,.tripOptions #priceText{font-size:14px}
- #tripFields #chooseCity{max-width:54vw}
- #assistant #chat>label:not(.sr){padding:13px 0 9px;gap:7px;font-size:14px}
- #assistant #question{padding:10px 11px;font-size:16px;line-height:1.27;height:46px}
- #assistant #sendQ{font-size:17px;margin-top:13px;min-height:53px;padding:0 16px}
- #assistant #sendQ .arrow{width:27px;height:27px}
- body[data-section=assistant] main>footer{justify-content:center;width:auto;margin:0 var(--side)}
- body.sharedTrip .stage .heroText{min-height:176px}
- body.sharedTrip .stage header h1{font-size:clamp(32px,10vw,66px);max-width:61%}
- #qa:not([hidden]),#recent:not([hidden]){background:var(--tone);width:100%;padding-left:var(--side)}
-}
-@media(max-width:365px){
- nav .tabs button[data-jump]{font-size:13px}
- .stage header h1{font-size:17.2vw}
- .stage header p{font-size:13px}
- #tripFields .fieldName,.tripOptions>details>summary,.tripOptions #timeRange,.tripOptions #priceText{font-size:13px}
-}
-@media(min-width:580px) and (max-width:850px){
- .stage header p{max-width:58%}
- .stage header .voltButton:is(button,:hover,:active){right:4%;width:37%;bottom:12%;top:auto}
- .stage header .voltTools{bottom:6%;top:auto}
- .stage header~#assistant{padding-block:16px;max-width:none}
- #tripFields label,.tripOptions>details>summary{min-height:56px}
-}
-@media(min-width:851px) and (max-height:790px){
- .stage{padding-block:18px 24px}
- .stage header .voltButton:is(button,:hover,:active){max-width:210px;bottom:-10%;right:-2%}
- .stage header .voltTools{bottom:-14%}
- .stage header h1{font-size:min(11vw,140px)}
- #tripFields label,.tripOptions>details>summary{min-height:58px}
- .formTitle{padding-bottom:12px}
-}
-.stage header h1{line-height:.91}
-.stage header .voltButton:is(button,:hover,:active){right:-1%;bottom:-24%;width:42%}
-.stage header .voltTools{right:0;bottom:-25%}
-@media(min-width:851px){
- .stage header p{margin-top:24px}
- .stage{padding:2vh 0 9vh}
- .stage header .voltButton:is(button,:hover,:active){transform:none;bottom:-24%}
- .stage header .voltTools{right:1%;bottom:-29%}
-}
-@media(max-width:850px){
- .stage header{overflow:hidden}
- .stage header .voltButton:is(button,:hover,:active){width:40%;right:1%;bottom:auto;top:8%;transform:none}
- .stage header .voltTools{top:56%;right:2%;bottom:auto}
- .stage header p{margin-top:15px;max-width:90%}
- .stage header h1{line-height:.91}
-}
-@media(min-width:554px) and (max-width:850px){
- .stage header p{max-width:58%}
- .stage header .voltTools{top:auto;bottom:3%}
-}
-:root{--tone:#fffefb}
-.stage header h1 span{color:#f3510b}
-.stage header h1{line-height:.94}
-.stage header .voltTools #motionSwitch{background:#fff;color:var(--ink);border-color:var(--hair)}
-.markGrid{background:conic-gradient(#ff631f 25%,transparent 25% 50%,#ff631f 50% 75%,transparent 75%) 0 0/17px 17px}
-.stage #assistant .tripOptions>details>summary,.stage #tripFields>label,.stage #assistant #chat>label{color:var(--ink)}
-#assistant #random{border:1.4px solid var(--ink);border-radius:6px;color:var(--ink);padding:0 11px;min-height:37px}
-#assistant #random:hover{background:#ffeee1}
-#assistant #sendQ{font-weight:700}
+body.sharedTrip .stage header .heroText small{transform:none;overflow-wrap:anywhere;max-width:63%}
+body.sharedTrip .stage header .heroText p{width:56%;max-width:56%}
 @media(min-width:851px){
  main>nav{border-bottom:1px solid var(--hair)}
- body[data-section=assistant] main>nav .tabs{top:auto;bottom:auto}
- .stage{padding-block:3vh 6vh;grid-template-columns:49% 1fr;column-gap:6vw}
- .stage header{padding:0 0 min(10vw,138px)}
- .stage header h1{font-size:min(11.4vw,182px)}
- .stage header .voltButton:is(button,:hover,:active){width:45%;bottom:-4%;right:-3%;max-width:285px}
- .stage header .voltTools{bottom:-4%;right:-3.3%}
- .stage header p{max-width:55%;line-height:1.4}
+ body[data-section=assistant] main>footer{justify-content:flex-start;margin-left:54.7%;width:45.3%;gap:4px 19px}
+ body:has(#conversation:not(:empty)) .stage,body:has(#assistant details[open]) .stage{align-items:start}
+ body[data-section=assistant] #recent{color:var(--ink)}
 }
 @media(min-width:851px) and (max-height:790px){
  .stage header{padding-bottom:100px}
  .stage header h1{font-size:min(10.6vw,140px)}
  .stage header .voltButton:is(button,:hover,:active){max-width:228px}
 }
-@media(max-width:850px){
- .markGrid{background-size:14px 14px}
- .stage header{padding-bottom:18px}
- .stage header .voltButton:is(button,:hover,:active){right:1.8%;width:39%;top:7%}
- .stage header .voltTools{right:2.6%;bottom:7%;top:auto}
- .stage header p{max-width:87%;margin-top:13px}
- .stage header h1{font-size:min(16.9vw,105px)}
- .formTitle h3{display:none}
- .formTitle{border-width:0;justify-content:flex-end;padding:0}
- #assistant #random{min-height:34px;font-size:13px;padding:0 10px}
- .stage header~#assistant{padding-top:0}
- .stage #tripFields{border-top:1.6px solid var(--ink)}
- .stage #tripFields .cityOption{padding-right:0}
- .stage #tripFields label,.tripOptions>details>summary{min-height:47px}
- .formTitle{position:absolute;right:var(--side);top:-1px;transform:translateY(-100%);display:none}
- body[data-section=assistant] main>nav .tabs{border-bottom:1px solid var(--hair)}
-}
-@media(max-width:575px){
- .stage header p{margin-top:14px;max-width:86%}
- .stage header .voltButton:is(button,:hover,:active){top:9%}
-}
-@media(min-width:576px) and (max-width:850px){
- .stage header .voltButton:is(button,:hover,:active){width:37%;top:7%}
- .stage header p{max-width:60%}
-}
-@media(max-width:850px) and (max-height:750px){
- .stage header small{display:none}
- .stage header h1{font-size:clamp(53px,min(16.6vw,9.8svh),76px);line-height:.95}
- .stage header{padding-block:13px}
- .stage header .voltButton:is(button,:hover,:active){width:min(37%,20svh);top:2%}
- .stage header p{margin-top:10px;font-size:13px;max-width:86%}
- .stage #tripFields>label,.stage #assistant .tripOptions>details>summary{min-height:43px;padding-block:10px}
- #assistant #chat>label:not(.sr){padding:11px 0 7px}
- #assistant #sendQ{margin-top:10px;min-height:48px}
-}
-
-.stage header small{display:flex}
-.stage header #tryExample{background:var(--ink);color:#fff;padding:6px 12px 6px 10px;transform:rotate(-2deg);font-weight:570}
-.stage header #tryExample .ic{color:var(--accent)}
-.stage header #tryExample:hover{background:#343431}
-body:not(.sharedTrip) .stage header h1{width:max-content;transform:skew(-6deg);margin-left:.035em}
-.stage .voltButton .swoosh{width:19%;left:-7%;bottom:29%;transform:rotate(-3deg)}
-@media(min-width:851px){
- .stage header .voltButton:is(button,:hover,:active){width:41%;right:-4%;bottom:-5%}
- .stage header p{max-width:56%}
- .stage header .voltTools{right:-4%;bottom:-5%}
+@media(min-width:851px) and (max-width:1160px){
+ :root{--side:4vw}
+ .stage header h1{font-size:11vw}
+ nav .tabs button[data-jump]{font-size:14px}
 }
 @media(max-width:850px){
+ body[data-section=assistant] main{padding:0}
+ main>nav{gap:4px 8px}
+ body[data-section=assistant] main>nav{padding-inline:var(--side);background:var(--tone)}
+ body[data-section=assistant] main>nav .tabs{padding:0 0 1px;border-bottom:1px solid var(--hair)}
+ main>nav .tabs{gap:6px}
+ nav .brand .markGrid{width:28px;height:21px;background-size:14px 14px}
+ nav .tabs button[data-jump]{font-size:14px;font-weight:520}
+ nav .tabs button[data-jump][aria-current]:after{bottom:3px}
+ .stage{display:block;padding:0}
+ .stage header{padding:clamp(17px,4vw,35px) var(--side) 20px;overflow:hidden}
+ .stage header small{font-size:13px;margin-bottom:12px}
  .stage header #tryExample{font-size:13px;min-height:32px;padding:5px 9px;gap:5px}
- .stage header .voltButton:is(button,:hover,:active){top:10%}
+ .stage header #tryExample .ic{width:17px;height:17px}
+ .stage header h1{font-size:min(16.9vw,105px);letter-spacing:-.018em}
+ .stage header .voltButton:is(button,:hover,:active){width:39%;max-width:245px;right:1.8%;bottom:auto;top:10%}
  .stage .voltButton .swoosh{left:-5%;bottom:28%;width:16%}
- .stage header .heroText small{margin-bottom:12px}
-}
-@media(max-width:850px) and (max-height:750px){
- .stage header .heroText small{margin-bottom:8px}
- .stage header .voltButton:is(button,:hover,:active){top:5%}
- .stage header #tryExample{min-height:30px}
-}
-@media(max-width:365px) and (max-height:660px){
- .stage header{padding-block:11px}
- .stage header h1{font-size:16vw}
- .stage header p{margin-top:8px}
- .stage header .voltButton:is(button,:hover,:active){width:36%}
-}
-
-/* Invitations have a longer heading than the home page. */
-body.sharedTrip .stage header .heroText small{transform:none;overflow-wrap:anywhere;max-width:63%}
-body.sharedTrip .stage header .heroText p{width:56%;max-width:56%}
-@media(max-width:850px){
+ .stage header .voltTools{right:2.6%;bottom:7%;top:auto}
+ .stage header .voltTools #motionSwitch{min-height:30px;min-width:30px;font-size:10px}
+ .stage header p{font-size:clamp(14px,3.6vw,17px);line-height:1.32;margin-top:14px;font-weight:500;letter-spacing:-.018em;max-width:86%}
+ .stage header~#assistant{padding:0 var(--side);max-width:none}
  body.sharedTrip .stage header .heroText{min-height:0}
  body.sharedTrip .stage header .heroText p{margin-top:12px}
  body.sharedTrip .stage header .voltButton:is(button,:hover,:active){width:min(33%,155px);top:12%;right:3%}
  body.sharedTrip .stage header .voltTools{bottom:5%}
  body.sharedTrip .stage header h1{font-size:clamp(29px,9vw,52px);line-height:1;max-width:61%}
+ #qa:not([hidden]),#recent:not([hidden]){background:var(--tone);width:100%;padding-left:var(--side)}
+}
+@media(min-width:576px) and (max-width:850px){
+ .stage header .voltButton:is(button,:hover,:active){width:37%;top:7%}
+ .stage header p{max-width:60%}
+ .stage header .voltTools{bottom:3%}
+}
+@media(max-width:850px) and (max-height:750px){
+ .stage header{padding-block:13px}
+ .stage header small{margin-bottom:8px}
+ .stage header #tryExample{min-height:30px}
+ .stage header h1{font-size:clamp(53px,min(16.6vw,9.8svh),76px);line-height:.95}
+ .stage header .voltButton:is(button,:hover,:active){width:min(37%,20svh);top:5%}
+ .stage header p{margin-top:10px;font-size:13px}
+}
+@media(max-width:540px),(min-width:851px) and (max-width:1120px){
+ .voltRequest .promptTitle{font-size:21px;margin-bottom:11px}
+ .voltRequest .compose{padding:16px 11px 11px;border-radius:13px}
+ #assistant #question{font-size:17px;min-height:86px;padding:0 4px 8px}
+ .voltRequest .controls{gap:8px;margin-top:4px}
+ #tripFields{gap:6px}
+ #tripFields label{font-size:13px;gap:5px;padding:0 9px;min-height:40px}
+ #tripFields .chev{display:none}
+ #tripFields .fieldIcon{width:16px;height:16px}
+ #assistant #sendQ{width:45px;min-height:45px;height:45px;border-radius:8px}
+ #assistant #sendQ .arrow{width:24px;height:24px}
+ #assistant .tripOptions{margin-top:10px;gap:0 18px}
+ .tripOptions>details>summary{font-size:14px;gap:6px}
+ .tripOptions>details>summary .fieldIcon{width:17px;height:17px}
+ #assistant .ideas{gap:7px;margin-top:12px}
+ #assistant .ideas button{font-size:13px;padding:0 8px;gap:5px}
+ #assistant .ideas .ic{width:16px;height:16px}
+}
+@media(max-width:379px){
+ nav .tabs button[data-jump]{font-size:13px}
+ .stage header p{font-size:13px}
+ #assistant #question{font-size:16px}
+ .voltRequest .controls,#tripFields{gap:5px}
+ #tripFields label{font-size:12px;padding:0 7px}
+ #tripFields .cityOption .fieldName{display:none}
+ #assistant .ideas{gap:5px}
+ #assistant .ideas button{font-size:12px;padding:0 7px}
+}
+@media(max-width:349px){
+ #assistant .ideas button[data-idea] .ic{display:none}
+ #assistant .tripOptions{gap:0 12px}
+ .tripOptions>details>summary{font-size:13px}
+}
+@media(max-width:379px){
+ #tripFields .travelDay .dateDisplay{font-size:0}
+ #tripFields .travelDay .dateDisplay:after{content:attr(data-short);font-size:12px}
 }
