@@ -464,7 +464,7 @@ function sync(v,init=false){
  $('qa').hidden=!v.qa
  const guest=!v.people.some(p=>p.mine)
  $('arrival').hidden=!guest;if(guest&&init)timePanel.open=true
- document.body.classList.toggle('guest',guest)
+ document.body.classList.toggle('guest',guest);document.body.classList.toggle('firstInvite',guest&&!v.pin)
  document.body.classList.add('sharedTrip')
  $('poll').hidden=guest
  if(guest)$('quickName').autocomplete='nickname'
@@ -967,7 +967,7 @@ $('chat').onsubmit=async e=>{
  if(oldTrip)oldTrip.hidden=true
  $('conversation').querySelectorAll('.thinking').forEach(el=>el.remove())
 
- bubble(question,'user')
+ const questionBubble=bubble(question,'user')
  const line=bubble('Подключаюсь…','thinking')
  line.setAttribute('role','status')
  line.setAttribute('aria-live','polite')
@@ -1045,6 +1045,28 @@ $('chat').onsubmit=async e=>{
    }
    card.append(btn);line.append(card)
   }
+ }
+ if(id&&/Друзья изменили план|Условия изменились во время поиска/.test(err.message)){
+  line.textContent='Ответы компании изменились. Обнови данные, чтобы Вольт учёл всех.'
+  const retry=document.createElement('button')
+  retry.textContent='Обновить и собрать маршрут'
+  retry.onclick=run(async()=>{
+   if($('sendQ').disabled)return
+   retry.disabled=true
+   try{
+    const latest=await api('read')
+    if(latest.id!==id||seq!==conversationId)return
+    const changed=latest.day!==context.day||latest.destination!==room.destination
+    sync(latest)
+    if(changed||seq!==conversationId){notice('Проверь новую дату и город перед подбором.');jump('assistant');return}
+    lastPreview=null;activeChoice=null
+    if(!$('question').value)$('question').value=question
+    questionBubble.remove();line.remove()
+    $('chat').requestSubmit()
+   }finally{retry.disabled=false}
+  })
+  line.append(retry)
+  return
  }
  const fix=document.createElement('button')
  fix.textContent='Изменить город или время'
@@ -1281,7 +1303,10 @@ function renderTrip(line,data,auto,undo){
  }catch(err){pin.disabled=false;throw err}
  })
  const tools=line.querySelector('.changeTools')
- line.append(pin,tools)
+ const times=document.createElement('p')
+ times.textContent='Из Москвы в '+time(out[0])+' · обратно в Москве в '+time(main[1])
+ line.querySelector('.tripInfo').before(times,pin)
+ line.append(tools)
  const redo=document.createElement('button')
  redo.textContent='Уточнить пожелания'
  redo.onclick=()=>{$('question').focus()}

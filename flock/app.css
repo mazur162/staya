@@ -1076,3 +1076,16 @@ body[data-section=result] main>#reviewPlan:not([hidden]){display:none!important}
 #approvalSummary p:last-child{font-weight:750}
 #rebuild{display:block;width:100%;margin-top:8px}
 body #plan .aiBox:has(details) {padding:8px 12px}
+
+/* Keep the invitation form within reach on short phones. */
+@media(max-width:540px) and (max-height:810px){
+ body.guest main>header{min-height:0;padding:8px 0}
+ body.guest main>header .voltHello{display:none}
+ body.guest main>header .voltButton{width:64px;height:64px}
+ body.guest #arrival{gap:6px;margin-top:4px}
+ body.guest #timePanel .timeInputs{gap:5px}
+ body.guest #bounds{margin:0}
+ body.guest #myCalendar{margin:4px 0}
+ body.firstInvite nav .tabs{display:none}
+ body.firstInvite nav:after{content:"Приглашение";font-size:14px;font-weight:650}
+}

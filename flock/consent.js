@@ -103,19 +103,21 @@ function agreementPanel(){
  status.classList.toggle('done',complete)
  $('decisionTitle').textContent=complete?'Все согласны':mine.confirmed?'Твой ответ принят':'Подходит поездка?'
  $('decisionCount').textContent=progress
- const waiting=room.people.filter(p=>!p.confirmed&&!p.mine).map(p=>p.name)
- $('pending').textContent=complete?'Если план изменится, подтвердите его заново.':waiting.length?'Ещё не ответили: '+waiting.join(', '):'Остался только твой ответ'
+ const waiting=room.people.filter(p=>!p.confirmed).map(p=>p.mine?'ты':p.name)
+ $('pending').textContent=complete?'Если план изменится, подтвердите его заново.':waiting.length===1&&!mine.confirmed?'Остался только твой ответ':'Ждём ответа · '+waiting.join(', ')
  const button=$('confirmTrip')
  button.textContent=mine.confirmed?'Отозвать согласие':'Подтвердить поездку'
  button.className=mine.confirmed?'':'primary'
  button.onclick=run(async()=>{
+ const label=button.textContent
  button.disabled=true
+ button.textContent=mine.confirmed?'Отзываю согласие…':'Сохраняю ответ…'
  try{
  if(!mine.confirmed)track('confirm_attempt')
  const next=await api('confirm',{version,yes:!mine.confirmed})
  sync(next)
  $('notice').hidden=true
- }finally{button.disabled=false}
+ }finally{button.disabled=false;if(button.textContent.endsWith('…'))button.textContent=label}
  })
  observePlan()
 }
