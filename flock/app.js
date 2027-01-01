@@ -129,10 +129,10 @@ function draw(){
  $('count').textContent=room.people.length||''
  $('mode').textContent=selected.length?'Выбрано · '+selected.length:'Можно несколько'
  $('people').innerHTML=room.people.map(p=>'<div class="line"><div><b>'+esc(p.name)+(p.mine?' · ты':'')+'</b><small>'+((p.votes||[p.vote]).map(i=>cities[i]).join(', ')||'Любой город')+(p.interests?.length?' · '+p.interests.map(i=>tags[i]).join(', '):'')+'</small></div>'+(p.calendar?'Календарь ✓':time(p.from)+'–'+time(p.to))+'</div>').join('')
- $('common').textContent=!(end>start)?'Общего времени нет. Измените границы поездки.':(id?'Все свободны с ':'Поездка с ')+time(start)+' до '+time(end)
+ $('common').textContent=!(end>start)?'Общего времени нет. Измените границы поездки.':(id?'Все свободны с '+time(start)+' до '+time(end):time(start)+' – '+time(end))
  const conflict=!(high>=low&&low>0&&end>start)
  if(!(high>=low&&low>0))$('common').textContent='Длительности не совпадают. Проверь минимум и максимум.'
- else if(!conflict)$('common').textContent+=' · в городе '+(high===43200?'от '+hours(low):hours(low)+'–'+hours(high))
+ else if(!conflict)$('common').textContent+=' · в городе '+(high===43200?'от '+durationLabel(hours(low)):durationLabel(hours(low))+'–'+durationLabel(hours(high)))
  $('common').className=conflict?'warn':'tag'
  together.refresh()
  window.voltAlerts?.(room)
@@ -174,9 +174,9 @@ function show(){
  together.event(r)
  $('calendar').hidden=!r?.route?.main||r.demo||!!(r.savedRevision&&r.savedRevision!==room.revision)
  if(!r){
-  el.innerHTML='<div class="emptyPlan"><strong>Что войдёт в маршрут</strong><ol><li>Электрички туда и обратно</li><li>Места и встречи по времени</li><li>Запас по 30 минут на дорогу до станции и от неё</li></ol><button id="startPlan">Выбрать время и пожелания ↑</button></div>'
+  el.innerHTML='<div class="emptyPlan"><strong>Что войдёт в маршрут</strong><ol><li>Электрички туда и обратно</li><li>Места и встречи по времени</li><li>По 30 минут на дорогу от станции и обратно</li></ol><button id="startPlan">Перейти к подбору</button></div>'
   if($('conversation').querySelector('.itinerary')){
-   el.innerHTML='<button id="startPlan" class="primary">Открыть маршрут Вольта →</button>'
+   el.innerHTML='<button id="startPlan" class="primary">Открыть маршрут Вольта</button>'
    $('startPlan').onclick=()=>jump('conversation')
   }else $('startPlan').onclick=()=>jump('assistant')
   return
@@ -206,7 +206,7 @@ function show(){
  if(!items.length&&!r.program?.length)s+=row(first,places[r.city][1]+'<small>Идея Вольта · до '+time(last)+'</small>')
  for(const x of items){
  const bad=x.at<cursor||x.at+x.duration>last
- s+=row(x.at,esc(x.note)+' · до '+time(x.at+x.duration)+timingInfo(x)+(x.tag?'<small>Вольт · '+x.tag+' · <a target="_blank" rel="noopener" href="'+(x.link||mapLink(r.city,x.note))+'">'+(x.link?'Билеты':'На карте')+' ↗</a></small>':'')+(bad?'<small class="warn">Пересечение или не успеваем к поезду</small>':''))
+ s+=row(x.at,esc(x.note)+' · до '+time(x.at+x.duration)+timingInfo(x)+(x.tag?'<small>Вольт · '+x.tag+' · <a target="_blank" rel="noopener" href="'+(x.link||mapLink(r.city,x.note))+'">'+(x.link?'Билеты':x.poi?'Яндекс Карты':'На карте')+' ↗</a></small>':'')+(bad?'<small class="warn">Пересечение или не успеваем к поезду</small>':''))
  cursor=Math.max(cursor,x.at+x.duration)
  }
  if(r.program?.length)s+='<p>Проверь праздничные часы работы и билеты. После изменения идей собери день заново.</p>'
@@ -349,6 +349,8 @@ async function leisure(){
  const seq=++feedSeq
  conditions()
  $('guidePick').hidden=chosen()
+ if($('changeTown'))$('changeTown').hidden=!chosen()
+ if($('quickTowns'))$('quickTowns').hidden=chosen()
  $('townLabel').textContent=chosen()?cities[view]+' · '+date($('day').value).slice(0,5):'Места, кафе и афиша'
  document.querySelector('.guideModes').hidden=!chosen()
  $('stayTab').hidden=!($('returnDay').value>$('day').value)
@@ -616,6 +618,7 @@ function openPicker(vote=false){
  $('filter').focus()
 }
 $('chooseCity').onclick=$('guidePick').onclick=()=>openPicker()
+if($('changeTown'))$('changeTown').onclick=()=>openPicker()
 $('moreCity').onclick=()=>openPicker(true)
 $('closePicker').onclick=$('doneVotes').onclick=()=>$('cityPicker').close()
 $('autoPick').onclick=()=>{$('cityPicker').close();pick(null)}
@@ -738,6 +741,14 @@ run(async()=>{
  try{opts=await api('options')}catch(e){retryStart(e.message);return}
  together.setup(opts);Object.assign($('extraDate'),{min:opts.today,max:opts.max})
  footEnabled=opts.footEnabled;cities=opts.cities;atlas=opts.atlas;tags=opts.tags
+ // Reuse the same catalogue and destination selection as the main planner.
+ if($('quickTowns'))for(const [i,name] of cities.slice(0,3).entries()){
+  const town=document.createElement('button')
+  town.type='button'
+  town.innerHTML='<span class="poster">'+postcard(i,0)+'</span><span>'+esc(name)+'<small>'+esc(places[i][0])+'</small></span>'
+  town.onclick=()=>{pick(i);$('changeTown')?.focus({preventScroll:true})}
+  $('quickTowns').append(town)
+ }
  for(let i=3;i<cities.length;i++)places.push([i===16?'Прогулка и мемориал':'Прогулка и музей',atlas[i][1],atlas[i][3],mapLink(i,atlas[i][3])])
 
  $('sendQ').disabled=false
@@ -769,6 +780,8 @@ const bar=document.querySelector('main>nav')
 const navGroup={assistant:'assistant',conversation:'assistant',dest:'crew',crew:'crew',result:'result',friends:'fun',fun:'fun'}
 const subTabs=document.createElement('div')
 subTabs.className='tripSwitch'
+subTabs.setAttribute('role','group')
+subTabs.setAttribute('aria-label','Подразделы')
 document.querySelector('.layout').before(subTabs)
 function showPage(page){
  const root=navGroup[page]||'assistant'
@@ -777,12 +790,14 @@ function showPage(page){
  if(tab.dataset.jump===root)tab.setAttribute('aria-current','page')
  else tab.removeAttribute('aria-current')
  }
- const options=root==='crew'?[['crew','Кто едет'],['dest','Голосование']]:root==='fun'?[['fun','Куда сходить'],['friends','Идеи друзей']]:[]
+ const options=root==='crew'?[['crew','Участники'],['dest','Голосование']]:root==='fun'?[['fun','Гид по городу'],['friends','Идеи друзей']]:[]
+ const lead=$(page)?.querySelector('.sectionLead')
+ if(lead&&options.length)lead.append(subTabs)
  subTabs.hidden=!options.length
  subTabs.replaceChildren()
  for(const [key,label] of options){
  const b=document.createElement('button')
- b.textContent=label;b.type='button';b.setAttribute('aria-pressed',String(page===key));b.onclick=()=>jump(key)
+ b.textContent=label;b.type='button';b.dataset.tab=key;b.setAttribute('aria-pressed',String(page===key));b.onclick=()=>jump(key)
  subTabs.append(b)
  }
 }
@@ -1123,7 +1138,7 @@ function downloadDay(r,ideas){
 
 function placeLinks(p){
  const id=p.poi||p.id,file=p.photoFile||p.file
- const map=/^(node|way|relation)\/\d+$/.test(id)?'<a href="https://www.openstreetmap.org/'+id+'" target="_blank" rel="noopener">На карте ↗</a>':''
+ const map=/^(node|way|relation)\/\d+$/.test(id)?'<a href="https://www.openstreetmap.org/'+id+'" target="_blank" rel="noopener">OpenStreetMap ↗</a>':''
  if(!file?.startsWith('File:'))return map
  const href='https://commons.wikimedia.org/wiki/'+encodeURIComponent(file).replace('%3A',':')
  const credit=p.photo

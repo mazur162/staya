@@ -6,3 +6,408 @@
 @import url('together.css') layer(original);
 @import url('volt-alerts.css') layer(original);
 @import url('common.css');
+
+:root{--arrowMark:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M3 12h18m-7-7 7 7-7 7%27/%3E%3C/svg%3E')}
+[data-tab=crew]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M12.5 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 20v-1a6.5 5 0 0 1 13 0v1m1-16q7 4 0 8m2 2q4 1 4 6%27/%3E%3C/svg%3E')}
+[data-tab=dest]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M4 3h16v18H4zM8 11l3 3 5-6%27/%3E%3C/svg%3E')}
+[data-tab=fun],#ideaTown,.emptyPlan li:nth-child(2){--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z%27/%3E%3C/svg%3E')}
+[data-tab=friends]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M3 6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H9l-6 4ZM7 8h10M7 12h6%27/%3E%3C/svg%3E')}
+#prefs [data-tag="0"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M3 12a9 9 0 1 0 2-6L3 9M3 4v5h5m4-2v5l3 2%27/%3E%3C/svg%3E')}
+#prefs [data-tag="1"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M20 3C17 6 9 3 5 9c-4 7 3 14 10 10 5-3 5-10 5-16ZM3 22l12-12%27/%3E%3C/svg%3E')}
+#prefs [data-tag="2"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M2 9h20L12 3ZM5 12v5m5-5v5m4-5v5m5-5v5M3 21h18%27/%3E%3C/svg%3E')}
+#prefs [data-tag="3"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M4 3v5q0 4 4 4t4-4V3M8 3v18M20 21V3q-5 3-5 11h5%27/%3E%3C/svg%3E')}
+#prefs [data-tag="4"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z%27/%3E%3C/svg%3E')}
+#prefs [data-tag="5"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M4 4q8 4 16 0v7q0 7-8 10-8-3-8-10ZM8 10h1m6 0h1m-7 4q3 3 6 0%27/%3E%3C/svg%3E')}
+#prefs [data-tag="6"]{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M3 5h18v14H3v-4a3 3 0 0 0 0-6ZM15 5v3m0 3v2m0 3v3%27/%3E%3C/svg%3E')}
+#common,.emptyPlan li:nth-child(3){--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 6v6l4 2%27/%3E%3C/svg%3E')}
+.emptyPlan li:first-child{--symbol:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%271.8%27%3E%3Cpath d=%27M5 7q0-4 4-4h6q4 0 4 4v8q0 3-3 3H8q-3 0-3-3ZM5 10h14M12 3v7m-3 4h.1m5.9 0h.1M8 18l-3 3m11-3 3 3M7 20h10%27/%3E%3C/svg%3E')}
+/* Sections share the home poster's typography and orange controls. */
+body[data-section]:not([data-section=assistant]){
+ --tone:#fffefb;--ink:#171714;--muted:#5e5d59;--hair:#d9d8d2;--paper:#f5f4f0;--rust:#ad3805;
+ color:var(--ink);background:var(--tone);font:440 16px/1.45 Golos,M,sans-serif
+}
+body[data-section]:not([data-section=assistant]) main>nav{border-bottom:1px solid var(--hair)}
+body main>.layout{
+ max-width:1320px;flex:1;align-content:center;
+ margin:clamp(36px,6svh,80px) auto clamp(46px,8svh,100px);color:var(--ink);
+ font:440 16px/1.45 Golos,M,sans-serif;letter-spacing:-.018em
+}
+.layout :is(#crew,article){padding:0;background:none;border:0;box-shadow:none}
+.layout :is(#crew>section,article>section){
+ display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:start;
+ gap:clamp(40px,7vw,120px);background:transparent;box-shadow:none;border:0;border-radius:0;
+ margin:0;padding:0;overflow:visible;width:100%;height:auto;color:inherit
+}
+.sectionLead,.sectionContent{width:100%;min-width:0}
+.sectionLead{position:sticky;top:44px;align-self:start}
+.sectionContent{max-width:670px;align-self:center;justify-self:end}
+.layout .sectionLead h2.illustrated{
+ position:relative;display:flex;align-items:center;justify-content:space-between;gap:0;
+ min-height:0;margin:0;padding:0;overflow:visible;border:none;background:none;
+ font:900 min(9.5vw,141px)/.93 Cond,Golos,sans-serif;color:var(--ink);letter-spacing:-.019em
+}
+.sectionLead h2 b{
+ display:block;order:-1;font:inherit;letter-spacing:inherit;text-align:left;margin-left:.042em;
+ transform:skewX(-6deg);text-transform:uppercase;white-space:nowrap
+}
+.sectionLead h2 em{display:block;font:inherit;color:#f3510b}
+.layout .sectionLead h2>span{
+ flex:none;display:block;margin:0;position:relative;width:44%;height:auto;aspect-ratio:1;right:-1%;
+ align-self:center;transform:rotate(3deg);border:none;box-shadow:none
+}
+.layout .sectionLead .livePortrait canvas{display:block;width:100%;height:100%}
+#fun .sectionLead h2,#result .sectionLead h2{font-size:min(7.8vw,115px)}
+:is(#fun,#result) .sectionLead h2>span{width:39%;right:0}
+body main .sectionLead .tripSwitch{
+ display:flex;gap:8px;margin:32px 0 0;padding:0;width:100%;border:0;border-radius:0;
+ background:transparent;color:var(--ink);box-shadow:none
+}
+.sectionLead .tripSwitch button{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;
+ font:550 15px/1.22 Golos;letter-spacing:-.016em;color:inherit;background:transparent;
+ border:1px solid #cecdc8;border-radius:8px;box-shadow:none
+}
+.sectionLead .tripSwitch button:hover{border-color:var(--ink)}
+.sectionLead .tripSwitch button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.sectionLead .tripSwitch button:before,.layout #prefs button:before,#common:before,.emptyPlan li:before,#ideaTown:before{
+ content:'';display:inline-block;flex:none;width:19px;height:19px;mask:var(--symbol) center/contain no-repeat;background:currentColor
+}
+.sectionLead .tripSwitch button[aria-pressed=true]:before{background:var(--accent)}
+.layout .sectionContent :where(h3,h4,legend,label,input,select,button,summary,small,strong,b,p,li,time,a):not(.geo *){font-family:Golos,M,sans-serif;letter-spacing:-.015em}
+.sectionContent h3,.emptyPlan strong,.guideNav #townLabel{
+ color:var(--ink);display:block;font:710 clamp(26px,2.25vw,36px)/1.13 Golos;
+ letter-spacing:-.046em;margin:0;overflow-wrap:anywhere
+}
+.sectionContent :is(p,small,label,legend){color:var(--muted);font-weight:440}
+.sectionContent a:not(.geo *){color:var(--rust);text-underline-offset:3px}
+.sectionContent button:not(.tripMap *,#prefs *,#votes *,#quickTowns *, .guideModes *, .calLink, .primary,#startPlan,#guidePick,#live,#confirmTrip,#saveVotes,#voltConnect){
+ font-size:15px;font-weight:530;min-height:42px;border:1px solid var(--hair);background:transparent;
+ border-radius:8px;box-shadow:none;color:var(--ink);padding:8px 14px;line-height:1.25
+}
+.sectionContent button:not(.tripMap *):hover:enabled{border-color:var(--ink)}
+.sectionContent button:disabled{cursor:default;opacity:.58}
+.sectionContent :is(.primary,#guidePick,#startPlan,#saveVotes,#live,#confirmTrip){
+ color:#171714;border:0;border-radius:10px;background:var(--accent);width:100%;height:auto;
+ font:660 17px/1.2 Golos;letter-spacing:-.024em;min-height:56px;padding:12px 18px;
+ display:flex;align-items:center;justify-content:space-between;gap:9px;box-shadow:none;text-align:left
+}
+.sectionContent :is(.primary,#guidePick,#startPlan,#saveVotes,#live,#confirmTrip):after,#quickTowns button:after{
+ content:'';flex:none;display:block;width:24px;height:24px;background:currentColor;
+ mask:var(--arrowMark) center/contain no-repeat;transition:transform .15s ease
+}
+.sectionContent :is(.primary,#guidePick,#startPlan,#saveVotes,#live,#confirmTrip):enabled:hover{background:#ff7c42}
+.sectionContent :is(.primary,#guidePick,#startPlan,#saveVotes,#live,#confirmTrip):enabled:hover:after,#quickTowns button:hover:after{transform:translateX(3px)}
+.sectionContent :is(input:not([type=checkbox]),select):not(.tripMap *){
+ font:460 16px/1.4 Golos;min-width:0;min-height:50px;width:100%;padding:10px 13px;
+ margin:8px 0 0;border:1px solid #bdbdb6;background:white;color:var(--ink);border-radius:9px;
+ box-shadow:none;accent-color:var(--accent)
+}
+.sectionContent input::placeholder{color:#777671;font-weight:410}
+.sectionContent :is(input,select):focus-visible{border-color:var(--ink);outline:2px solid var(--accent);outline-offset:1px}
+.sectionContent :is(form,fieldset){display:block;margin:0;padding:0;border:0;min-width:0;background:none;box-shadow:none}
+.sectionContent form :is(label,legend){display:block;text-align:left;color:var(--ink);font:590 17px/1.32 Golos;letter-spacing:-.024em;margin:0;padding:0}
+.sectionContent form>label,.sectionContent form>fieldset,.sectionContent #add>.pair{margin-bottom:21px}
+.sectionContent details:not(.tripMap *){box-shadow:none;border-radius:0;background:none}
+.sectionContent details>summary:not(.tripMap *){font-weight:510;font-size:15px;line-height:1.35;min-height:42px;padding:11px 0;color:var(--ink)}
+.sectionContent details>p{font-size:14px;margin:6px 0 14px}
+.sectionContent :is(p:empty,#people:empty,#ideas:empty){display:none}
+
+/* Company, preferences and dates */
+#crew .crewTitle{font-size:23px;display:flex;align-items:center;gap:8px}
+#crew .crewTitle:has(#count:empty){display:none}
+#crew #count{display:inline-flex;align-items:center;justify-content:center;min-width:27px;padding:3px 7px;background:var(--ink);color:#fff;font-size:15px;border-radius:7px}
+#crew #people,#friends #ideas{margin:10px 0 17px}
+.sectionContent :is(#people,#ideas) .line{
+ display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:7px 13px;min-width:0;
+ margin:0;border:0;border-bottom:1px solid var(--hair);border-radius:0;padding:13px 0;background:none;
+ color:var(--ink);font-size:15px;line-height:1.3;font-weight:550;font-variant-numeric:tabular-nums
+}
+.sectionContent :is(#people,#ideas) .line>div{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.sectionContent :is(#people,#ideas) .line small{display:block;font-size:14px;line-height:1.4;margin-top:4px;color:var(--muted)}
+#crew #common,.sectionContent #plan>p.tag{
+ display:flex;align-items:center;gap:10px;padding:0;margin:0 0 10px;font-size:16px;
+ color:var(--ink);background:transparent;border:0;border-radius:0;font-weight:520;line-height:1.45
+}
+#crew #common.warn,#result #plan>.warn{background:#fff0e6;padding:13px;color:#9f2b00;border-radius:9px}
+#crew #crewCalendar{
+ background:none;display:flex;align-items:center;justify-content:start;gap:10px;
+ border:0;border-bottom:1px solid var(--hair);border-radius:0;padding:6px 0 14px;margin:0;
+ width:100%;color:var(--rust);font-size:15px;font-weight:570;box-shadow:none
+}
+#crew #crewCalendar svg{color:inherit;width:19px;height:19px}
+#crew #crewCalendar i{margin-left:0;font-size:22px}
+#crew #crewCalendar:hover{color:var(--ink)}
+#crew #join{margin-top:24px}
+#crew #nick,#friends #note{font-size:17px;min-height:56px;border:1.5px solid var(--ink);box-shadow:0 2px var(--ink);border-radius:10px}
+#crew #prefs{display:flex;flex-wrap:wrap;gap:8px;margin:11px 0 0}
+#crew #prefs button{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ padding:9px 13px;min-height:42px;border-radius:8px;border:1px solid #cecdc8;background:transparent;
+ color:var(--ink);font:520 15px/1.2 Golos;letter-spacing:-.01em;box-shadow:none
+}
+#crew #prefs button:before{color:#cb4208;width:17px;height:17px}
+#crew #prefs button:hover{border-color:var(--ink)}
+#crew #prefs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+#crew #prefs button[aria-pressed=true]:before{color:var(--accent)}
+#crew #save{margin:26px 0 0}
+#crew details.sharingInfo{margin:9px 0 0}
+#crew .sharingInfo summary{color:var(--muted);font-size:13px}
+#crew #leave{margin-top:10px}
+#crew #dateFinder,#crew #poll,#crew #voltPermission{border:0;border-radius:0;background:none;padding:0;margin:12px 0 0}
+#crew #dateFinder #compareDays{margin:0}
+#crew #poll summary{border-bottom:1px solid var(--hair)}
+#crew #extraDate{width:auto;max-width:100%;margin:0 7px 8px 0}
+/* Ballot and guide share city artwork. */
+.sectionContent .voteTop,.sectionContent .guideNav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 14px;padding:0;width:100%;background:none}
+#dest #mode{display:block;color:var(--muted);font-size:14px;font-weight:500;margin:0;padding:0;background:none}
+#dest #votes,#fun #quickTowns{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 15px;padding:0}
+#dest #votes [data-city],#fun #quickTowns button{
+ display:grid;grid-template-columns:96px minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:1px 15px;
+ background:#fff;border:1px solid #cecdc8;color:var(--ink);box-shadow:none;
+ width:100%;height:auto;padding:10px 18px 10px 10px;border-radius:12px;text-align:left;
+ font:660 19px/1.2 Golos;letter-spacing:-.025em
+}
+#dest #votes [data-city]:hover,#fun #quickTowns button:hover{border-color:var(--ink)}
+#dest #votes .poster,#fun #quickTowns .poster{
+ display:block;grid-column:1;grid-row:1/3;width:100%;aspect-ratio:1.32;height:auto;
+ margin:0;border-radius:7px
+}
+#dest #votes [data-city]{align-items:end}
+#dest #votes [data-city] small,#fun #quickTowns small{
+ display:block;align-self:start;grid-column:2;grid-row:2;font-size:14px;letter-spacing:-.012em;
+ font-weight:430;line-height:1.24;margin:4px 0 0;color:var(--muted)
+}
+#dest #votes [data-city] b,#fun #quickTowns button:after{
+ grid-column:3;grid-row:1/3;align-self:center;font:580 14px/1.25 Golos;color:var(--rust);margin:0
+}
+#fun #quickTowns button:after{color:var(--ink)}
+#fun #quickTowns button>span:nth-child(2){grid-row:1/3;grid-column:2}
+#dest #votes button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 2px var(--ink)}
+#dest #votes button[aria-pressed=true] b{color:var(--ink)}
+#dest #moreCity{width:100%;min-height:48px;color:var(--ink);margin:0;border-color:var(--ink)}
+#dest #saveVotes{margin:12px 0 0}
+#dest #why{font-size:15px;margin-top:12px}
+#fun #guidePick{margin:19px 0 0}
+.sectionContent .poster{display:block;background:var(--paper);padding:0;overflow:hidden}
+.sectionContent .poster svg{display:block;width:100%;height:100%}
+.sectionContent .poster svg>circle{fill:var(--accent)}
+.sectionContent .poster svg g{stroke:var(--ink);fill:#fffefb}
+
+/* Plan – itinerary, approval, Telegram and map. */
+#plan .emptyPlan{margin:0;background:none;border:none;padding:0;color:var(--ink)}
+#plan .emptyPlan strong{display:block;margin:0}
+#plan .emptyPlan ol{padding:0;margin:24px 0;list-style:none;border-top:1.5px solid var(--ink)}
+#plan .emptyPlan li{
+ display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--hair);
+ margin:0;padding:17px 0;font:490 17px/1.35 Golos;letter-spacing:-.022em
+}
+#plan .emptyPlan li:before{color:#cb4208;width:22px;height:22px}
+#plan #startPlan{margin:0}
+#result #actions{display:flex;flex-direction:column;width:100%;gap:10px;margin:14px 0 0}
+#result #actions :is(#live,#demo){margin:0;width:100%}
+#result #actions #demo{border:1px solid var(--ink);border-radius:9px;min-height:50px;font-size:16px}
+#result #actions #demo:hover{background:var(--paper)}
+#result #plan{min-width:0;color:var(--ink)}
+#plan>h3{margin:0 0 8px}
+#plan>p:not(.tag,.warn){font:440 15px/1.46 Golos;letter-spacing:-.01em;margin:9px 0 16px;color:var(--muted)}
+#plan>p.tag{padding:12px 0;border-block:1px solid var(--hair);background:none}
+#plan .line.routeStop{
+ display:grid;align-items:start;grid-template-columns:62px minmax(0,1fr);gap:29px;
+ padding:13px 0;text-align:left;background:none;border:none;margin:0;
+ font:570 17px/1.38 Golos;letter-spacing:-.022em;color:var(--ink)
+}
+#plan .routeStop time{font:650 17px/1.38 Golos;color:var(--ink);font-variant-numeric:tabular-nums}
+#plan .routeStop>div{min-width:0;font-weight:580;overflow-wrap:anywhere}
+#plan .line.routeStop:before{position:absolute;content:'';top:0;bottom:0;left:71px;width:1px;height:auto;background:#c1bfb9;border:none}
+#plan .line.routeStop:after{
+ position:absolute;content:'';top:19px;left:66px;right:auto;width:11px;height:11px;
+ background:var(--accent);border-radius:50%;border:0;box-shadow:0 0 0 4px var(--tone)
+}
+#plan .routeStop small{display:block;margin-top:4px;color:var(--muted);font:440 14px/1.45 Golos}
+#plan .routeStop a{font-weight:570}
+#plan .routeStop .warn{color:#9e2b00}
+#plan>.savedTools,#plan>details{border-top:1px solid var(--hair);background:none;margin:0;border-radius:0;padding:0}
+#plan .savedTools details{padding:0;border:none}
+#plan .savedTools summary{color:var(--ink);padding-inline:0}
+#plan .tripMap{border:1px solid var(--hair);border-radius:13px;padding:12px;color:var(--ink);font-family:Golos,sans-serif}
+#plan .tripMap .mapTop strong{color:var(--ink);font-size:17px}
+#plan .tripMap .geo{border-radius:8px}
+#plan .tripMap .mapTop button{font-size:14px;color:var(--rust)}
+#plan .tripMap .geoRows button[aria-pressed=true]{color:var(--rust)}
+#result #decision:not([hidden]){
+ background:white;border:1.5px solid var(--ink);box-shadow:0 2px var(--ink);border-radius:14px;
+ padding:20px;margin:0 0 22px;color:var(--ink);line-height:1.4;gap:8px 13px
+}
+#result #decision.done{border-color:#196546;box-shadow:0 2px #196546}
+#result #decision.done #decisionTitle{color:#196546}
+#approvalSummary{color:var(--ink);border-color:var(--hair)}
+#approvalSummary>strong{font:720 24px/1.2 Golos;letter-spacing:-.036em}
+#approvalSummary .trainPair{display:grid;gap:9px;margin:15px 0 8px}
+#approvalSummary .trainPair>div{background:var(--paper);border-radius:8px;padding:11px;font-size:14px;font-weight:470}
+#approvalSummary .trainPair b{font-size:22px;letter-spacing:-.04em;font-weight:650}
+#approvalSummary .partyCost,#decision #pending{font-size:14px;line-height:1.42}
+#decision #decisionTitle{font-size:18px}
+#decision #confirmTrip{margin:7px 0 0}
+#decision.done #confirmTrip{background:transparent;box-shadow:none;border:1px solid #a9b6af;color:var(--ink);font-size:15px;min-height:44px;justify-content:center}
+#decision.done #confirmTrip:after{content:none}
+#decision.done #confirmTrip:hover{background:var(--paper)}
+#result #voltAlert,#result #voltBallot:not([hidden]){
+ background:none;color:var(--ink);border:0;border-radius:0;box-shadow:none;margin:20px 0;padding:4px 0
+}
+#voltAlert .voltRow{align-items:start}
+#voltAlert #voltTitle{font:660 17px/1.25 Golos;letter-spacing:-.03em}
+#voltAlert .voltRow svg{color:var(--accent);margin-top:2px}
+#voltAlert #voltHint,#voltStep,#voltGroup{font:440 14px/1.45 Golos;color:var(--muted)}
+#voltAlert :is(#voltConnect,#voltOpen){background:var(--ink);color:#fff;min-height:44px;font:560 14px/1.3 Golos;border-radius:8px}
+#result :is(#calendar,#addGoogle){font-size:15px;min-height:44px;margin:12px 0 0}
+#result:has(#decision:not([hidden])) .sectionLead{align-self:start}
+
+/* Guide and suggestions */
+#fun .guideNav{flex-direction:row;align-items:center;gap:10px 14px;text-align:left}
+#fun .guideNav #townLabel{min-width:0;flex:1 1 190px;text-align:left}
+#fun #changeTown,#friends #fromGuide{margin:0;width:auto;padding:6px 11px;font-size:14px;line-height:1.3;color:var(--ink);border:1px solid #bdbdb6}
+#fun #changeTown:hover,#friends #fromGuide:hover{background:var(--paper)}
+#fun .guideModes{
+ flex:1 0 100%;display:flex;align-items:center;gap:clamp(11px,2vw,24px);flex-wrap:wrap;
+ background:none;margin:0;padding:0;border-radius:0;border-bottom:1px solid var(--hair);overflow:visible
+}
+#fun .guideModes button{
+ flex:none;color:var(--muted);background:none;border:0;border-radius:0;
+ min-height:42px;font:510 15px/1.25 Golos;padding:0;margin:0;box-shadow:none
+}
+#fun .guideModes button[aria-pressed=true]{font-weight:660;color:var(--ink);box-shadow:inset 0 -3px var(--accent)}
+#fun .guideModes button:hover{color:var(--rust)}
+#fun #events,#fun #extraPanel{padding:0;background:none;margin:0;border:none;box-shadow:none}
+#fun #events .venueInfo{margin:0 0 5px;padding:0;border:0}
+#fun #events .venueInfo summary{padding:7px 0 11px;color:var(--muted);min-height:40px;font-size:14px}
+#fun #activities,#fun .guideGrid,#fun #saleCards{display:grid;grid-template-columns:1fr;gap:0;min-width:0;margin:0;padding:0}
+#fun #activities .activity,#fun .eventCard,#fun .guideGrid>div{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;background:none;
+ border:0;border-top:1px solid var(--hair);border-radius:0;margin:0;padding:19px 0;box-shadow:none
+}
+#fun #activities .activity,#fun .eventCard:has(img){grid-template-columns:clamp(98px,10vw,145px) minmax(0,1fr)}
+#fun #activities .activity>.poster,#fun .eventCard img{border-radius:10px;aspect-ratio:1.22;width:100%;height:auto;object-fit:cover;margin:0}
+#fun #activities .activity>div:nth-child(2),#fun .eventCard>div{display:block;min-width:0;margin:0;padding:0}
+#fun :is(.activity,.eventCard,.guideGrid) h3,#fun #sessions>h3{font:670 20px/1.18 Golos;letter-spacing:-.03em;margin:4px 0 6px;color:var(--ink)}
+#fun :is(.activity,.eventCard,.guideGrid,#sessions) p{font:440 15px/1.4 Golos;margin:0 0 9px;color:var(--muted)}
+#fun :is(.activity,.eventCard) small{font:540 13px/1.3 Golos;color:var(--rust)}
+#fun :is(.activity,.eventCard,.guideGrid) a{font-size:14px;font-weight:540;color:var(--ink);display:inline-block;margin:0 14px 0 0}
+#fun :is(.activity,.eventCard,.guideGrid) button{background:var(--ink);color:white;width:auto;min-height:40px;margin:0;font:530 14px/1.2 Golos;border:0;padding:8px 13px}
+#fun :is(.activity,.eventCard,.guideGrid) button:hover:enabled{background:var(--accent);color:var(--ink)}
+#fun .guideGrid>div{display:block}
+#fun #sessions>h3{margin-top:20px}
+#friends .ideaTop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hair);padding-bottom:16px;margin-bottom:20px}
+#friends #ideaTown{display:flex;gap:9px;align-items:center;font:650 20px/1.2 Golos;color:var(--ink);letter-spacing:-.032em;margin:0}
+#friends #ideaTown:before{background:var(--accent);width:21px;height:21px}
+#friends #add{margin-top:20px}
+#friends #add .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#friends #submitIdea{margin-top:24px}
+#friends #ideas .line>div{flex-wrap:wrap;min-width:0}
+#crew #prefs{max-width:490px}
+#crew #common{font-variant-numeric:tabular-nums}
+#cityPicker,#invite,#calendarBox{background:#fffefb;color:#171714;--ink:#171714;border-radius:17px;font-family:Golos,sans-serif}
+:is(#cityPicker,#invite,#calendarBox) h2{font:720 25px/1.15 Golos;letter-spacing:-.045em;color:var(--ink)}
+:is(#cityPicker,#invite,#calendarBox) input{font:460 16px/1.4 Golos;border:1.2px solid var(--ink);border-radius:9px;color:var(--ink)}
+:is(#cityPicker,#invite,#calendarBox) button{font-family:Golos,sans-serif;letter-spacing:-.016em}
+:is(#cityPicker,#invite,#calendarBox) .primary{background:#ff631f;color:#171714;border-radius:9px;box-shadow:none}
+#cityPicker #matches button{border-radius:7px;color:#171714;background:#f5f4f0;font-weight:540}
+#cityPicker #matches button[aria-pressed=true]{background:#171714;color:white}
+#cityPicker #matches button:hover{box-shadow:inset 0 0 0 1px #171714}
+@media(min-width:851px) and (max-width:1070px){
+ .layout :is(#crew>section,article>section){gap:4vw;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+ .sectionLead .tripSwitch button{padding-inline:10px;font-size:14px}
+}
+@media(max-width:850px){
+ body main>.layout{margin:22px auto 40px;align-content:start;max-width:630px}
+ .layout :is(#crew>section,article>section){display:block}
+ .sectionLead{position:relative;top:0;margin:0 0 24px}
+ .sectionContent{max-width:none}
+ .layout .sectionLead h2.illustrated{font-size:clamp(57px,17vw,90px);max-width:540px}
+ #fun .sectionLead h2.illustrated,#result .sectionLead h2.illustrated{font-size:clamp(47px,14vw,80px)}
+ .layout .sectionLead h2.illustrated>span{width:37%;max-width:190px;margin-right:3%;right:0}
+ body main .sectionLead .tripSwitch{margin-top:20px;gap:8px}
+ .sectionLead .tripSwitch button{flex:1;font-size:14px;gap:7px;padding-inline:7px}
+ .sectionContent h3,.emptyPlan strong,.guideNav #townLabel{font-size:24px}
+ .sectionContent #common,#crew #common,.sectionContent #plan>p.tag{font-size:14px}
+ #crew #crewCalendar{font-size:14px;padding-bottom:12px}
+ #crew #join{margin-top:18px}
+ .sectionContent form :is(label,legend){font-size:16px}
+ .sectionContent form>label,.sectionContent form>fieldset,.sectionContent #add>.pair{margin-bottom:18px}
+ #crew #nick,#friends #note{font-size:16px;min-height:49px}
+ #crew #prefs button{font-size:14px;padding-inline:11px}
+ #crew #save{margin-top:21px}
+ .sectionContent :is(.primary,#guidePick,#startPlan,#saveVotes,#live,#confirmTrip){min-height:53px;padding-inline:16px;font-size:16px}
+}
+@media(max-width:540px){
+ .sectionLead{margin-bottom:21px}
+ #dest #votes [data-city],#fun #quickTowns button{grid-template-columns:78px minmax(0,1fr) auto;font-size:17px;gap:1px 12px;padding:8px 13px 8px 8px}
+ #dest #votes [data-city] small,#fun #quickTowns small{font-size:13px}
+ #dest #votes [data-city]{grid-template-rows:auto auto auto;grid-template-columns:79px minmax(0,1fr);text-align:left;gap:0 12px}
+ #dest #votes .poster{grid-row:1/4}
+ #dest #votes [data-city] b{grid-row:3;grid-column:2;margin-top:3px;font-size:13px}
+ #dest #votes [data-city] small{margin-top:2px}
+ #dest #mode{font-size:13px}
+}
+@media(max-width:369px){
+ body main>.layout{margin-top:16px}
+ .layout .sectionLead h2.illustrated{font-size:16.7vw}
+ #fun .sectionLead h2.illustrated,#result .sectionLead h2.illustrated{font-size:13.5vw}
+ .sectionLead .tripSwitch button{padding-inline:4px;font-size:13px;gap:5px}
+ #crew #prefs button{font-size:13px;padding-inline:9px;gap:5px}
+ .sectionContent h3,.emptyPlan strong,.guideNav #townLabel{font-size:22px}
+ .sectionContent :is(.primary,#guidePick,#startPlan,#saveVotes,#live,#confirmTrip){padding-inline:13px;font-size:15px}
+}
+@media(max-width:540px){
+ #crew #prefs{max-width:370px;gap:7px}
+ #crew #prefs button{font-size:13px;padding:8px;gap:5px}
+ #crew #prefs button:before{width:16px;height:16px}
+ #crew #save{margin-top:18px}
+ #plan .emptyPlan ol{margin:16px 0 20px}
+ #plan .emptyPlan li{font-size:15px;gap:12px;padding:14px 0}
+ #plan .line.routeStop{grid-template-columns:47px minmax(0,1fr);gap:29px;font-size:16px}
+ #plan .line.routeStop time{font-size:15px}
+ #plan .routeStop small{font-size:13px}
+ #plan .line.routeStop:before{left:59px}
+ #plan .line.routeStop:after{left:54px}
+ #plan .tripMap{padding:9px}
+ #result #decision:not([hidden]){padding:15px}
+ #approvalSummary>strong{font-size:21px}
+ #approvalSummary .trainPair>div{font-size:13px}
+ #result:has(#decision:not([hidden])) .sectionLead h2{font-size:40px}
+ #result:has(#decision:not([hidden])) .sectionLead h2>span{width:28%}
+ #result #actions #demo{min-height:46px;font-size:15px}
+ #fun #activities .activity,#fun .eventCard:has(img){gap:12px;grid-template-columns:75px minmax(0,1fr);padding-block:15px}
+ #fun :is(.activity,.eventCard,.guideGrid) h3,#fun #sessions>h3{font-size:18px}
+ #fun :is(.activity,.eventCard,.guideGrid,#sessions) p{font-size:14px}
+ #fun .guideModes{justify-content:space-between;gap:8px}
+ #fun .guideModes button{font-size:14px;min-height:44px}
+ #fun #changeTown,#friends #fromGuide{font-size:13px;padding:5px 9px}
+ #fun .guideNav #townLabel{flex-basis:154px}
+ #friends #ideaTown{font-size:17px;gap:6px}
+ #friends #add .pair label{font-size:15px}
+ .sectionContent #voltAlert #voltConnect{width:100%}
+ .sectionContent h3,#plan .emptyPlan strong,#fun .guideNav #townLabel{font-size:23px}
+}
+@media(max-width:369px){
+ #fun #activities .activity{grid-template-columns:60px minmax(0,1fr);gap:10px}
+ #fun .guideModes button{font-size:13px}
+ #crew #prefs{gap:5px}
+ #crew #prefs button{font-size:12.5px;gap:4px;padding:7px}
+ #crew #prefs button:before{width:14px;height:14px}
+}
+@media(max-width:369px){
+ #crew #prefs button{padding:6px 5px;font-size:12px;gap:3px}
+}
+@media(max-width:540px) and (max-height:750px){
+ body main>.layout{margin-top:12px}
+ .layout .sectionLead h2.illustrated{font-size:14vw}
+ #fun .sectionLead h2.illustrated,#result .sectionLead h2.illustrated{font-size:12vw}
+ .layout .sectionLead h2.illustrated>span{width:29%}
+ body main .sectionLead .tripSwitch{margin-top:10px}
+ .sectionLead{margin-bottom:13px}
+ #crew #crewCalendar{padding:3px 0 8px}
+ #crew #join{margin-top:12px}
+ #crew #join>label{margin-bottom:13px}
+ #crew #prefs{margin-top:8px}
+ #crew #save{margin-top:14px}
+}
