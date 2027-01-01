@@ -1215,7 +1215,7 @@ function travelInfo(el,r,items){
   el.append(info)
  }
  if(items.length>1){
-  const legs=items.slice(1)
+  const legs=items.slice(1).filter(x=>!x.samePlace)
   const known=legs.filter(x=>Number.isFinite(x.walkMinutes))
   const total=known.reduce((sum,x)=>sum+x.walkMinutes,0)
   const panel=document.createElement('details')
@@ -1224,7 +1224,7 @@ function travelInfo(el,r,items){
   panel.append(title)
   legs.forEach((x,i)=>{
    const leg=document.createElement('p')
-   leg.textContent=items[i].note+' → '+x.note+' · '+(Number.isFinite(x.walkMinutes)?x.walkMinutes+' мин пешком'+(x.localWalk?' · оценка по сети OSM':''):x.estimated?'15 мин по оценке':'проверьте время в пути')
+   leg.textContent=items[items.indexOf(x)-1].note+' → '+x.note+' · '+(Number.isFinite(x.walkMinutes)?x.walkMinutes+' мин пешком'+(x.localWalk?' · оценка по сети OSM':''):x.estimated?'15 мин по оценке':'проверьте время в пути')
    panel.append(leg)
   })
   el.append(panel)
@@ -1317,6 +1317,7 @@ reactAt('fun','look')
 reactAt('result','pass')
 reactAt('dest','think')
 function timingInfo(x){
+ if(x.samePlace)return 'На том же месте · '+esc(x.task)+'<br>'
  let s=Number.isFinite(x.walkMinutes)?(x.localWalk?'По сети OSM ≈ ':'Пешком ')+x.walkMinutes+' мин + 5 мин запаса':x.estimated?'На переход заложено 15 мин · оценка':''
  if(x.backWalk!=null)s+=(s?'<br>':'')+'До вокзала пешком '+x.backWalk+' мин'
  if(x.poi||x.photoFile)s+=(s?'<br>':'')+placeLinks(x)

@@ -12,7 +12,25 @@ export function choices(p){
   items.push({id:'meal'+place.id,title:'Обед · '+place.name,duration:meal.duration,tag:'Еда',point:place.point,windows:place.windows,replace:meal.note})
   if(items.length>=3)break
  }
- return items
+ // Do not promise an appointment when even the minimum visit time is unavailable.
+ const protectedTime=p.program.filter(x=>x.link||p.requested?.includes(x.tag)).reduce((m,x)=>m+x.duration,0)
+ const budget=Math.min(1320,p.route.main[0]-30)-p.route.out[1]-30-protectedTime
+ const feasible=items.filter(o=>!o.conditional||o.duration<=budget)
+ const scene=p.gaps?.some(g=>g.tag==='Театр')
+ const candidates=p.program.map((x,i)=>({x,i})).filter(({x})=>['Природа','История','Фото'].includes(x.tag)&&x.duration>=25&&!x.link&&!x.info&&!x.chosen&&!x.manual&&!x.fixed)
+ const anchor=candidates.find(({x})=>x.tag==='Природа')||candidates[0]
+ if(anchor&&feasible.length<3){
+  const {x,i}=anchor
+  const modes=scene?[
+   ['scene','Мини-сцена','Выберите двух героев, которые встретились здесь впервые. За минуту разыграйте их встречу. Третий участник придумывает финал, затем поменяйтесь ролями.'],
+   ['sound','Звуковая открытка','Послушайте город минуту. Каждый выбирает один звук и придумывает для него реплику. Соберите реплики в короткую сцену.']
+  ]:[
+   ['photo','Фотоохота','Каждый снимает три детали места — узор, отражение и необычную тень. Соберите три разных кадра в одну историю.'],
+   ['quiz','Найди деталь','Выберите по одной детали вокруг. Дайте остальным две подсказки и минуту на поиск. Смените ведущего.']
+  ]
+  for(const [id,title,task] of modes)feasible.push({id,title:title+' · '+x.note,task,duration:10,anchor:i,location:x.note,tag:x.tag})
+ }
+ return feasible
 }
 export function poll(room,me){
  const a=agreement(room)
@@ -22,7 +40,7 @@ export function poll(room,me){
  const votes=room.leisure?.version===a.version?room.leisure.votes:{}
  const responses=room.people.map(x=>votes[x.key]).filter(Boolean)
  return {version:a.version,mine:votes[me],total:room.people.length,answered:responses.length,blocked:room.leisure?.version===a.version&&room.leisure.blocked,
- options:[...options,{id:'keep',title:'Оставить текущий план'}].map(({id,title,duration,conditional,video})=>({id,title,duration,conditional,video,count:responses.filter(v=>v===id).length}))}
+ options:[...options,{id:'keep',title:'Оставить текущий план'}].map(({id,title,duration,conditional,video,task})=>({id,title,duration,conditional,video,task,count:responses.filter(v=>v===id).length}))}
 }
 export async function vote(room,me,{version,choice},rebuild){
  const state=poll(room,me)
@@ -47,9 +65,18 @@ export async function vote(room,me,{version,choice},rebuild){
  room.pin={...old,program,ai:null,weatherChange:null,leisureOptions:[],leisureResult:option,version:room.revision,stamp:Date.now()}
  delete room.answers
  delete room.leisure
- return [...events,'leisure_rebuilt',...(option.conditional?['leisure_conditional']:[])]
+ return [...events,'leisure_rebuilt',...(option.conditional?['leisure_conditional']:[]),...(option.task?['leisure_onsite']:[])]
 }
 export async function rebuildProgram(pin,option,people,plan){
+ if(option.task){
+  const original=pin.program[option.anchor]
+  if(!original||original.note!==option.location||original.duration<option.duration+15||original.link||original.manual)return null
+  const base={...original,duration:original.duration-option.duration,backWalk:undefined}
+  const activity={at:base.at+base.duration,duration:option.duration,note:option.title,city:pin.city,tag:'Занятие вместе',point:original.point,backWalk:original.backWalk,samePlace:true,task:option.task}
+  const result=pin.program.slice()
+  result.splice(option.anchor,1,base,activity)
+  return result
+ }
  const fixed=pin.program.filter(x=>x.link)
  const wanted=new Set(pin.requested||[])
  const remaining=pin.program.filter(x=>x.note!==option.replace)

@@ -426,3 +426,16 @@ body main .sectionLead .tripSwitch{
  #crew #prefs{margin-top:8px}
  #crew #save{margin-top:14px}
 }
+
+/* Keep seller actions legible in both the catalogue and itinerary. */
+html body :is(#saleCards,.ticketOptions) a.ticketAction[data-seller]:any-link{
+ display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+ width:fit-content;max-width:100%;min-height:44px;padding:11px 16px;
+ margin:10px 0 12px;border-radius:13px;background:#202332;color:#fff;
+ -webkit-text-fill-color:#fff;text-decoration:none;white-space:normal;
+ font-size:15px;font-weight:700;line-height:1.35;text-align:center;opacity:1
+}
+html body :is(#saleCards,.ticketOptions) a.ticketAction[data-seller]:is(:hover,:focus-visible){background:#414862;color:#fff}
+html body :is(#saleCards,.ticketOptions) a.ticketAction[data-seller]:focus-visible{outline:3px solid #d24910;outline-offset:3px}
+html body #saleCards .eventCard button[data-instead],html body .ticketOptions button[data-reject]{background:#f4ede6;color:#452f20;min-height:44px;margin:0 6px 6px 0}
+html body #saleCards .eventCard button[data-session]{background:#191916;color:white;min-height:44px;margin:0 0 6px}

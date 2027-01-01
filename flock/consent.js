@@ -167,6 +167,7 @@ function leisurePanel(pin){
  if(pin.leisureResult){
   const x=pin.leisureResult
   add('strong','Все выбрали · '+x.title)
+  if(x.task)add('p',x.task)
   add('p',x.conditional?'В программе есть резерв времени. Уточните адрес, начало и места у организатора. Брони нет.':'Программа обновлена. Проверьте время и подтвердите поездку заново.')
   return
  }
@@ -178,9 +179,9 @@ function leisurePanel(pin){
   button.setAttribute('aria-pressed',String(option.id===poll.mine))
   const label=document.createElement('span')
   label.textContent=option.title+(option.duration?' · '+option.duration+' мин':'')
-  if(option.conditional||option.video){
+  if(option.conditional||option.video||option.task){
    const small=document.createElement('small')
-   small.textContent=option.conditional?'Предварительно · нужно согласовать с площадкой':'Пауза для просмотра · без посещения музея'
+   small.textContent=option.task?'Последние 10 минут прогулки · '+option.task:option.conditional?'Предварительно · нужно согласовать с площадкой':'Пауза для просмотра · без посещения музея'
    label.append(small)
   }
   const count=document.createElement('b')
