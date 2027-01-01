@@ -99,6 +99,7 @@ function agreementPanel(){
  const pin=room.pin
  const stops=[...(pin.snapshot||room.ideas).filter(x=>x.city===pin.city),...pin.program].sort((a,b)=>a.at-b.at)
  tripSummary(pin,stops)
+ leisurePanel(pin)
  status.hidden=false
  status.classList.toggle('done',complete)
  $('decisionTitle').textContent=complete?'Все согласны':mine.confirmed?'Твой ответ принят':'Подходит поездка?'
@@ -150,3 +151,56 @@ document.addEventListener('DOMContentLoaded',()=>{
 const observer=new IntersectionObserver(observePlan,{rootMargin:'-105px 0px -45px 0px'})
  for(const key of ['plan','decision'])observer.observe(document.getElementById(key))
 },{once:true})
+
+function leisurePanel(pin){
+ const poll=room.leisure
+ if(!poll&&!pin.leisureResult)return
+ const box=document.createElement('section')
+ box.className='leisurePoll'
+ const add=(tag,text)=>{
+  const el=document.createElement(tag)
+  el.textContent=text
+  box.append(el)
+  return el
+ }
+ $('approvalSummary').append(box)
+ if(pin.leisureResult){
+  const x=pin.leisureResult
+  add('strong','Все выбрали · '+x.title)
+  add('p',x.conditional?'В программе есть резерв времени. Уточните адрес, начало и места у организатора. Брони нет.':'Программа обновлена. Проверьте время и подтвердите поездку заново.')
+  return
+ }
+ add('strong','Что выберем вместе?')
+ add('p','Ответили '+poll.answered+' из '+poll.total+'. Когда все выберут один вариант, Алиса пересоберёт день. Время поездов не изменится.')
+ for(const option of poll.options){
+  const button=add('button','')
+  button.type='button'
+  button.setAttribute('aria-pressed',String(option.id===poll.mine))
+  const label=document.createElement('span')
+  label.textContent=option.title+(option.duration?' · '+option.duration+' мин':'')
+  if(option.conditional||option.video){
+   const small=document.createElement('small')
+   small.textContent=option.conditional?'Предварительно · нужно согласовать с площадкой':'Пауза для просмотра · без посещения музея'
+   label.append(small)
+  }
+  const count=document.createElement('b')
+  count.textContent=option.count+' / '+poll.total
+  button.append(label,count)
+  button.onclick=run(async()=>{
+   if(poll.mine===option.id)return
+   const buttons=box.querySelectorAll('button')
+   buttons.forEach(b=>b.disabled=true)
+   try{
+    count.textContent='…'
+    const next=await api('leisureVote',{choice:option.id,version:poll.version})
+    sync(next)
+   }finally{
+    count.textContent=option.count+' / '+poll.total
+    buttons.forEach(b=>b.disabled=false)
+   }
+  })
+ }
+ if(poll.blocked)add('p','Вариант не помещается между поездами с учётом остальных пожеланий. Сохранили прежний план. Можно поменять голос.')
+ else if(poll.answered===poll.total)add('p',poll.options.at(-1).count===poll.total?'Все решили оставить план.':'Голоса разделились. План пока прежний.')
+ else if(poll.mine)add('p','Голос принят. До единогласия можно выбрать другой вариант.')
+}

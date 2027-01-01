@@ -1,3 +1,4 @@
+import {choices as leisureChoices,poll as leisurePoll,vote as leisureVote,rebuildProgram} from './leisure-vote.mjs'
 import {checkRail} from './group-seats.mjs'
 import {AsyncLocalStorage} from 'node:async_hooks'
 const railScope=new AsyncLocalStorage()
@@ -114,7 +115,7 @@ function journey(qa){
  }):[]
  const ratio=(a,b)=>counts[b]?Math.round(1000*(counts[a]||0)/counts[b])/10:null
  const qualityStats={wishPercent:ratio('quality_covered','quality_requested'),walkPercent:ratio('quality_calculated','quality_legs'),localLegs:counts.quality_osm||0,catalogStops:counts.quality_catalog||0,railTimeouts:counts.rail_deadline||0}
- return {qualityStats,series,path:companyPath(db,qa),participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
+ return {leisureStats:{success:ratio('leisure_rebuilt','leisure_consensus'),votes:counts.leisure_vote||0},qualityStats,series,path:companyPath(db,qa),participation:participation(db,qa),...counts,...cohort,...audience,daily,median:speed[Math.ceil(speed.length*.5)-1]?.ms??null,p95:speed[Math.ceil(speed.length*.95)-1]?.ms??null}
 }
 const stats=()=>({journey:journey(0),testJourney:journey(1),...db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned,total(edited) edited,total(preferences) preferences,total(failed) failed,total(backup) backup,total(copied) copied,min(created) since FROM funnel').get(),qa:db.prepare('SELECT count(*) created,total(joined) joined,total(built) built,total(pinned) pinned FROM checks').get()})
 const files={'/go/mini.html':['mini.html','text/html'],'/go/mini.js':['mini.js','text/javascript'],'/go/mini.css':['mini.css','text/css'],'/go/volt-avatar.jpg':['volt-avatar.jpg','image/jpeg'],'/go/tickets.css':['tickets.css','text/css'],'/go/tickets.js':['tickets.js','text/javascript'],'/go/consent.css':['consent.css','text/css'],'/go/consent.js':['consent.js','text/javascript'],'/go/volt.js':['volt.js','text/javascript'],...Object.fromEntries(['unbounded-en.woff2','unbounded-ru.woff2'].map(f=>['/go/'+f,[f,'font/woff2']])),'/go/unbounded-LICENSE':['unbounded-LICENSE','text/plain'],'/go/manrope-LICENSE':['manrope-LICENSE','text/plain'],'/go/faces.webp':['faces.webp','image/webp'],'/go/walk.webp':['walk.webp','image/webp'],...Object.fromEntries(['leaflet.js','leaflet.css','map.js','map.css'].map(f=>['/go/'+f,[f,f.endsWith('.js')?'text/javascript':'text/css']])),'/go/volt.webp':['volt.webp','image/webp'],'/go/wolf.svg':['wolf.svg','image/svg+xml'],...Object.fromEntries(Array.from({length:6},(_,i)=>['/go/city'+i+'.webp',['city'+i+'.webp','image/webp']])),'/go/':['index.html','text/html'],'/go/app.js':['app.js','text/javascript'],'/go/app.css':['app.css','text/css'],'/go/bird.svg':['bird.svg','image/svg+xml'],'/go/sky.svg':['sky.svg','image/svg+xml'],'/go/ru.woff2':['ru.woff2','font/woff2'],'/go/en.woff2':['en.woff2','font/woff2']}
@@ -815,7 +816,7 @@ const server=createServer(async(req,res)=>{
  if(op==='copied'&&room.people.some(p=>p.key===me)){mark(key,'copied');record('copy')}
  const before=room.people.find(p=>p.key===me)
  const calendarConflict=()=>!!(room.pin?.route?.main&&room.pin.day===room.day&&room.people.some(p=>p.windows)&&!fits(commonTime(room.people),room.pin.route))
- const response=(extra={})=>send({...extra,alerts:watch.status(key,me,room),calendarConflict:calendarConflict(),qa,destination:room.destination,planVersion:agreement(room)?.version,owner:room.owner===me,expires:row?.expires??Date.now()+30*86400000,id:key,day:room.day,walk:room.walk,revision:room.revision,pin:room.pin,ideas:room.ideas,sharedSlots:room.people.some(p=>p.windows)?commonTime(room.people):null,people:room.people.map(({key,windows,calendarRef,agenda,checked,...p})=>({...p,linked:!!calendarRef,calendar:!!windows,windows:key===me?windows:undefined,mine:key===me,stationYes:!!agreement(room)?.stationKeys?.includes(key),stationNo:!!agreement(room)?.declined?.includes(key),confirmed:!!agreement(room)?.keys.includes(key)}))})
+ const response=(extra={})=>send({...extra,leisure:leisurePoll(room,me),alerts:watch.status(key,me,room),calendarConflict:calendarConflict(),qa,destination:room.destination,planVersion:agreement(room)?.version,owner:room.owner===me,expires:row?.expires??Date.now()+30*86400000,id:key,day:room.day,walk:room.walk,revision:room.revision,pin:room.pin,ideas:room.ideas,sharedSlots:room.people.some(p=>p.windows)?commonTime(room.people):null,people:room.people.map(({key,windows,calendarRef,agenda,checked,...p})=>({...p,linked:!!calendarRef,calendar:!!windows,windows:key===me?windows:undefined,mine:key===me,stationYes:!!agreement(room)?.stationKeys?.includes(key),stationNo:!!agreement(room)?.declined?.includes(key),confirmed:!!agreement(room)?.keys.includes(key)}))})
  if(['tgGroup','tgUnlink','tgVote'].includes(op)){
   check(!!before)
   const {choice,act}=JSON.parse(raw)
@@ -872,6 +873,21 @@ const server=createServer(async(req,res)=>{
  const update=db.prepare('UPDATE rooms SET body=? WHERE id=? AND body=?').run(JSON.stringify(room),key,row.body)
  if(!update.changes)throw Error('План изменился. Обнови страницу.')
  record('budget_saved',key,room.revision)
+ return response()
+ }
+ if(op==='leisureVote'){
+ check(before&&room.pin&&room.pin.day===room.day&&!calendarConflict())
+ const body=JSON.parse(raw)
+ const events=await leisureVote(room,me,body,(pin,option)=>rebuildProgram(pin,option,room.people,
+   (program,priority,people)=>schedule(program,pin.snapshot||room.ideas,pin.route,pin.city,pin.day,coordinates[pin.city],priority,null,people)))
+ if(!events.length)return response()
+ db.exec('BEGIN IMMEDIATE')
+ try{
+  if(!db.prepare('UPDATE rooms SET body=? WHERE id=? AND body=? AND expires>?').run(JSON.stringify(room),key,row.body,Date.now()).changes)throw Error('Друзья обновили план. Открой его и проголосуй ещё раз.')
+  for(const event of events)record(event,key,body.version)
+  db.exec('COMMIT')
+ }catch(e){db.exec('ROLLBACK');throw e}
+ if(events.includes('leisure_rebuilt'))watch.wake(key)
  return response()
  }
  if(op==='seats'){
@@ -1036,11 +1052,14 @@ const server=createServer(async(req,res)=>{
  if(saved&&op==='create')room.pin={snapshot:room.ideas,...saved.draft,savedRevision:room.revision+1}
  if(op==='pin'||saved&&op==='create'){
  room.pin.version=room.revision+1
+ delete room.leisure
+ if(room.people.length>=2)room.pin.leisureOptions=leisureChoices(room.pin)
  delete room.answers
  }
  if(saved)previews.delete(requested)
  room.revision++
  db.prepare('INSERT INTO rooms VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body').run(key,JSON.stringify(room),Date.now()+30*86400000)
+ if(op==='pin'&&room.pin.leisureOptions?.length)record('leisure_offered',key,room.revision)
  if(op==='leave')watch.leave(key,me)
  if(op==='join'&&before?.calendarRef&&!room.people.find(x=>x.key===me)?.calendarRef)watch.withdraw(key,me)
  if(room.pin)watch.wake(key)

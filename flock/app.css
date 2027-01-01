@@ -1097,3 +1097,11 @@ img.poiShot[hidden]{display:none}
 .railInventory p{margin:5px 0;white-space:pre-line}
 .railInventory button{margin:8px 6px 0 0;min-height:44px;font-size:15px}
 .railInventory button[aria-pressed=true]{background:#174ac1;color:#fff}
+
+#decision .leisurePoll{display:grid;gap:9px;margin:16px 0;padding:16px;background:#f1f5ff;border-radius:18px;color:#172b4d}
+#decision .leisurePoll p,#decision .leisurePoll small{margin:0;color:#435676;line-height:1.45;font-size:14px}
+#decision .leisurePoll button{display:flex;justify-content:space-between;align-items:center;text-align:left;white-space:normal;max-width:100%;gap:10px;min-height:48px;padding:12px;background:white;color:#173057;border:1px solid #bac9e3;border-radius:13px;font:inherit}
+#decision .leisurePoll button[aria-pressed=true]{border-color:#2453bd;background:#e1ebff;box-shadow:inset 0 0 0 1px #2453bd}
+#decision .leisurePoll button[aria-pressed=true] span:before{content:'✓ ';color:#1547a0}
+#decision .leisurePoll b{white-space:nowrap;font-size:14px}
+#decision .leisurePoll small{display:block;margin-top:4px}
