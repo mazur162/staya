@@ -1,14 +1,17 @@
 import {DatabaseSync} from 'node:sqlite'
 import {spawn} from 'node:child_process'
-import {randomUUID} from 'node:crypto'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {randomUUID,createHmac} from 'node:crypto'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
 const dir=mkdtempSync(tmpdir()+'/staya-'),path=dir+'/test.sqlite'
 const port=34000+Math.floor(Math.random()*9000)
 const offline='data:text/javascript,'+encodeURIComponent("globalThis.fetch=async()=>{throw Error('offline')}")
-const server=spawn(process.execPath,['--import',offline,'server.mjs'],{stdio:'inherit',env:{PATH:process.env.PATH,STAYA_PORT:String(port),FLOCK_DB:path}})
-const call=async data=>(await fetch('http://127.0.0.1:'+port+'/go/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).json()
+const telegramKey='TEST'
+for(const name of ['ya','rasp','timepad'])writeFileSync(dir+'/'+name,'')
+writeFileSync(dir+'/travel',JSON.stringify({voltTelegram:telegramKey}))
+const server=spawn(process.execPath,['--import',offline,'server.mjs'],{stdio:'inherit',env:{PATH:process.env.PATH,STAYA_PORT:String(port),FLOCK_DB:path,CREDENTIALS_DIRECTORY:dir}})
+const call=async(data,endpoint='api')=>(await fetch('http://127.0.0.1:'+port+'/go/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).json()
 try{
  let opts
  for(let i=0;i<50&&!opts;i++){await new Promise(r=>setTimeout(r,60));opts=await call({op:'options'}).catch(()=>null)}
@@ -58,5 +61,38 @@ try{
  const changed=await call({...third,from:300,to:460})
  const clash=await call({...group,stream:false,revision:changed.revision})
  assert.ok(clash.error&&!clash.draft)
+
+ // A signed Mini App can refine a website preview and save it in the same profile.
+ async function profile(id){
+  const user=JSON.stringify({id}),auth_date=Math.floor(Date.now()/1000)
+  const secret=createHmac('sha256','WebAppData').update(telegramKey).digest()
+  const hash=createHmac('sha256',secret).update('auth_date='+auth_date+'\nuser='+user).digest('hex')
+  const data=new URLSearchParams({auth_date,user,hash}).toString()
+  const {ticket}=await call({op:'open',data},'mini')
+  const list=()=>call({op:'list',ticket},'mini')
+  const {token}=await list()
+  assert.ok(ticket&&token)
+  return {ticket,token,list}
+ }
+ const me=await profile(111),other=await profile(222)
+ const first=await call({...request,token:me.token})
+ assert.ok([first,...first.variants].some(x=>x.draft.route.out[0]<540))
+ const refined=await call({...request,token:me.token,question:'Выезд после 09:00, домой до 20:00',
+  history:[request.question],previous:first.draftId,context:{...request.context,auto:false}})
+ const alternatives=[refined,...refined.variants]
+ assert.ok(alternatives.length>1)
+ for(const {draft} of alternatives)assert.ok(draft.route.out[0]>=540&&draft.route.main[1]<=1200)
+ const picked=alternatives.at(-1)
+ const accept={op:'accept',test:true,token:me.token,draftId:picked.draftId}
+ assert.ok((await call({...accept,miniTicket:other.ticket})).error)
+ assert.equal((await me.list()).rooms.length,0)
+ const saved=await call({...accept,miniTicket:me.ticket})
+ const {rooms}=await me.list()
+ assert.equal(rooms.length,1)
+ assert.equal(rooms[0].id,saved.id)
+ assert.deepEqual(rooms[0].numbers,[picked.draft.route.out[2],picked.draft.route.main[2]])
+ assert.deepEqual(rooms[0].stops.map(x=>x.name),picked.draft.program.map(x=>x.note))
+ assert.ok((await call({...accept,miniTicket:me.ticket})).error)
+ assert.equal((await other.list()).rooms.length,0)
  db.close()
 }finally{server.kill();rmSync(dir,{recursive:true,force:true})}

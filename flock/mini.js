@@ -354,12 +354,12 @@
  const shortDay=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'})
  let catalog,choice,choices=[],lastText='',guestToken
  function legLabel(r,i){
-  return r.kind==='outside'?(i?'В Лобню':'Из Лобни'):(i?'В Москву':'Из Москвы')
+  return i?'В Москву':r.kind==='outside'?'Из Лобни':'Из Москвы'
  }
  function trainDetails(ticket,{station,kind,numbers,backup}){
   ticket.querySelector('.connections')?.remove()
   const details=parts('details','connections',el('summary','Подробнее о поездах'))
-  if(kind==='outside')details.append(hint('До станции Лобня и обратно добираешься самостоятельно.'))
+  if(kind==='outside')details.append(hint('До Лобни добираешься самостоятельно. Обратно поезд идёт на Савёловский вокзал в Москве.'))
   else if(station&&station!=='Москва')details.append(hint((kind==='rail'?'Поезд дальнего следования · ':'')+station+' вокзал'))
   const trains=(numbers||[]).map((n,i)=>n?(i?'Обратно':'Туда')+' № '+n:'').filter(Boolean)
   if(trains.length)details.append(hint(trains.join(' · ')))
