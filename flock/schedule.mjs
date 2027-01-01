@@ -36,7 +36,7 @@ async function stop(x,row,center,day){
  }
  return {x,point:food?null:await locate(row[0]+', '+title,center)}
 }
-export function arrange(nodes,dist,start,end,priority,station,people=[]){
+export function arrange(nodes,dist,start,end,priority,station,climate,people=[]){
  let best=-Infinity,answer=[]
  const fixed=nodes.filter(n=>n.fixed).sort((a,b)=>a.x.at-b.x.at)
  const free=nodes.filter(n=>!n.fixed).slice(0,6)
@@ -63,6 +63,9 @@ export function arrange(nodes,dist,start,end,priority,station,people=[]){
  let at=n.fixed?x.at:Math.max(earliest,x.tag==='Еда'?690:x.tag==='Музеи'&&!n.windows?600:0)
  if(at<earliest||!n.manual&&at+x.duration>end)continue
  let slot
+ if(climate&&!n.fixed&&climate.outside(x)){
+  for(const s of climate.wet)if(at<s.to&&at+x.duration>s.from)at=s.to
+ }
  if(n.windows){
  slot=n.windows.find(([a,b])=>Math.max(a,at)+x.duration<=b&&(at>=a||!n.fixed))
  if(!slot)continue
@@ -70,8 +73,10 @@ export function arrange(nodes,dist,start,end,priority,station,people=[]){
  }
  if(!n.fixed&&(at+x.duration>end||x.tag==='Еда'&&!x.flexMeal&&at>900||x.tag==='Музеи'&&!n.windows&&at>960))continue
  if(!n.fixed&&fixed[j]&&at+x.duration>fixed[j].x.at)continue
+ if(climate&&!n.fixed&&climate.outside(x)&&climate.wet.some(s=>at<s.to&&at+x.duration>s.from))continue
+ if(climate&&!n.manual&&path.filter(m=>!m.manual).length>=climate.initial)continue
  const value={...x,localWalk:!!dist?.local?.has(prev?.index+","+n.index),point:n.point,backWalk:undefined,at,slot,walkMinutes:walk,estimated:path.length>0&&walk===null}
- visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:1000)+(x.note===priority?50000*(people.length+1):0)+(x.wanted&&!n.manual?6000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
+ visit(left.filter(m=>m!==n),j+Number(!!n.fixed),n,at+x.duration,score+(n.manual?0:n.extra?650:1000)+(x.note===priority?50000*(people.length+1):0)+(x.wanted&&!n.manual?6000:0)+(slot?40:0)-(walk??(prev?20:0))-Math.abs(at-x.at)/100,[...path,{value,manual:n.manual}])
  }
  }
  visit(free,0,station==null?null:{index:station},start,0,[])
@@ -96,10 +101,10 @@ export function substitute(n,places,day,start,end,used){
  }
  return options[0]
 }
-export async function schedule(program,ideas,route,city,day,center,priority,people=[]){
+export async function schedule(program,ideas,route,city,day,center,priority,climate,people=[]){
  const row=atlas[city]
  const rail=railway(row[0],center)
- const nodes=await Promise.all(program.map(async x=>({...await stop(x,row,center,day),fixed:!!x.link})))
+ const nodes=await Promise.all(program.map(async (x,i)=>({extra:climate&&i>=climate.initial,...await stop(x,row,center,day),fixed:!!x.link})))
  const fixedNodes=await Promise.all(ideas.filter(x=>x.city===city).map(async x=>{
  const point=x.chosen?x.point:row.slice(1).includes(x.note)?await locate(row[0]+', '+x.note,center):null
  return {x,point,windows:x.windows,manual:true,fixed:true}
@@ -128,7 +133,7 @@ export async function schedule(program,ideas,route,city,day,center,priority,peop
  }
  const base=await rail,station=base?points.push(base)-1:null
  const dist=fillWalk(city,points,await matrix(points))
- const ordered=arrange(nodes,dist,route.out[1]+30,Math.min(1320,route.main[0]-30),priority,station,people)
+ const ordered=arrange(nodes,dist,route.out[1]+30,Math.min(1320,route.main[0]-30),priority,station,climate,people)
  Object.defineProperty(ordered,'checks',{value:nodes.filter(n=>!n.manual).map(({x,windows,source})=>({tag:x.tag,note:x.note,duration:x.duration,windows,source:source||(city===2&&x.note===row[3]&&day.startsWith('2027-01-')?'музея':undefined)}))})
  return ordered
 }

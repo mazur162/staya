@@ -1,5 +1,7 @@
 import {businesses,daylight} from './travel.mjs'
 import {hours} from './schedule.mjs'
+import {suggestions} from './catalog.mjs'
+import {atlas} from './guide.mjs'
 
 const wiki='https://wikipedia.caseyjhand.com/mcp', stays='https://marshrut.me/api/agent/mcp'
 export function unpack(text){
@@ -31,7 +33,11 @@ async function load({kind,city,center,day,until,weather}){
  }
  if(kind==='cafe'){
   const cafes=await businesses('кафе',center)
-  if(!cafes)throw Error('2GIS')
+  if(!cafes?.length){
+   const id=atlas.findIndex(row=>row[0]===city)
+   const options=suggestions(id,'Еда',day,480,1320,60,null,5)
+   return {source:'osm',items:options.map(p=>({name:p.name,meta:p.address||'',hours:p.windows,minutes:60,url:'https://yandex.ru/maps/?pt='+p.point.join(',')+'&z=18'}))}
+  }
   return {items:cafes.map(x=>({name:x.name,meta:x.address_name||'',hours:hours(x.schedule,day),minutes:60,url:'https://yandex.ru/maps/?pt='+x.point.lon+','+x.point.lat+'&z=18'}))}
  }
  if(kind==='sights'){

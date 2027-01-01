@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fffaf2">
+<title>Стая · Вольт</title>
+<link rel="stylesheet" href="mini.css">
+<script defer src="mini.js"></script>
+</head>
+<body><main>
+<header><img src="volt-avatar.jpg" width="46" height="46" alt="Вольт"><strong>стая</strong><span>Из Москвы на день</span></header>
+<section class="intro"><div><small>ПРИВЕТ, Я ВОЛЬТ</small><h1>Соберём<br>друзей?</h1></div><img width="134" height="134" src="volt-avatar.jpg" alt=""></section>
+<p>Спрошу, кто когда свободен и что любит. Вы выберете маршрут голосованием.</p>
+<a class="main" href="https://t.me/StayaVoltTripBot?startgroup=trip" target="_blank" rel="noopener noreferrer">Создать поездку в чате <span>↗</span></a>
+<a href="./">Собрать маршрут на сайте <span>→</span></a>
+<section id="trips" hidden><h2>Мои поездки</h2><div id="list"></div></section>
+<p id="status" role="status" hidden></p>
+<h2>Что написать Вольту?</h2>
+<p class="sub">Нажми, чтобы скопировать. Вставь в чат друзей и замени время или город на свои.</p>
+<button data-copy="/trip"><span>Начать опрос в группе<b>/trip</b></span></button>
+<button data-copy="/time 09:15 20:40"><span>Указать свои часы<b>/time 09:15 20:40</b></span></button>
+<button data-copy="/wish Коломна, музеи и кафе"><span>Предложить город и досуг<b>/wish Коломна, музеи и кафе</b></span></button>
+<button data-copy="/ask А если выехать после 10:00?"><span>Изменить готовый план<b>/ask А если выехать после 10:00?</b></span></button>
+<div id="toast" role="status" hidden></div>
+</main></body></html>

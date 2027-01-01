@@ -121,7 +121,8 @@ export async function consult(db,profile,q,context,history){
  const r=await generation(db,()=>request('https://ai.api.cloud.yandex.net/v1/chat/completions',{model:'gpt://'+folderId+'/aliceai-llm-flash',messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.2,max_tokens:430}))
  const v=JSON.parse(r.choices[0].message.content.match(/\{[\s\S]*\}/)[0])
  if(typeof v.answer!=='string'||!v.answer.trim())throw Error()
- const {patch,explicit}=interpret(q,context,v)
+ const {patch,explicit,answer}=interpret(q,context,v)
+ if(context.telegram)return {patch,explicit,answer}
  return {patch,explicit}
  })
  }catch(e){throw Error(e.message==='limit'?'Бюджет ИИ на месяц исчерпан. Доступен обычный подбор.':'Вольт не ответил. Попробуй ещё раз или используй форму.')}

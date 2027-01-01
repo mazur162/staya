@@ -1,6 +1,6 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Стая · Поездки с друзьями</title><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="map.css"><link rel="stylesheet" href="consent.css"><link rel="icon" href="wolf.svg">
-<link rel="stylesheet" href="tickets.css"><main><a class="skip" href="#assistant">Перейти к подбору</a><nav><a href="./"><span class="wolfmark" aria-hidden="true"></span>стая</a><div class="tabs" aria-label="Разделы поездки"><button data-jump="assistant">Подбор</button><button data-jump="crew">Компания</button><button data-jump="result">План</button><button data-jump="fun">Досуг</button></div><button id="share"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3m3-14v8m-4-4h8"/></svg>Пригласить</button></nav><div id="qa" hidden>Тестовый режим · <a href="./">Новая поездка</a></div>
+<link rel="stylesheet" href="tickets.css"><link rel="stylesheet" href="together.css"><link rel="stylesheet" href="volt-alerts.css"><main><a class="skip" href="#assistant">Перейти к подбору</a><nav><a href="./"><span class="wolfmark" aria-hidden="true"></span>стая</a><div class="tabs" aria-label="Разделы поездки"><button data-jump="assistant">Подбор</button><button data-jump="crew">Компания</button><button data-jump="result">План</button><button data-jump="fun">Досуг</button></div><button id="share"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3m3-14v8m-4-4h8"/></svg>Пригласить</button></nav><div id="qa" hidden>Тестовый режим · <a href="./">Новая поездка</a></div>
 <button type="button" id="reviewPlan" hidden></button><details id="recent" hidden><summary>Мои поездки</summary><div id="historyList"></div></details>
 <header><svg class="trail" viewBox="0 0 280 135" aria-hidden="true" fill="none" stroke="#fa6729" stroke-width="3"><path stroke-linecap="round" stroke-dasharray="6 10" d="M8 115C82 131 188 60 128 42S118 151 245 26"/><circle cx="8" cy="115" r="6" fill="#fcfaf5"/><path fill="#ff631f" stroke-linejoin="round" d="m222 23 47-15-17 42-7-18z"/><path stroke="#fff" d="m242 31 19-17"/></svg><button type="button" class="voltButton" aria-label="Поприветствовать Вольта" title="Привет, Вольт!"><span class="volt" data-pose="stride" aria-hidden="true"></span></button><div class="voltTools"><button id="motionSwitch" aria-label="Пауза анимации Вольта">Ⅱ Пауза</button></div><div><small>Из Москвы · 18 направлений</small><h1>Куда поедем<br><span>вместе?</span></h1><p class="voltHello">Привет, я Вольт! Люблю путешествовать и помогу собрать поездку для всей компании.</p></div></header>
 <section id="assistant"><div class="top"><h2>Куда и когда?</h2><button id="clearChat" hidden>Очистить чат</button></div>
@@ -9,11 +9,11 @@
 <label class="cityOption">Куда<button type="button" id="chooseCity" aria-haspopup="dialog" disabled>На выбор Вольта</button></label><input type="hidden" id="destination" value="">
 <label>Дата поездки<input form="join" type="date" id="day" required></label>
 </div>
-<div id="conditions" role="status" hidden></div><button id="townGuide" hidden>Досуг →</button><details id="timePanel"><summary><span>Время поездки</span><b id="timeRange"></b></summary><div class="timeInputs"><label>Не раньше<input form="join" type="time" id="from" value="08:00" required></label>
+<button id="scheduleAlert" type="button" hidden></button><div id="conditions" role="status" hidden></div><button id="townGuide" hidden>Досуг →</button><details id="timePanel"><summary><span>Время поездки</span><b id="timeRange"></b></summary><div class="timeInputs"><label>Не раньше<input form="join" type="time" id="from" value="08:00" required></label>
 <label>Возвращение<input form="join" type="date" id="returnDay" required></label>
 <label>В Москве до<input form="join" type="time" id="to" value="21:00" required></label>
 </div><div class="quick"><button id="tomorrow">Завтра</button><button id="weekend">В субботу</button><button id="flex">Весь день</button></div>
-<details id="bounds"><summary id="lengthText">В городе от 3 часов</summary>
+<button type="button" class="calLink" id="myCalendar"></button><details id="bounds"><summary id="lengthText">В городе от 3 часов</summary>
 <div class="pair"><label>Минимум<input form="join" id="walk" required value="3:00" maxlength="6" placeholder="Ч:ММ"></label><label>Максимум<input form="join" id="limit" maxlength="6" placeholder="Без лимита"></label></div>
 <small>Например, 2:45 — два часа 45 минут. До станции и обратно добавим ещё по 30 минут.</small></details>
 </details><div id="arrival" hidden><label>Как тебя зовут?<input id="quickName" maxlength="24" placeholder="Имя или ник"></label><details id="welcomeTopics"><summary>Мои интересы · по желанию</summary><div id="welcomePrefs"></div></details><small id="joinPrivacy">Имя, время и интересы увидят участники по ссылке.</small><button class="primary" id="answer">Отправить моё время</button></div>
@@ -31,8 +31,9 @@
 <span id="loadingState" role="status"></span><details class="aboutAI"><summary>О данных</summary>Запрос, время, интересы и голоса без имён. Не указывай личные данные. Чат виден только тебе.</details></div><div id="conversation" role="log" aria-live="polite"></div></section>
 
 <div class="layout"><aside id="crew"><section><h2>Кто едет <span id="count"></span></h2>
-<div id="people"></div><p id="common"></p>
-<details id="poll" hidden><summary>Предложить другие даты</summary><p>Отметь все подходящие дни. Когда все согласны, организатор сможет перенести поездку. Время и идеи сохранятся.</p><input type="date" id="extraDate" aria-label="Другая дата"><button id="voteDay">Добавить дату</button><div id="otherDays"></div></details><form id="join"><label>Имя или ник<input required maxlength="24" id="nick" placeholder="Имя или ник"></label>
+<div id="people"></div><p id="common"></p><button class="calLink" id="crewCalendar" type="button"></button>
+<label id="voltPermission" hidden><input id="voltAllow" type="checkbox"><span>Сверять мою занятость в фоне<small>Только для этой поездки, пока есть подписчики. Без названий встреч.</small></span></label>
+<section id="dateFinder" hidden><button id="compareDays" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12M3 12h6M3 18h6M18 18l4 4"/><circle cx="15" cy="15" r="4"/></svg>Сравнить выходные</button><div id="weekResults" aria-live="polite"></div></section><details id="poll"  hidden><summary>Предложить другие даты</summary><p>Отметь все подходящие дни. Когда все согласны, организатор сможет перенести поездку. Время и идеи сохранятся.</p><input type="date" id="extraDate" aria-label="Другая дата"><button id="voteDay">Добавить дату</button><div id="otherDays"></div></details><form id="join"><label>Имя или ник<input required maxlength="24" id="nick" placeholder="Имя или ник"></label>
 <label id="ticketCity">Билеты для города<select id="city"></select></label>
 <fieldset><legend>Что тебе интересно?</legend><div id="prefs"></div></fieldset>
 
@@ -42,7 +43,11 @@
 </section></aside>
 <article><section id="dest"><div class="top"><h2>Голосование</h2><small id="mode"></small></div>
 <div id="votes"></div><button type="button" id="moreCity" aria-haspopup="dialog">+ Другие варианты</button><button type="submit" form="join" class="saveHere" id="saveVotes" hidden>Сохранить ответ для группы</button><p id="why"></p></section>
-<section id="result"><h2>План поездки</h2><div id="decision" hidden aria-live="polite"><div id="approvalSummary"></div><strong id="decisionTitle"></strong><span id="decisionCount"></span><small id="pending"></small><button type="button" id="confirmTrip"></button></div><div id="plan"></div><div id="actions"><button id="live" class="primary">Собрать программу</button><button id="demo">Пример маршрута</button></div><button id="calendar" hidden>Скачать для календаря ↓</button></section>
+<section id="result"><h2>План поездки</h2><div id="decision" hidden aria-live="polite"><div id="approvalSummary"></div><strong id="decisionTitle"></strong><span id="decisionCount"></span><small id="pending"></small><button type="button" id="confirmTrip"></button></div><aside id="voltAlert" hidden>
+<div class="voltRow"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 2 11l7 3 3 7 9-18ZM9 14 21 3" stroke-linejoin="round" stroke="currentColor" stroke-width="2" fill="none"/></svg><div><b id="voltTitle">Вольт в Telegram</b><small id="voltHint"></small></div>
+<button id="voltConnect" type="button">Подключить Telegram</button></div>
+<div id="voltStep" role="status" hidden><span id="voltText"></span> <a id="voltOpen" target="_blank" rel="noopener noreferrer" hidden>Открыть Telegram ↗</a></div>
+</aside><div id="plan"></div><div id="actions"><button id="live" class="primary">Собрать программу</button><button id="demo">Пример маршрута</button></div><a id="addGoogle" target="_blank" rel="noopener noreferrer" hidden>Добавить в Google Календарь ↗</a><button id="calendar" hidden>Скачать для календаря ↓</button></section>
 <section id="friends"><h2>Идеи друзей</h2><p><button type="button" id="fromGuide">Найти в досуге →</button></p><div id="ideas"></div>
 <form id="add"><input type="hidden" id="place"><div id="ideaTown"></div><label>Что делаем?<input id="note" maxlength="100" placeholder="Например, обед в центре" required></label>
 <div class="pair"><label>Начало<input type="time" id="at" required value="13:00"></label><label>Сколько минут<input type="number" min="1" max="720" required id="duration" value="60"></label></div>
@@ -55,4 +60,19 @@
 <input id="filter" aria-label="Поиск города" autocomplete="off" placeholder="Найти город" type="search" autofocus>
 <button id="autoPick">✦ На выбор Вольта</button><div id="matches"></div><button id="doneVotes" class="primary" hidden>Готово</button></dialog>
 <dialog id="invite"><button id="close" aria-label="Закрыть">×</button><h2>Пригласи друзей</h2><p>Друзья смогут указать время и предложить идеи. Ответы видны всем по ссылке.</p><p id="expiry"></p><input readonly id="url" aria-label="Ссылка на поездку"><button id="nativeInvite" hidden>Поделиться…</button><button id="copy" class="primary">Скопировать ссылку</button><button id="rotate" hidden>Заменить ссылку</button></dialog>
-<div id="notice" role="status" hidden></div></main><script src="leaflet.js"></script><script src="map.js"></script><script src="consent.js"></script><script src="tickets.js"></script><script src="app.js"></script><script src="volt.js"></script></html>
+<div id="notice" role="status" hidden></div></main><script src="leaflet.js"></script><script src="map.js"></script><script src="consent.js"></script><script src="tickets.js"></script><dialog id="calendarBox" aria-labelledby="calTitle">
+<button id="calClose" aria-label="Закрыть" type="button">×</button>
+<h2 id="calTitle">Моё свободное время</h2>
+<div id="calDay"></div>
+<label id="calName" hidden>Имя для друзей<input id="calNick" maxlength="24" placeholder="Имя или ник"></label>
+<section id="mcpEntry" hidden><button type="button" id="mcpStart">Подключить Google Календарь</button><p id="mcpInfo"></p><button id="detachGoogle" type="button" hidden>Отключить Google Календарь</button></section>
+<button type="button" id="googleRead"  hidden>Сверить с Google Календарём</button>
+<button type="button" id="calPick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Выбрать файл .ics</button>
+<input hidden id="calFile" type="file" accept=".ics,text/calendar" multiple>
+<details><summary>Где взять файл Google Календаря?</summary>На компьютере открой <a href="https://calendar.google.com/calendar/u/0/r/settings/export" target="_blank" rel="noopener">экспорт Google ↗</a>. Распакуй архив и выбери один или несколько файлов .ics.</details>
+<p>Файл .ics разбирается на устройстве. Обновление файла вручную.</p>
+<div id="calStatus" role="status"></div>
+<button id="calApply" class="primary" type="button" hidden></button>
+<button id="calClear" type="button" hidden>Вернуться к ручному времени</button>
+</dialog>
+<script src="together.js"></script><script src="volt-alerts.js"></script><script src="app.js"></script><script src="volt.js"></script></html>

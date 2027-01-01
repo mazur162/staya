@@ -62,7 +62,8 @@ async function direction(city,back,date){
    const min=t=>+t.slice(11,13)*60 + +t.slice(14,16)
    const a=min(o.departure_at),b=min(o.arrival_at)
    if(!s.voyage_no||!/^[-А-Яа-яA-Za-z0-9/ ]+$/.test(s.voyage_no)||!(a>=0&&b>a&&b<1440)||!o.departure_at.endsWith('+03:00')||!o.arrival_at.endsWith('+03:00'))throw Error('Неизвестный формат расписания')
-   if(!keys.has(s.voyage_no)){keys.add(s.voyage_no);list.push([a,b,s.voyage_no])}
+   if(!keys.has(s.voyage_no)){keys.add(s.voyage_no);const fare=o.price?.currency==='RUB'&&Number.isFinite(o.price.amount)&&o.price.amount>0?o.price.amount:null
+   list.push([a,b,s.voyage_no,fare])}
    if(/^https:\/\/(www\.)?tutu\.ru\//.test(o.search_results_url))url=o.search_results_url
   }
   if(!meta.has_more){

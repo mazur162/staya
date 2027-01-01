@@ -1,0 +1,36 @@
+#voltAlert,#voltPermission{margin:14px 0;padding:15px;border:1px solid #eddbca;background:#fff8ee;border-radius:18px;color:#19243b;text-align:left}
+#voltPermission:not([hidden]),#voltAlert .voltRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#voltAlert svg{color:#cd480b;flex:none}
+#voltAlert .voltRow div,#voltPermission span{flex:1 1 172px;min-width:0}
+#voltAlert b,#voltPermission span{font:800 15px/1.35 M,sans-serif;letter-spacing:-.3px}
+#voltAlert small,#voltPermission small,#voltStep{display:block;font:550 13px/1.5 M,sans-serif;letter-spacing:0;color:#52586a;margin:4px 0 0}
+#voltStep[hidden],#voltPermission[hidden],#voltAlert[hidden],#voltOpen[hidden]{display:none}
+#voltPermission input{accent-color:#c64a10;width:21px;height:21px;margin:0;flex:none}
+#voltConnect,#voltOpen{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:10px 15px;border:0;border-radius:13px;background:#19243b;color:white;font:800 14px/1.3 M,sans-serif;text-decoration:none}
+#voltConnect:hover,#voltOpen:hover{background:#39476a}
+#voltAlert.live{background:#f1faf4;border-color:#d6e8da}
+#voltAlert.live svg{color:#176844}
+#voltAlert.live #voltConnect{background:white;box-shadow:inset 0 0 0 1px #d2e0d7;color:#283450}
+#voltStep{padding-top:10px}
+#voltOpen{margin:6px 0 0}
+@media(max-width:620px){#voltConnect,#voltOpen{width:100%}#voltAlert .voltRow{align-items:flex-start}}
+#voltConnect[hidden],#voltStep details[hidden]{display:none}
+#voltStep details{padding:0;margin:10px 0 0;background:transparent;border:0;font:inherit;color:inherit}
+#voltStep summary{margin:0 0 5px;cursor:pointer;color:#633817;font:700 13px/1.5 M,sans-serif}
+#voltStep details button{display:block;min-height:44px;padding:8px 12px;margin:8px 0 0;font-size:13px;background:white;border:1px solid #dfd2bf;color:#19243b}
+#voltOpen{width:100%}
+#voltGroup:not([hidden]),#voltBallot:not([hidden]){display:grid;gap:10px;text-align:left;font:600 14px/1.45 M,sans-serif}
+#voltGroup{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(178px,100%),1fr))}
+#voltGroup a,#voltGroup button,#voltBallot button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:9px 12px;border-radius:13px;font:800 14px/1.35 M,sans-serif;text-align:center;text-decoration:none;background:white;border:1px solid #d2ded7;color:#19243b}
+#voltGroup small{grid-column:1/-1}
+#voltBallot{background:#fff7ef;color:#19243b;border:1px solid #f9caa9;padding:16px;border-radius:18px;margin:14px 0}
+#voltBallot b{font-size:17px}
+#voltBallot details{margin:0;border:0;padding:0;background:transparent}
+#voltBallot summary{cursor:pointer;color:#84401e;font:750 14px/1.5 M,sans-serif}
+#voltBallot details div{padding:4px 0}
+#voltBallot small{font:650 13px/1.4 M,sans-serif;color:#714425}
+#voltBallot progress{width:100%;height:8px;accent-color:#f56724}
+#voltBallot .voltChoices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#voltBallot .voltChoices [aria-pressed=true],#voltGroup a,#voltBallot .voltCommit{color:white;background:#19243b;border-color:#19243b}
+#voltBallot .voltCancel{background:none;border:0;color:#754029}
+#voltGroup[hidden],#voltBallot[hidden]{display:none}

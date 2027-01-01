@@ -17,7 +17,7 @@ assert.deepEqual(await schedule([palace],[],{out:[0,550],main:[1200]},2,'2027-01
 console.log('OK · hours, closures, walks, fixed sessions')
 // Two short activities for one person must not crowd out a friend's only interest.
 const pool=['Фото','История','Природа'].map((tag,i)=>({x:{tag,note:tag,at:600+45*i,duration:30,wanted:true}}))
-const balanced=arrange(pool,null,600,675,null,null,[{interests:[4,0]},{interests:[1]}])
+const balanced=arrange(pool,null,600,675,null,null,null,[{interests:[4,0]},{interests:[1]}])
 assert.equal(balanced.length,2)
 assert(balanced.some(x=>x.tag==='Природа'))
 assert(balanced.some(x=>x.tag==='Фото'||x.tag==='История'))

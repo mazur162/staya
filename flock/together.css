@@ -1,0 +1,50 @@
+.calLink svg,#calPick svg,.skyBox svg,#conditions svg{width:21px;height:21px;flex:none;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;color:#c4470d}
+#crew .calLink,#timePanel .calLink{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;background:#fff6ec;border:1px solid #ffddc4;color:#82340b;box-shadow:none;margin:10px 0;border-radius:14px;font-size:15px;font-weight:750;padding:10px 14px;text-align:left}
+.calLink i{font:24px/1 sans-serif;margin-left:auto}
+#crew .calLink:hover,#timePanel .calLink:hover,#calendarBox #calPick:hover{background:#ffe7d4}
+#calendarBox{background:#fffdf9;color:#192843;max-height:90dvh;width:min(430px,94vw);box-sizing:border-box;border-radius:26px;border:none;padding:26px;box-shadow:0 20px 80px #13192433;font:600 15px/1.5 Manrope,sans-serif}
+#calendarBox::backdrop{background:#11182770;backdrop-filter:blur(4px)}
+#calendarBox h2{font-size:21px;line-height:1.25;margin:4px 38px 8px 0}
+#calendarBox button{min-height:46px;width:100%;margin:12px 0 0;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:14px;font-size:15px}
+#calendarBox #calClose{margin:0;position:absolute;top:14px;right:14px;min-height:40px;width:40px;padding:0;font-size:24px;box-shadow:none;background:transparent;color:#26344b;border:0}
+#calendarBox #calPick{color:#893206;background:#fff3e5;border:1px dashed #ea925e;box-shadow:none}
+#calendarBox #calClear{box-shadow:none;border:none;color:#7b300a;background:transparent}
+#calendarBox p,#calendarBox details,#calDay{font-size:14px;color:#516077;margin:12px 0}
+#calendarBox summary{font-size:14px;color:#813003;cursor:pointer}
+#calStatus:not(:empty){margin-top:12px;padding:12px;border-radius:12px;background:#eef5ee;max-height:22vh;overflow:auto;font-variant-numeric:tabular-nums}
+#calendarBox [hidden]{display:none!important}
+.skyBox{color:#25324a;max-width:100%;min-width:0;margin:12px 0;padding:10px 14px;border-radius:16px;border:1px solid #f1decc;background:#fffaf2;font-size:14px;line-height:1.5}
+.skyBox>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:32px;font-weight:750;font-size:14px}
+.skyBox>summary:after{content:'+';margin-left:auto}
+.skyBox[open]>summary:after{content:'−'}
+.skyBox a{font-size:13px;color:#813003}
+.skyLine{display:flex;max-width:100%;min-width:0;gap:5px;overflow-x:auto;margin:8px 0;padding-bottom:4px}
+.skyLine span{background:white;font-size:12px;line-height:1.55;padding:7px 10px;border-radius:11px;text-align:center;flex:none}
+.skyLine span.wet{background:#dfedfa;color:#194164}
+.skyLine span b{display:block;font-size:16px}
+#assistant #conditions svg{width:18px;height:18px}
+@media(max-width:480px){#calendarBox{padding:22px 18px}#calendarBox h2{font-size:19px}}
+body #assistant #conditions:not([hidden]){margin:8px 12px 2px 0;gap:6px;vertical-align:middle}
+body #assistant #townGuide{vertical-align:middle}
+.skyBox{clear:both}
+@media(max-width:580px){body:not(.guest) #assistant #conditions:not([hidden]){display:flex;flex-wrap:wrap}body #assistant #townGuide{margin:2px 0 0}}
+#calendarBox #mcpEntry{border:0;padding:0;background:transparent;box-shadow:none;margin:16px 0}
+#calendarBox #mcpStart,#addGoogle,#dateFinder #compareDays,#assistant #scheduleAlert{display:flex;gap:10px;justify-content:center;align-items:center;background:#202640;color:white;border:none;padding:13px 16px;min-height:46px;border-radius:14px;width:100%;font-weight:750;font-size:15px;text-decoration:none;box-sizing:border-box;line-height:1.4}
+#calendarBox #detachGoogle{min-height:35px;margin:0;padding:3px;background:transparent;color:#833609;border:none;box-shadow:none;font-size:14px}
+#calendarBox #mcpStart svg,#compareDays svg,#weekResults svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+#calendarBox #mcpStart svg{color:#ff995e}
+#dateFinder{padding:0;border:0;box-shadow:none;background:none;margin:8px 0 16px}
+#dateFinder #compareDays{background:#fff;border:1px solid #d9d9d6;color:#232d47;box-shadow:none}
+#assistant #scheduleAlert{background:#fff2e4;color:#922f08;border:1px solid #febd8a;margin:10px 0}
+#dateFinder[hidden],#addGoogle[hidden],#assistant #scheduleAlert[hidden]{display:none!important}
+#dateFinder #compareDays:hover,#dateFinder #compareDays:focus-visible{border-color:#ff671f}
+#weekResults{font-size:14px;margin-top:8px}
+#weekResults .dateOption{margin:9px 0;padding:13px 15px;display:grid;gap:5px;border-radius:17px;background:#faf9f6;border:1px solid #ece8e1}
+#weekResults .dateBest{border-color:#ef843e;background:#fff6e9}
+#weekResults strong{font-size:17px}
+#weekResults small{color:#394153;font-size:14px}
+#weekResults .weatherLabel{display:flex;align-items:center;gap:6px}
+#weekResults .dateOption button{margin:5px 0 0;min-height:40px;background:white;color:#24283f;box-shadow:none;border:1px solid #d9d9d6;font-size:14px}
+#weekResults .dateOption button[aria-pressed=true]{background:#252e41;color:#fff}
+#addGoogle{margin:10px 0}
+body.calDone{font-family:system-ui,sans-serif;padding:8vw;color:#1b2036;background:#fff8ef}
