@@ -72,13 +72,14 @@ export function groupStart(deps){
    text.push('Москва  ·  '+showDay(s.day)+'  ·  Готовы · '+ready+'  /  Участвуют · '+n,
     '1. Выбери время от выезда до возвращения. Для своих часов напиши /time 09:15 20:40',
     '2. Отметь интересы. Можно несколько. Хочешь конкретный город? Напиши /wish Тверь, музеи',
-    '3. Нажми «Готово». Увидеть свой ответ можно кнопкой ниже.',
+    ready===0?'3. Нажми «Готово». Свой выбор можно проверить кнопкой «Мой ответ».':n<2?'Жду остальных. Для голосования нужны хотя бы двое.':n>ready?'Когда все нажмут «Готово», организатор сможет собрать маршруты.':!s.people.some(x=>x.id===s.owner)?'Осталось ответить организатору.':'Все ответили. Организатор, нажми «Собрать маршруты».',
     'В поездке будут видны ваши часы и интересы. Бот не читает обычную переписку.')
    keys.push(windowOptions.map(([a,c],i)=>b(clock(a).slice(0,2)+'–'+clock(c).slice(0,2),'t'+i)),
     [b('🏛 Музеи','i2'),b('🌿 Природа','i1'),b('🍴 Еда','i3')],
     [b('📷 Фото','i4'),b('История','i0'),b('Любое','any')],
     [b('Мой ответ','info'),b('Готово ✓','done'),b('Не еду','leave')],
-    [b('Собрать маршруты · '+ready,'build')],[b('Изменить дату','date')])
+    [b('Изменить дату','date')])
+   if(n>=2&&n===ready&&s.people.some(x=>x.id===s.owner))keys.splice(-1,0,[b('Собрать маршруты →','build')])
    if(n===1&&ready===1&&s.people[0].id===s.owner)keys.push([b('Проверить без друзей','preview')])
   }else{
    const answered=s.people.filter(p=>p.votes.length).length
@@ -132,7 +133,7 @@ export function groupStart(deps){
   if(!/^\d{4}-\d\d-\d\d$/.test(day)||!Number.isFinite(Date.parse(day))||shiftDay(day,0)!==day||day<=today||day>shiftDay(today,29))fail('Выбери дату от завтра до 29 дней вперёд.')
   s.day=day;s.people=[];s.code=code()
  }
- const welcome=chat=>send(chat,'Я Вольт, ИИ-агент «Стаи» 🐺\n\nКуда рванём из Москвы на день? Напиши, чем хочется заняться и во сколько нужно быть дома. Подберу места и электрички туда и обратно.\n\nЕдете компанией? Добавь меня в чат, и я спрошу у друзей, когда они свободны и куда хотят поехать.',privateHome())
+ const welcome=chat=>send(chat,'Я Вольт, ИИ-агент «Стаи» 🐺\n\nКуда рванём из Москвы на день? Нажми «Собрать маршрут в чате». Выбери дату, время и интересы, а я подберу электрички и места.\n\nЕдете компанией? Добавь меня в чат, и я спрошу у друзей, когда они свободны и куда хотят поехать.',privateHome())
  async function message(m){
   const shared=['supergroup','group'].includes(m.chat.type)
   const user=String(m.from.id),chat=String(m.chat.id)
@@ -141,6 +142,10 @@ export function groupStart(deps){
   const op=cmd[1].toLowerCase(),arg=cmd[3]?.trim()||''
   if(!shared){
    if(user!==chat||m.chat.type!=='private')return false
+   if(op==='start'&&/^join_[A-Za-z0-9_-]{24}$/.test(arg)){
+    await send(chat,'Тебя зовут в поездку из Москвы. Посмотри дату, выбери свои часы и интересы. Другие участники увидят ответ после твоего подтверждения.',[[{text:'Открыть приглашение',web_app:{url:mini+'?join='+arg.slice(5)}}]])
+    return true
+   }
    if(op==='start'&&!arg||op==='help'){
     await welcome(chat)
     return true
@@ -154,10 +159,11 @@ export function groupStart(deps){
   try{
    let s=read(chat)
    if(op==='trip'||op==='start'){
+    if(running.has(chat))fail('Поиск уже идёт. Покажу результат в карточке.')
     if(!s){s={code:code(),chat,owner:user,people:[],rev:0,solo:!shared};save(s)}
     await paint(s,true);return true
    }
-   if(!s)fail('Сначала отправьте /trip.')
+   if(!s)fail('Начни подбор командой /trip.')
    if(s.options||running.has(chat))fail('Сначала вернитесь к ответам.')
    const before=JSON.stringify(view(s))
    if(op==='date'){
@@ -213,7 +219,7 @@ export function groupStart(deps){
  async function processChoice(s,index){
   const chat=s.chat
   try{
-   if(s.msg)await call('editMessageText',{chat_id:chat,message_id:s.msg,text:index==null?'Сравниваю электрички и прогноз на '+showDay(s.day)+'…':'Сверяю обратный поезд и время на переходы…'}).catch(()=>{})
+   if(s.msg)await call('editMessageText',{chat_id:chat,message_id:s.msg,reply_markup:{inline_keyboard:[[btn('Вернуться к подбору','new:'+s.code+':resume')]]},text:index==null?'Сравниваю электрички и прогноз на '+showDay(s.day)+'…':'Сверяю обратный поезд и время на переходы…'}).catch(()=>{})
    if(index==null){
     const options=await routeChoices(s,deps)
     if(read(chat)?.rev!==s.rev||linked(chat))return
@@ -225,12 +231,14 @@ export function groupStart(deps){
     if(s.solo){
      const data={chat_id:chat,text:['Сохранено в «Мои поездки» ✓',summary(pin),'',...stops(pin)].join('\n'),
       reply_markup:{inline_keyboard:[[{text:'Открыть программу',web_app:{url:mini+'?trip='+id}}],[btn('Мои поездки','home:list'),btn('Новая поездка','home:solo')]]}}
-     if(s.msg)await call('editMessageText',{...data,message_id:s.msg}).catch(()=>call('sendMessage',data))
+     if(s.msg)await call('editMessageText',{...data,message_id:s.msg}).catch(async()=>{
+      await call('editMessageText',{chat_id:chat,message_id:s.msg,text:'Маршрут готов · '+summary(pin)}).catch(()=>{})
+      await call('sendMessage',data)
+     })
      else await call('sendMessage',data)
      return
     }
-    const data={chat_id:chat,text:['Поездка сохранена ✓',summary(pin),...stops(pin),'Открой «Стаю» у Вольта, чтобы увидеть подробности.'].join('\n'),
-     reply_markup:{inline_keyboard:[row('Открыть Вольта','https://t.me/'+bot+'?start=mine'),[btn('Обсудить план','new:open')]]}}
+    const data={chat_id:chat,text:'Поездка сохранена ✓  '+summary(pin),reply_markup:{inline_keyboard:[row('Мои поездки у Вольта','https://t.me/'+bot+'?start=mine')]}}
     if(s.msg)await call('editMessageText',{...data,message_id:s.msg}).catch(()=>call('sendMessage',data))
     else await call('sendMessage',data)
     await deps.render(id,chat,'card',true)
@@ -265,6 +273,7 @@ export function groupStart(deps){
   }
   try{
    if(running.has(chat))fail('Проверяю маршруты. Подождите немного.')
+   if(op==='resume'){await ack();await paint(s);return true}
    const p=s.people.find(p=>p.id===user)
    if(op==='info'){
     await ack(s.options?(p?.votes.length?p.votes.map(i=>atlas[s.options[i].city][0]).join(', '):'Пока нет голосов'):answer(p),true)

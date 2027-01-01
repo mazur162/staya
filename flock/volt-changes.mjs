@@ -1,3 +1,4 @@
+import {searchCatalog} from './catalog.mjs'
 import {atlas,build,tags} from './guide.mjs'
 import {interpret} from './agent.mjs'
 import {commonTime} from './availability.mjs'
@@ -10,8 +11,16 @@ export const fail=msg=>{throw Object.assign(Error(msg),{public:true})}
 export const summary=p=>title(p)+(p.route.kind==='outside'?' · из Лобни, дорога до станции отдельно':p.route.kind==='rail'?' · '+p.route.station+' вокзал, проверьте билеты на поезд':'')+' · '+clock(p.route.out[0])+' → '+clock(p.route.main[1])
 const numeric=t=>+t.split(':')[0]*60+Number(t.split(':')[1])
 // Telegram only sees public catalogue entries and categories, never free-form stops.
+export function publicStop(p,x){
+ if(atlas[p.city].slice(1).includes(x.note))return x.note
+ if(x.tag==='Еда'&&x.poi){
+  const item=searchCatalog(p.city,'еда',p.day,1000).find(v=>v.id===x.poi)
+  if(item)return 'Обед · '+item.name
+ }
+ return x.tag==='Еда'?'Обед':tags.includes(x.tag)?x.tag:'Остановка'
+}
 export function stops(p){
- return p.program.slice(0,7).map(x=>clock(x.at)+'  '+(atlas[p.city].slice(1).includes(x.note)?x.note:tags.includes(x.tag)?x.tag:'Остановка'))
+ return p.program.slice(0,7).map(x=>clock(x.at)+'  '+publicStop(p,x))
 }
 const outdoor=x=>['Фото','История','Природа'].includes(x.tag)
 export function requested(q,room,today,previous={},ai={}){

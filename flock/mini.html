@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#fffefb">
   <title>Стая · Вольт, ИИ-агент для поездок</title>
-  <link rel="stylesheet" href="mini.css?v=poster2">
-  <script defer src="mini.js?v=poster2"></script>
+  <link rel="stylesheet" href="mini.css?v=volt3">
+  <script defer src="mini.js?v=volt3"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -18,7 +18,8 @@
   <main>
     <header>
       <strong>стая</strong>
-      <a class="write" href="./?ask=1" aria-label="Написать Вольту на сайте">Написать Вольту <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+      <button class="write" id="newTrip" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-1a6 5 0 0 1 12 0v1M19 7v8m-4-4h8"/></svg>С друзьями</button>
+      <a id="openBot" hidden class="write" href="https://t.me/StayaVoltTripBot">Открыть в Telegram ↗</a>
     </header>
     <p id="status" role="status" hidden></p>
     <section id="planner" hidden aria-label="Планирование поездки"></section>
@@ -26,14 +27,15 @@
       <button type="button" id="back">Мои поездки</button>
       <div class="stephead routeTitle"><h1>План <span>поездки</span></h1><div class="wolf" aria-hidden="true"></div></div>
       <div class="ticket">
-        <div id="when"></div>
+        <div class="when" id="when"></div>
         <h2 id="where"></h2>
         <div class="times" id="times"></div>
-        <p id="fare"></p>
+        <p class="fare" id="fare"></p>
       </div>
       <div class="headrow"><h2>Программа дня</h2><span>мск</span></div>
-      <ol id="stops"></ol>
-      <a class="main" id="edit" href="./">Карта и правки</a>
+      <ol id="stops" class="timeline"></ol>
+      <button id="again" class="cta" type="button">Спланировать ещё</button>
+      <a class="mapLink" id="edit" href="./">Карта и правки на сайте ↗</a>
     </section>
     <div id="home">
     <section class="intro">
@@ -45,10 +47,48 @@
         Вольт · ИИ-агент
       </div>
       <h1>Куда <span>рванём?</span></h1>
-      <p>Сверю планы друзей и подберу маршрут на электричке из Москвы.</p>
+      <p>Подберу поезда из Москвы, места и время на прогулку.</p>
     </section>
-    <button class="cta" id="newTrip" type="button">Создать поездку</button>
-    <a id="openBot" hidden class="main" href="https://t.me/StayaVoltTripBot">Открыть в Telegram</a>
+    <div id="askHome">
+      <form id="quickPlan" autocomplete="off">
+        <label class="promptLabel" for="question">Напиши Вольту</label>
+        <div class="compose">
+          <textarea id="question" name="question" rows="3" maxlength="420" placeholder="Хочу погулять у воды, зайти в кофейню и вернуться в Москву к 19:00" enterkeyhint="send"></textarea>
+          <div class="askControls">
+            <label class="askField town">
+              <span id="townCaption">На выбор Вольта</span>
+              <select id="askCity" aria-label="Город"><option value="">На выбор Вольта</option></select>
+            </label>
+            <label class="askField date">
+              <span id="dayCaption">Завтра</span>
+              <input type="date" id="askDay" aria-label="Дата поездки" required>
+            </label>
+            <button id="sendQ" type="submit" aria-label="Собрать маршрут" disabled>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="askOptions">
+          <details id="hours">
+            <summary><span id="hourCaption">08:00 – 21:00</span></summary>
+            <div class="timeset">
+              <label class="field">Выезд после<input type="time" id="askFrom" required value="08:00"></label>
+              <label class="field">Домой до<input type="time" id="askTo" required value="21:00"></label>
+            </div>
+          </details>
+          <details id="budget">
+            <summary><span id="capCaption">Бюджет</span></summary>
+            <label class="field">До какой суммы на человека, ₽<input type="number" inputmode="numeric" min="0" max="1000000" id="askCap" placeholder="Без ограничения"></label>
+          </details>
+        </div>
+        <p id="askError" class="error" role="alert"></p>
+        <div id="examples" class="chips interests">
+          <button type="button" class="chip" data-interest="Природа" data-text="Хочу в город у воды, погулять и вернуться до 20:00">К воде</button>
+          <button type="button" class="chip" data-interest="Музеи" data-text="Коломна, музеи и кафе">Музеи и кафе</button>
+          <button type="button" class="chip" data-interest="Фото" data-text="Хочу погулять по старым улицам и найти места для фото">За фото</button>
+        </div>
+      </form>
+    </div>
     <section id="trips" hidden>
       <h2>Мои поездки</h2>
       <div id="list"></div>

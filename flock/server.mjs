@@ -228,12 +228,15 @@ const valid=(n,m)=>Number.isInteger(n)&&n>=0&&n<=m
 const check=x=>{if(!x)throw Error('Проверь дату, имя и время поездки.')}
 import {simpleIntent,failureKind} from './intent-fast.mjs'
 import {telegramWatch} from './volt-notify.mjs'
-const watch=telegramWatch({db,calendars,forecast,rail:(i,d,t)=>tripData(i,d,t,false),moscow,
+import {miniPlanner} from './mini-planner.mjs'
+const voltConfig={db,calendars,forecast,rail:(i,d,t)=>tripData(i,d,t,false),moscow,
  understand:(me,q,ctx)=>consult(db,me,q,{...ctx,telegram:true},[]),
  arrange:async({program,ideas,route,city,day,weather,priority})=>{
   const checked=await schedule(program,ideas,route,city,day,coordinates[city],priority)
   return adapt(checked,ideas,route,city,day,coordinates[city],weather,priority)
- }})
+ }}
+const watch=telegramWatch(voltConfig)
+const mini=miniPlanner(voltConfig)
 const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin')
@@ -257,6 +260,20 @@ const server=createServer(async(req,res)=>{
  }
  const file=files[req.url.split("?")[0]]
  if(Array.isArray(file)){res.setHeader('Content-Type',file[1]);return res.end(read(file[0]))}
+ if(req.url==='/go/mini'&&req.method==='POST'&&req.headers['content-type']==='application/json'){
+  let raw=''
+  for await(const b of req){raw+=b;if(raw.length>12000)return send({},413)}
+  const ip='mini:'+String(req.headers['x-real-ip']||req.socket.remoteAddress)
+  rates.set(ip,(rates.get(ip)||0)+1)
+  if(rates.get(ip)>300)return send({error:'Подожди минуту перед следующим запросом.'},429)
+  try{return send(await mini(JSON.parse(raw)))}
+  catch(e){
+   if(e.public)return send({error:e.message},e.status||400)
+   if(e instanceof SyntaxError)return send({error:'Не удалось прочитать данные.'},400)
+   console.warn('Mini App operation failed')
+   return send({error:'Не удалось обновить поездку. Повтори попытку.'},503)
+  }
+ }
  if(req.url==='/go/session'&&req.method==='POST'&&req.headers['content-type']==='application/json'){
   let raw=''
   for await(const b of req){raw+=b;if(raw.length>10000)return send({},413)}
@@ -1056,9 +1073,13 @@ const server=createServer(async(req,res)=>{
  if(room.people.length>=2)room.pin.leisureOptions=leisureChoices(room.pin)
  delete room.answers
  }
- if(saved)previews.delete(requested)
  room.revision++
- db.prepare('INSERT INTO rooms VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body').run(key,JSON.stringify(room),Date.now()+30*86400000)
+ const miniTicket=saved&&op==='create'?JSON.parse(raw).miniTicket:undefined
+ if(miniTicket!==undefined){
+  try{mini.savePersonal(miniTicket,me,key,room)}
+  catch(e){if(e.status===401)return send({error:e.message},401);throw e}
+ }else db.prepare('INSERT INTO rooms VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body').run(key,JSON.stringify(room),Date.now()+30*86400000)
+ if(saved)previews.delete(requested)
  if(op==='pin'&&room.pin.leisureOptions?.length)record('leisure_offered',key,room.revision)
  if(op==='leave')watch.leave(key,me)
  if(op==='join'&&before?.calendarRef&&!room.people.find(x=>x.key===me)?.calendarRef)watch.withdraw(key,me)

@@ -133,3 +133,27 @@ test('Проверить без друзей может только один о
  assert.equal(f.room().people.length,1)
  assert.equal(f.db.prepare('select count(*) n from volt_group').get().n,1)
 })
+test('Мини-приложение показывает время и название кафе из каталога без личных заметок',async()=>{
+ const {tripPreview}=await import('./volt-session.mjs')
+ const {suggestions}=await import('./catalog.mjs')
+ const day='2027-01-02',c=suggestions(1,'Еда',day,620,1200,45,null,1)[0]
+ const r=tripPreview('trip',{people:[{key:'secret'}],pin:{day,city:1,route:{out:[500,620,'x',100],main:[890,995,'y',200]},program:[{at:710,tag:'Еда',poi:c.id,note:'private'},{at:815,note:'private'}]}})
+ assert.equal(r.stops[0].name,'Обед · '+c.name)
+ assert.equal(r.legs[0][0],'08:20')
+ assert.equal(r.fare,300)
+ assert.doesNotMatch(JSON.stringify(r),/private|secret/)
+})
+test('После перезапуска можно вернуть карточку с ответами без нового запроса',async()=>{
+ const f=setup();await f.collect()
+ const before=f.s()
+ f.restart()
+ await f.click(11,'resume')
+ assert.deepEqual(f.s(),before)
+ assert.equal(f.rails,0)
+ assert.ok(f.log.at(-1).reply_markup.inline_keyboard.flat().some(x=>x.text.includes('Собрать маршруты')))
+})
+test('Ссылка приглашения открывает мини-приложение в личном чате',async()=>{
+ const f=setup(),code='ab_123456789012345678901'
+ await f.say(11,'/start join_'+code,{id:11,type:'private'})
+ assert.ok(f.log.at(-1).reply_markup.inline_keyboard[0][0].web_app.url.endsWith('?join='+code))
+})

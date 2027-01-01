@@ -34,11 +34,12 @@
   get('when').textContent=date(r.day)+' · '+r.count+' чел.'
   get('times').replaceChildren()
   r.legs.forEach(([a,b],i)=>{
-   const section=el('div',i?'В Москву':'Из Москвы')
+   const section=el('div',legLabel(r,i))
    section.append(el('strong',a+' → '+b))
    get('times').append(section)
   })
   get('fare').textContent=r.fare?'≈ '+r.fare.toLocaleString('ru-RU')+' ₽ за поезда туда и обратно на человека':'Цена билетов уточняется у перевозчика'
+  trainDetails(get('route').querySelector('.ticket'),r)
   get('stops').replaceChildren()
   for(const x of r.stops){
    const row=el('li',''),label=el('div',x.name)
@@ -88,6 +89,7 @@
   mode=name;seq++
   clearTimeout(timer);get('toast').hidden=true
   for(const id of ['planner','route','trips','home'])get(id).hidden=id!==name
+  get('askHome').append(get('quickPlan'))
   main.replaceChildren();status('')
   if(!keep)window.scrollTo(0,0)
  }
@@ -105,6 +107,7 @@
    if(!mode){
     page('home');status(msg)
     if(!session){
+     guestSetup()
      get('newTrip').hidden=true
      get('openBot').hidden=false
     }else{
@@ -116,6 +119,9 @@
  }
  function home(items){
   page('home');active=null;token=items.token
+  get('newTrip').disabled=false
+  if(choice)resetRequest()
+  initFields(session)
   const list=get('list')
   list.replaceChildren()
   for(const d of items.drafts){
@@ -142,23 +148,26 @@
  }
  const reload=()=>run('Открываю поездки…',async()=>home(await api('list')))
  get('back').onclick=reload
+ get('again').onclick=()=>{resetRequest();reload()}
  const topbar=(label,fn=reload)=>btn(label,fn,'back')
- function editor(d){
+ function editor(d,seed=null){
   page('planner');active=d
   const me=d?.people?.find(x=>x.me)
+  const defaults=me||seed
   const tomorrow=dayShift(session.today,1),last=dayShift(session.today,29)
-  const chosen=new Set(me?.interests||[]),cities=new Set(me?.cities||[])
+  const chosen=new Set(defaults?.interests||[]),cities=new Set(defaults?.cities||[])
   const form=parts('form','survey')
   const field=(label,input)=>parts('label','field',label,input)
   const input=(type,value)=>{const x=document.createElement('input');x.type=type;x.value=value;return x}
   const name=input('text',me?.name||'')
   name.maxLength=24;name.placeholder='Имя или ник';name.autocomplete='given-name'
-  const day=input('date',d?.day||tomorrow)
+  const day=input('date',d?.day||seed?.day||tomorrow)
   day.min=tomorrow;day.max=last;day.required=true
-  const start=input('time',clock(me?.from??480)),end=input('time',clock(me?.to??1260))
+  const start=input('time',clock(defaults?.from??480)),end=input('time',clock(defaults?.to??1260))
   start.required=end.required=true
   main.append(topbar(d&&!d.guest?'К поездке':'Мои поездки',d&&!d.guest?()=>room(d):reload),
    header(d?date(d.day):'',d?'Твой ':'Новая ',d?'ответ':'поездка',d?'reply':'create'))
+  if(seed)main.append(hint('Взял город, часы и интересы из твоего плана. После ответов друзей подберу варианты для всех.'))
   if(d?.guest)main.append(hint('Тебя пригласили в поездку · уже '+d.count+' чел.'))
   if(!d)form.append(field('Дата поездки',day))
   form.append(div('timeset',field('Выезд после',start),field('Домой до',end)),hint('Время московское. Поездка на один день.'))
@@ -337,8 +346,235 @@
  }
  setInterval(refresh,5000)
  document.addEventListener('visibilitychange',refresh)
+ // Personal searches use the website's route engine. A group draft never becomes
+ // the target of a personal refinement or save.
+ const form=get('quickPlan'),question=get('question'),town=get('askCity'),day=get('askDay')
+ const from=get('askFrom'),to=get('askTo'),cap=get('askCap'),send=get('sendQ')
+ const initialPlaceholder=question.placeholder
+ const shortDay=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'})
+ let catalog,choice,choices=[],lastText='',guestToken
+ function legLabel(r,i){
+  return r.kind==='outside'?(i?'В Лобню':'Из Лобни'):(i?'В Москву':'Из Москвы')
+ }
+ function trainDetails(ticket,{station,kind,numbers,backup}){
+  ticket.querySelector('.connections')?.remove()
+  const details=parts('details','connections',el('summary','Подробнее о поездах'))
+  if(kind==='outside')details.append(hint('До станции Лобня и обратно добираешься самостоятельно.'))
+  else if(station&&station!=='Москва')details.append(hint((kind==='rail'?'Поезд дальнего следования · ':'')+station+' вокзал'))
+  const trains=(numbers||[]).map((n,i)=>n?(i?'Обратно':'Туда')+' № '+n:'').filter(Boolean)
+  if(trains.length)details.append(hint(trains.join(' · ')))
+  if(backup)details.append(hint('Запасной обратно'+(backup[2]?' № '+backup[2]:'')+' · '+clock(backup[0])+' → '+clock(backup[1])))
+  if(details.childElementCount>1)ticket.append(details)
+ }
+ function budgetNote({draft:r,ideas=[]}){
+  const {cap}=r.budget||{}
+  if(cap==null)return ''
+  const amounts=[r.route.out[3],r.route.main[3]]
+  const money=n=>Math.round(n).toLocaleString('ru-RU')+' ₽'
+  for(const stop of [...r.program,...ideas]){
+   const show=stop.link&&r.sessions?.find(x=>x.url===stop.link&&x.at===stop.at)
+   const price=String(show?.price||'').replace(/\s/g,'').match(/^(?:от)?(\d+)(?:[-–—]\d+)?(?:₽|руб)/i)
+   if(price)amounts.push(Number(price[1]))
+  }
+  const known=amounts.filter(Number.isFinite)
+  if(!known.length)return 'Лимит '+money(cap)+' на человека. Цен пока нет, проверить бюджет не удалось.'
+  const sum=known.reduce((a,b)=>a+b,0)
+  return (sum>cap?'Уже выше лимита на '+money(sum-cap):'Известные расходы от '+money(sum)+' из '+money(cap))+' на человека. Расходы без цены не учтены.'
+ }
+ function defaults(){
+  town.value=''
+  day.value=dayShift(catalog.today,1)
+  from.value='08:00';to.value='21:00';cap.value=''
+ }
+ function initFields(opts){
+  if(!catalog){
+   catalog=opts
+   opts.cities.forEach((c,i)=>town.add(new Option(c,String(i))))
+   day.min=opts.today;day.max=dayShift(opts.today,29)
+   defaults()
+  }
+  send.disabled=false
+  captions()
+ }
+ function captions(){
+  get('townCaption').textContent=town.selectedOptions[0]?.textContent||'На выбор Вольта'
+  get('dayCaption').textContent=day.value?shortDay.format(Date.parse(day.value)).replace('.',''):'Дата'
+  get('hourCaption').textContent=(from.value||'—')+' – '+(to.value||'—')
+  get('capCaption').textContent=cap.value?'До '+Number(cap.value).toLocaleString('ru-RU')+' ₽':'Бюджет'
+ }
+ function resetRequest(){
+  choices=[];choice=null;lastText=''
+  question.value=''
+  question.placeholder=initialPlaceholder
+  get('hours').open=get('budget').open=false
+  get('askError').textContent=''
+  get('examples').hidden=false
+  form.querySelector('.promptLabel').textContent='Напиши Вольту'
+  send.setAttribute('aria-label','Собрать маршрут')
+  if(catalog){defaults();captions()}
+ }
+ function pickValues(x){
+  const {draft,personal}=x
+  town.value=String(draft.city)
+  day.value=draft.day
+  from.value=clock(personal.from)
+  to.value=clock(personal.to)
+  cap.value=draft.budget?.cap??''
+  captions()
+ }
+ function groupFromChoice(){
+  const {draft,personal}=choice
+  editor(null,{day:draft.day,from:personal.from,to:personal.to,
+   interests:personal.interests.filter(i=>i<session.tags.length),cities:[draft.city]})
+ }
+ function leaveResults(){
+  resetRequest()
+  if(session)reload()
+  else page('home')
+ }
+ function display(x){
+  page('planner');active=null
+  choice=x
+  pickValues(x)
+  const {draft:r}=x
+  const {out,main:back,kind,station}=r.route
+  main.append(topbar('Новый запрос',leaveResults),header('','План ','поездки','routeTitle'))
+  if(choices.length>1){
+   const variants=div('variants')
+   variants.setAttribute('role','group')
+   variants.setAttribute('aria-label','Варианты поездки')
+   choices.forEach((alt,i)=>{
+    const name=alt.draft.route.name||catalog.cities[alt.draft.city]
+    const button=btn('',()=>display(alt),'variant')
+    button.append(el('b',name),el('small',clock(alt.draft.route.out[0])+' – '+clock(alt.draft.route.main[1])))
+    button.setAttribute('aria-pressed',String(alt===x))
+    variants.append(button)
+   })
+   main.append(variants)
+  }
+  const trains=div('times')
+  for(const [i,t] of [out,back].entries())trains.append(div('',legLabel(r.route,i),el('strong',clock(t[0])+' → '+clock(t[1]))))
+  const fare=[out[3],back[3]].every(Number.isFinite)?'≈ '+Math.round(out[3]+back[3]).toLocaleString('ru-RU')+' ₽ за поезда туда и обратно':'Стоимость билетов уточни у перевозчика'
+  const ticket=div('ticket',el('h2',catalog.cities[r.city]),div('when',date(r.day)),trains,parts('p','fare',fare))
+  const note=budgetNote(x)
+  if(note)ticket.append(hint(note))
+  trainDetails(ticket,{station,kind,numbers:[out[2],back[2]],backup:r.route.alt})
+  main.append(ticket)
+  if(r.missing?.length)main.append(parts('p','missing','Не вошло в план · '+r.missing.join(', ')))
+  const actions=div('planActions')
+  if(session){
+   const save=btn('Сохранить план',saveChoice,'cta')
+   save.id='saveSolo'
+   actions.append(save)
+  }else{
+   const link=parts('a','main','Открыть Вольта в Telegram')
+   link.href=get('openBot').href
+   actions.append(link)
+  }
+  actions.append(btn('Уточнить',()=>{question.focus();form.scrollIntoView({block:'center'})},'outline'))
+  main.append(actions)
+  const list=parts('ol','timeline')
+  const entries=[...r.program,...(x.ideas||[])].sort((a,b)=>a.at-b.at)
+  for(const item of entries){
+   const line=div('',item.note)
+   const meta=[item.duration?item.duration+' мин':'',item.walkMinutes?'пешком до места '+item.walkMinutes+' мин':'',item.info&&!/https?:/i.test(item.info)?item.info:''].filter(Boolean)
+   if(meta.length)line.append(el('small',meta.join(' · ')))
+   list.append(parts('li','',el('time',clock(item.at)),line))
+  }
+  main.append(div('headrow',el('h2','Программа дня'),el('span','мск')),list)
+  form.querySelector('.promptLabel').textContent='Уточни план'
+  question.placeholder='Например, выезд после 10:00, домой до 19:00'
+  send.setAttribute('aria-label','Пересчитать маршрут')
+  get('examples').hidden=true
+  main.append(form)
+  if(session&&r.day>session.today&&x.personal.to-x.personal.from>=180){
+   main.append(btn('Собрать компанию на эту дату',groupFromChoice,'groupFrom outline'))
+  }
+ }
+ async function plannerRequest(args){
+  const response=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...args,token:session?token:guestToken,test:!session}),signal:AbortSignal.timeout(65000)})
+  const result=await response.json()
+  if(!response.ok||result.error)throw Object.assign(Error(result.error||'Вольт не ответил. Попробуй ещё раз.'),{status:response.status})
+  return result
+ }
+ async function guestSetup(){
+  guestToken=crypto.randomUUID()
+  try{initFields(await plannerRequest({op:'options'}))}
+  catch{status('Не удалось открыть подбор. Проверь соединение и открой приложение заново.')}
+ }
+ function saveChoice(){
+  if(!choice||!session)return
+  run('Сохраняю в «Мои поездки»…',async()=>{
+   const accept=()=>plannerRequest({op:'accept',draftId:choice.draftId,miniTicket:session.ticket})
+   let saved
+   try{saved=await accept()}catch(err){
+    if(err.status!==401)throw err
+    session=await api('open',{data},false)
+    saved=await accept()
+   }
+   // The plan is already committed. A failed refresh must not prompt another accept.
+   resetRequest()
+   let items
+   try{items=await api('list')}catch{
+    page('home')
+    get('list').replaceChildren(btn('Обновить поездки',reload))
+    get('trips').hidden=false
+    status('План сохранён. Обнови «Мои поездки», чтобы открыть его.')
+    return
+   }
+   const trip=items.rooms.find(r=>r.id===saved.id)
+   if(trip)view(trip,items.token)
+   else home(items)
+   toast('План сохранён в «Моих поездках»')
+  })
+ }
+ form.addEventListener('input',()=>{get('askError').textContent='';captions()})
+ form.addEventListener('change',captions)
+ for(const node of form.querySelectorAll('[data-text]')){
+  node.onclick=()=>{question.value=node.dataset.text;question.focus();get('askError').textContent=''}
+ }
+ for(const panel of form.querySelectorAll('details'))panel.ontoggle=()=>{
+  if(panel.open)for(const other of form.querySelectorAll('details'))if(other!==panel)other.open=false
+ }
+ form.addEventListener('invalid',e=>{const panel=e.target.closest('details');if(panel)panel.open=true},true)
+ question.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!e.repeat){e.preventDefault();if(!send.disabled)form.requestSubmit()}
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(locked||!catalog||send.disabled)return
+  const error=get('askError')
+  error.textContent=''
+  if(from.value>=to.value){get('hours').open=true;error.textContent='Возвращение должно быть позже выезда.';return}
+  const text=question.value.trim()||'Подбери маршрут на день'
+  const previous=choice?.draft
+  const context={city:Number(town.value),auto:town.value==='',day:day.value,from:from.value,to:to.value,
+   minimum:choice?.personal.walk||180,maximum:choice?.personal.limit||43200,interests:choice?.personal.interests||[],
+   budget:cap.value?{cap:cap.valueAsNumber}:{}}
+  const history=previous?[lastText.slice(0,220),(catalog.cities[previous.city]+' '+previous.day+' '+previous.program.map(p=>p.note).join(', ')).slice(0,220)]:[]
+  question.blur();send.disabled=true
+  try{
+   await run('Сверяю расписание, места и время в пути…',async()=>{
+    const result=await plannerRequest({op:'ask',question:text,context,previous:choice?.draftId,history})
+    choices=[result,...(result.variants||[])]
+    lastText=text
+    question.value=''
+    get('hours').open=get('budget').open=false
+    display(result)
+   })
+  }finally{
+   send.disabled=false
+   if(get('status').textContent){
+    error.textContent=get('status').textContent
+    status('');get('toast').hidden=true
+    error.scrollIntoView({block:'nearest'})
+   }
+  }
+ }
  get('newTrip').disabled=true
  if(!data){
+  guestSetup()
   if(invite&&/^[A-Za-z0-9_-]{24}$/.test(invite))get('openBot').href='https://t.me/StayaVoltTripBot?start=join_'+invite
   get('newTrip').hidden=true;get('openBot').hidden=false
   if(wanted||invite)status('Открой приглашение в Telegram.')
@@ -370,12 +606,13 @@
  run('Загружаю поездки…',async()=>{
   try{session=await api('open',{data})}
   catch(err){
-   if(err.status===404)return chatTrips()
+   if(err.status===404){guestSetup();return chatTrips()}
    throw err
   }
-  get('newTrip').disabled=false
   const items=await api('list')
   token=items.token
+  initFields(session)
+  get('newTrip').disabled=false
   if(invite){
    try{room(await api('read',{code:invite}))}
    catch(e){home(items);status(e.status?e.message:'Не удалось открыть приглашение. Попробуй ещё раз.')}

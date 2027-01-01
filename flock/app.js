@@ -800,7 +800,12 @@ run(async()=>{
  for(let i=0;i<13;i++)$('tickets').add(new Option(i,i))
  Object.assign($('returnDay'),{min:opts.day,max:opts.max,value:opts.day})
  Object.assign($('day'),{min:opts.today,max:opts.max,value:opts.day})
- if(id){try{sync(await api('read'),true)}catch(err){retryStart(err.message);return}track(room.people.some(p=>p.mine)?'open':'invite_open')}else{draw();leisure();recent();track('open')}
+ if(id){try{sync(await api('read'),true)
+ if(sessionStorage.getItem('voltPlan')===id){
+  sessionStorage.removeItem('voltPlan')
+  if(room.pin)jump('result')
+ }
+ }catch(err){retryStart(err.message);return}track(room.people.some(p=>p.mine)?'open':'invite_open')}else{draw();leisure();recent();track('open')}
  document.addEventListener('input',()=>track('input'),{once:true})
  let reading=false
  async function refreshShared(){
